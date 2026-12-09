@@ -1655,15 +1655,15 @@ async function recOffline(R,cfg,plan,cv,drawAt,prog){
   /* 映像 */
   const vS=[];let vDesc=null;
   const ve=new VideoEncoder({output:(c,m)=>{const d=new Uint8Array(c.byteLength);c.copyTo(d);vS.push({data:d,ts:c.timestamp,dur:c.duration,key:c.type==='key'});if(m&&m.decoderConfig&&m.decoderConfig.description)vDesc=toU8(m.decoderConfig.description).slice();},error:e=>{err=e;}});
-  /* 画質の目安（H.264 の量子化の値。小さいほど高画質。21 は数字や下線の縁がにじまない高めの画質）で書き出す */
-  const VQ=21;let useQ=!!plan.q;
+  /* 画質の目安（H.264 の量子化の値。小さいほど高画質）で書き出す。完全な1枚の絵（キーフレーム）を5秒ごとにして浮いた分で、画質を 21 から 16 に上げる */
+  const VQ=16,KF=FPS*5;let useQ=!!plan.q;
   if(useQ){try{ve.configure({codec:plan.vc,width:1280,height:720,framerate:FPS,bitrateMode:'quantizer',avc:{format:'avc'}});}catch(e){useQ=false;}}
   if(!useQ)ve.configure({codec:plan.vc,width:1280,height:720,bitrate:2500000,framerate:FPS,avc:{format:'avc'}});
   const N=Math.ceil(total*FPS),first=sc.map[0].a;
   for(let i=0;i<N;i++){
     if(R.cancel||err)break;const t=i/FPS;
     drawAt(t<LEAD?first:tickAt(sc.map,t),Math.max(0,Math.min(R.total,t-LEAD)));
-    const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});ve.encode(f,useQ?{keyFrame:i%(FPS*2)===0,avc:{quantizer:VQ}}:{keyFrame:i%(FPS*2)===0});f.close();
+    const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});ve.encode(f,useQ?{keyFrame:i%KF===0,avc:{quantizer:VQ}}:{keyFrame:i%KF===0});f.close();
     if(ve.encodeQueueSize>6)await new Promise(r=>{const w=()=>ve.encodeQueueSize<=2||err?r():setTimeout(w,4);w();});
     if(i%10===0){prog(i/N);await new Promise(r=>setTimeout(r,0));}
   }
@@ -1697,6 +1697,9 @@ async function recordVideo(cfg){
   try{for(const x of sys)x.im=await svgImage(x.svg);}catch(e){restore();$('#rec').hidden=true;toast('譜面の画像を作れませんでした');return;}
   const cv=$('#recCv'),g=cv.getContext('2d'),on=S.parts.filter(p=>!p.mute).map(p=>p.name).join('・');
   const one=cfg.pis.length===1&&S.parts.length>1,ttl=S.title+(one?'　'+S.parts[cfg.pis[0]].name:'');
+  /* タイトルの右に、鳴っているパートを書く（全パートなら「全パート音源」、それ以外は「Aパート、Bパート音源」） */
+  const pn=n=>/パート$/.test(n)?n:n+'パート',ai=S.parts.map((_,i)=>i).filter(i=>cfg.aud.has(i));
+  const audTxt=S.parts.length<2?'':ai.length===S.parts.length?'全パート音源':ai.map(i=>pn(S.parts[i].name)).join('、')+'音源';
   const R=REC={rec:null,dest:null,cancel:false,timer:0,camY:null,t0:0,total:0,started:false,endT:0,blob:null,mime,last:MS[cfg.a]?MS[cfg.a].t:0,name:cfg.name||recDefName(cfg.pis.length===1&&S.parts.length>1?cfg.pis[0]:'all',cfg.a,cfg.b,cfg.spd||1),offline:!!plan};
   const idx=t=>{let lo=0,hi=sys.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(sys[m].t0<=t)lo=m;else hi=m-1;}return lo;};
   const drawAt=(tick,el)=>{
@@ -1708,7 +1711,9 @@ async function recordVideo(cfg){
     if(tick!=null){const x=sys[i],yy=HD+x.y-R.camY,px0=MX+x.xa(tick);g.fillStyle='rgba(224,38,27,.10)';g.fillRect(px0-10,yy+x.top,20,x.bot-x.top);g.fillStyle='#e0261b';g.fillRect(px0-1.5,yy+x.top,3,x.bot-x.top);}
     g.restore();
     g.fillStyle='#1f2d4f';g.fillRect(0,0,VWD,HD);g.fillStyle='#fff';g.textBaseline='middle';g.textAlign='left';
-    g.font=`700 24px ${FONT}`;g.fillText(ttl,20,HD/2-1,VWD*0.55);
+    const LW=VWD*0.66;g.font=`500 17px ${FONT}`;const aw=audTxt?Math.min(g.measureText(audTxt).width,LW*0.5):0;
+    g.font=`700 24px ${FONT}`;const tw=Math.min(g.measureText(ttl).width,LW-(aw?aw+20:0));g.fillText(ttl,20,HD/2-1,tw);
+    if(audTxt){const ax=20+tw+20;g.fillStyle='rgba(255,255,255,.3)';g.fillRect(ax-11,HD/2-11,1.5,22);g.fillStyle='#cfd8ec';g.font=`500 17px ${FONT}`;g.fillText(audTxt,ax,HD/2,aw);g.fillStyle='#fff';}
     g.textAlign='right';g.font=`500 17px ${FONT}`;
     g.fillText(`${tick!=null?(measAt(tick).i+1)+'小節　':''}${mmss(el)} / ${mmss(R.total)}`,VWD-20,HD/2-1);g.textAlign='left';};
   const done=()=>{restore();
