@@ -1434,7 +1434,8 @@ function sysPlan(pis,mplX,labels,fit){
   if(need&&fit.keep){ /* 選んだ小節数を守る: 一番混む段が収まる縮小率を全段に同じに使う（大きさをそろえる） */
     const BL=S.num*480/S.den,RM=new Map();for(const sy of sys)for(const m of sy.ms)RM.set(m.mi,{r:(RM.get(m.mi)?.r||0)+m.r,l:m.ml});
     let z=1;for(const {r,l} of RM.values())if(r>0)z=Math.min(z,fit.W*l/(mplX*BL)/r); /* どの小節も同じ幅（拍子の長さに比例）で収まる縮小率 */
-    z=Math.max(0.45,z);for(const sy of sys){sy.z=z;sy.h*=z;}}
+    z=Math.max(0.45,z);if(fit.part)z=Math.min(1.1,4.4/mplX); /* パート譜：大きさは小節数だけで決める（4小節で大きめ）。混む拍は数字を詰めて入れる */
+    for(const sy of sys){sy.z=z;sy.h*=z;}}
   return{total,secAt,sys,brk};
 }
 function drawSystem(pl,sy,X0,Y,W0,mplX,sc=1,fs=18){
@@ -1463,7 +1464,7 @@ let pvSel='all';
 function headRight(pis){if(pis.length>1){const t=S.parts.map((_,i)=>withPart(i,()=>tunText()));return t.every(x=>x===t[0])?t[0]:'総譜';}return (S.parts.length>1?S.parts[pis[0]].name+'　':'')+withPart(pis[0],()=>tunText());}
 /* 1つの楽譜（総譜または1パート）のページ本文を作る */
 function docBodies(pis,sub){
-  const PW=794,PH=1123,SC=0.8,FS=20,MX=pis.length>1?58:50,W=PW-MX-50,PART=pis.length===1,MP=pvMpl(PART),pl=sysPlan(pis,MP,'first',{W:W/SC,fs:FS,keep:true}),BOT=PH-48; /* 1段の小節数は曲ごと（総譜とパート譜で別々） */
+  const PW=794,PH=1123,SC=0.8,FS=20,MX=pis.length>1?58:50,W=PW-MX-50,PART=pis.length===1,MP=pvMpl(PART),pl=sysPlan(pis,MP,'first',{W:W/SC,fs:FS,keep:true,part:PART}),BOT=PH-48; /* 1段の小節数は曲ごと（総譜とパート譜で別々） */
   const head=`<text x="${PW/2}" y="64" text-anchor="middle" font-size="26" font-weight="700" fill="#111">${esc(S.title)}</text>`+(sub?`<text x="${PW/2}" y="90" text-anchor="middle" font-size="14" fill="#333">${esc(sub)}</text>`:'')+(S.author?`<text x="${PW-50}" y="${sub?92:90}" text-anchor="end" font-size="14" fill="#222">${esc(S.author)}</text>`:'')+`<text x="${MX}" y="112" font-size="13" fill="#333">${S.num}/${S.den}拍子　${noteSym(S.den)}=${S.tempo}</text><text x="${PW-50}" y="112" text-anchor="end" font-size="13" fill="#333">${esc(headRight(pis))}</text>`;
   /* 1ページは最大8段（パートの譜表8本）。収まるだけ入れて、余りは段の間に均等に配る */
   /* 3パートの総譜は1ページに3段（譜表9本）。入りきらないときは、そのページだけ少し縮めて入れる */
