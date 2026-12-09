@@ -441,7 +441,7 @@ function normTun(x){const n=v=>Number.isFinite(+v)?+v:0,cl=(v,a,b)=>Math.min(b,M
 function normalize(d){
   const n=v=>Number.isFinite(+v)?+v:0,cl=(v,a,b)=>Math.min(b,Math.max(a,Math.round(n(v))));
   const sc=d?.v>=3?1:30; /* 旧形式（16分=1）を変換 */
-  const o={v:4,title:String(d?.title||'無題の曲').slice(0,80),author:String(d?.author||'').slice(0,80),num:cl(d?.num||4,1,12),den:[4,8].includes(+d?.den)?+d.den:4,tempo:cl(d?.tempo||120,20,300),ev:[],parts:[],pi:0,secBrk:d?.secBrk!==false,mpl:[2,3,4,5,6,8].includes(+d?.mpl)?+d.mpl:0};
+  const o={v:4,title:String(d?.title||'無題の曲').slice(0,80),author:String(d?.author||'').slice(0,80),num:cl(d?.num||4,1,12),den:[4,8].includes(+d?.den)?+d.den:4,tempo:cl(d?.tempo||120,20,300),ev:[],parts:[],pi:0,secBrk:d?.secBrk!==false,mpl:[2,3,4,5,6,8].includes(+d?.mpl)?+d.mpl:0,pmpl:[2,3,4,5,6,8].includes(+d?.pmpl)?+d.pmpl:0};
   const srcP=Array.isArray(d?.parts)&&d.parts.length?d.parts.slice(0,16):[{name:'三味線譜',tun:d?.tun,items:d?.items}],ids=new Set();
   for(const sp of srcP){let id=String(sp?.id||uid()).slice(0,20);if(ids.has(id))id=uid();ids.add(id);
     o.parts.push({id,name:String(sp?.name||'三味線譜').slice(0,40),kind:'bunka',tun:normTun(sp?.tun),mute:!!sp?.mute,lyr:Math.min(3,Math.max(0,Math.round(n(sp?.lyr)))),items:normItems(sp?.items,sc)});}
@@ -887,7 +887,7 @@ function help(){
   <li><b>歌詞</b>：メニューの「歌詞の行を追加」で、グリッドのいちばん下に歌詞の行が出ます（3行まで）。</li>
   <li>選択中に、設定やボタン以外の場所を押すと選択が解除されます。</li>
   <li><b>パート</b>：左上の欄で編集するパートを切り替えます。「＋ パートを追加…」やメニューから、追加・削除・並び替え・名前の変更ができます。</li>
-  <li><b>印刷・PDF</b>：譜面プレビューの「パート」で、総譜（全パートまとめて）・各パート譜・「総譜＋パート譜すべて」を選んで保存できます。</li>
+  <li><b>印刷・PDF</b>：譜面プレビューの「パート」で、総譜（全パートまとめて）か各パート譜を選んで保存できます。パート譜は1段4小節（変えられます）で、タイトルのある1ページ目は6段、2ページ目からは7段です。</li>
   <li><b>総譜</b>：上のバーの総譜ボタン（またはメニュー）で、全パートを並べた譜面を表示して再生できます。譜面をタップした小節から鳴ります。</li>
   <li>曲は自動でこのブラウザに保存されます。別の端末へは「ファイルに保存」で持ち出せます。</li>
   </ul><p class="note"><b>キー操作</b></p><ul class="keys">
@@ -1021,7 +1021,7 @@ document.addEventListener('pointerdown',e=>{
 
 /* ---------- ファイル ---------- */
 const fname=(ext,sfx='')=>(S.title.replace(/[\\/:*?"<>|]/g,'_').trim()||'三味線譜')+sfx+'.'+ext;
-const pvSfx=()=>{if(S.parts.length<2)return '';if(pvSel==='both')return '_総譜とパート譜';const p=S.parts.find(p=>p.id===pvSel);return p?'_'+p.name.replace(/[\\/:*?"<>|]/g,'_'):'_総譜';};
+const pvSfx=()=>{if(S.parts.length<2)return '';const p=S.parts.find(p=>p.id===pvSel);return p?'_'+p.name.replace(/[\\/:*?"<>|]/g,'_'):'_総譜';};
 /* 保存: 端末の「保存先を選ぶ画面」が使える所（パソコンの Chrome・Edge で直接開いたときなど）ではそれを開く。
    Claude の画面の中など使えない所では、これまでどおりの保存（保存先は端末・ブラウザの設定や共有シートで選ぶ） */
 let lastHandle=null;
@@ -1463,10 +1463,17 @@ let pvSel='all';
 function headRight(pis){if(pis.length>1){const t=S.parts.map((_,i)=>withPart(i,()=>tunText()));return t.every(x=>x===t[0])?t[0]:'総譜';}return (S.parts.length>1?S.parts[pis[0]].name+'　':'')+withPart(pis[0],()=>tunText());}
 /* 1つの楽譜（総譜または1パート）のページ本文を作る */
 function docBodies(pis,sub){
-  const PW=794,PH=1123,SC=0.8,FS=20,MX=pis.length>1?58:50,W=PW-MX-50,MP=S.mpl||mpl,pl=sysPlan(pis,MP,'first',{W:W/SC,fs:FS,keep:true}),BOT=PH-48; /* 1段の小節数は曲ごと */
+  const PW=794,PH=1123,SC=0.8,FS=20,MX=pis.length>1?58:50,W=PW-MX-50,PART=pis.length===1,MP=pvMpl(PART),pl=sysPlan(pis,MP,'first',{W:W/SC,fs:FS,keep:true}),BOT=PH-48; /* 1段の小節数は曲ごと（総譜とパート譜で別々） */
   const head=`<text x="${PW/2}" y="64" text-anchor="middle" font-size="26" font-weight="700" fill="#111">${esc(S.title)}</text>`+(sub?`<text x="${PW/2}" y="90" text-anchor="middle" font-size="14" fill="#333">${esc(sub)}</text>`:'')+(S.author?`<text x="${PW-50}" y="${sub?92:90}" text-anchor="end" font-size="14" fill="#222">${esc(S.author)}</text>`:'')+`<text x="${MX}" y="112" font-size="13" fill="#333">${S.num}/${S.den}拍子　${noteSym(S.den)}=${S.tempo}</text><text x="${PW-50}" y="112" text-anchor="end" font-size="13" fill="#333">${esc(headRight(pis))}</text>`;
   /* 1ページは最大8段（パートの譜表8本）。収まるだけ入れて、余りは段の間に均等に配る */
   /* 3パートの総譜は1ページに3段（譜表9本）。入りきらないときは、そのページだけ少し縮めて入れる */
+  if(PART){ /* パート譜：表紙（タイトルのあるページ）は6段、それ以降は7段。入りきらないときはそのページを縮め、余りは段の間に均等に配る */
+    const pgs=[];let k=0;while(k<pl.sys.length){const n=pgs.length?7:6,top=pgs.length?46:124,list=pl.sys.slice(k,k+n).map((sy,j)=>({sy,g:j&&pl.brk&&pl.secAt.has(sy.a)?14:j?4:0}));k+=n;
+      pgs.push({top,list,full:list.length===n,h:list.reduce((x,{sy,g})=>x+g+sy.h*SC,0)});}
+    let exP=null;
+    return pgs.map((pg,i)=>{let body=i?'':head,y=pg.top;const room=BOT-pg.top,f=Math.min(1,room/pg.h),n=pg.list.length;
+      let ex=n>1&&f>=1?(room-pg.h)/(n-1):0;if(!pg.full)ex=Math.min(ex,exP??36);else exP=ex;
+      pg.list.forEach(({sy,g},k)=>{if(k)y+=g*f+ex;body+=drawSystem(pl,sy,MX,y,W,MP,SC*f,FS).svg;y+=sy.h*SC*f;});return body;});}
   const MAXN=Math.floor((pis.length===3?9:8)/(pl.sys[0]?.z||1)+1e-9),FMIN=pis.length>1?0.84:1,pgs=[];let cur={top:124,list:[],n:0,h:0};
   for(const sy of pl.sys){const gap=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?10:0)+(pis.length>1?14:4),hh=sy.h*SC,g=cur.list.length?gap:0;
     if(cur.list.length&&(cur.n+sy.st.length>MAXN||(cur.h+g+hh)*FMIN>BOT-cur.top)){pgs.push(cur);cur={top:46,list:[],n:0,h:0};}
@@ -1477,8 +1484,7 @@ function docBodies(pis,sub){
 }
 function buildPages(){
   const all=S.parts.map((_,i)=>i);let bodies;
-  if(pvSel==='both')bodies=[...docBodies(all,S.parts.length>1?'総譜':''),...(S.parts.length>1?all.flatMap(i=>docBodies([i],S.parts[i].name+'（パート譜）')):[])];
-  else if(pvSel==='all'||!S.parts.some(p=>p.id===pvSel))bodies=docBodies(all,S.parts.length>1?'総譜':'');
+  if(pvSel==='all'||!S.parts.some(p=>p.id===pvSel))bodies=docBodies(all,S.parts.length>1?'総譜':'');
   else{const i=S.parts.findIndex(p=>p.id===pvSel);bodies=docBodies([i],S.parts[i].name+'（パート譜）');}
   const PW=794,PH=1123;
   return bodies.map((b,i)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${PW}" height="${PH}" viewBox="0 0 ${PW} ${PH}" font-family="${FONT}"><rect width="${PW}" height="${PH}" fill="#fff"/>${b}<text x="${PW/2}" y="${PH-24}" text-anchor="middle" font-size="11" fill="#777">${i+1} / ${bodies.length}</text></svg>`);
@@ -1797,9 +1803,12 @@ async function delLyr(){const n=lyrN();if(!n){toast('歌詞の行はありませ
   edit(()=>{S.items=S.items.filter(i=>!(i.k==='lyr'&&i.ln===ln));curPart().lyr=ln;});toast(`歌詞${n}の行を削除しました`);}
 $('#partSel').onchange=e=>{const v=e.target.value;if(v==='add'){addPart();return;}switchPart(+v);};
 function renderPreview(){$('#pvBody').innerHTML=buildPages().map(p=>`<div class="page">${p}</div>`).join('');}
-function openPreview(){stopPlay();if(pvSel!=='all'&&pvSel!=='both'&&!S.parts.some(p=>p.id===pvSel))pvSel='all';
-  $('#pvP').innerHTML=`<option value="all">総譜（全パートまとめて）</option><option value="both">総譜＋パート譜すべて</option>`+S.parts.map(p=>`<option value="${p.id}">パート譜：${esc(p.name)}</option>`).join('');$('#pvP').value=pvSel;$('#pvPL').hidden=S.parts.length<2;
-  $('#pvSB').checked=S.secBrk!==false;$('#pvM').value=String(S.mpl||mpl);$('#pv').hidden=false;renderPreview();}
+/* 1段の小節数：総譜は曲の設定（いつもの値）、パート譜は曲ごとに別に持ち、決めていなければ4小節 */
+function pvIsPart(){return S.parts.length<2||(pvSel!=='all'&&S.parts.some(p=>p.id===pvSel));}
+function pvMpl(part){return part?(S.pmpl||4):(S.mpl||mpl);}
+function openPreview(){stopPlay();if(pvSel!=='all'&&!S.parts.some(p=>p.id===pvSel))pvSel='all';
+  $('#pvP').innerHTML=`<option value="all">総譜（全パートまとめて）</option>`+S.parts.map(p=>`<option value="${p.id}">パート譜：${esc(p.name)}</option>`).join('');$('#pvP').value=pvSel;$('#pvPL').hidden=S.parts.length<2;
+  $('#pvSB').checked=S.secBrk!==false;$('#pvM').value=String(pvMpl(pvIsPart()));$('#pv').hidden=false;renderPreview();}
 function svgImage(svg){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});}
 async function pagesCanvas(scale){
   const cs=[];
@@ -2249,9 +2258,9 @@ document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer?.
 if(!IN_CLAUDE&&location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!IN_CLAUDE&&'launchQueue' in window)window.launchQueue.setConsumer(async q=>{const h=q.files&&q.files[0];if(h){const f=await h.getFile();setTimeout(()=>openAnyFile(f),300);}});
 $('#pvM').innerHTML=[2,3,4,5,6,8].map(n=>`<option>${n}</option>`).join('');
-$('#pvM').onchange=e=>{mpl=+e.target.value;S.mpl=mpl;STOR.set('shamifu.mpl',mpl);queueSave();renderPreview();};
+$('#pvM').onchange=e=>{const v=+e.target.value;if(pvIsPart())S.pmpl=v;else{mpl=v;S.mpl=mpl;STOR.set('shamifu.mpl',mpl);}queueSave();renderPreview();};
 $('#pvSB').onchange=e=>{S.secBrk=e.target.checked;queueSave();renderPreview();};
-$('#pvP').onchange=e=>{pvSel=e.target.value;renderPreview();};
+$('#pvP').onchange=e=>{pvSel=e.target.value;$('#pvM').value=String(pvMpl(pvIsPart()));renderPreview();};
 $('#pvClose').onclick=()=>{$('#pv').hidden=true;};
 $('#pvPdf').onclick=exportPDF;
 $('#pvPng').onclick=()=>exportPNG().catch(()=>toast('画像を作れませんでした'));
