@@ -455,6 +455,8 @@ function normalize(d){
     else if(e?.type==='tun')o.ev.push({type:'tun',t,tun:normTun(e.tun),pid:ids.has(e.pid)?e.pid:o.parts[0].id});
     else if(e?.type==='rep')o.ev.push({type:'rep',t,kind:e.kind==='e'?'e':'s'});
   }
+  {const sm=new Map();for(const p of o.parts)for(const i of p.items)if(i.k==='mark'&&i.type==='sec'&&!sm.has(i.t))sm.set(i.t,i);
+    for(const p of o.parts)p.items=p.items.filter(i=>!(i.k==='mark'&&i.type==='sec')).concat([...sm.values()].map(i=>({...i})));}
   for(const p of o.parts)syncBoxRed(p.items);
   return attach(o);
 }
@@ -676,7 +678,14 @@ function edit(fn){snap();fn();changed();}
 function syncBoxRed(items){const bx=items.filter(i=>i.k==='mark'&&i.type==='box');
   for(const it of items){if(it.k!=='note')continue;const inb=bx.some(b=>it.t>=b.t&&it.t<b.t+b.d);
     if(inb){if(!it.red){it.red=true;it.rb=true;}}else if(it.rb){it.red=false;delete it.rb;}}}
-function changed(){for(const p of S.parts)syncBoxRed(p.items);stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();tkQueue();}
+/* セクション名は全パートで共有: 今のパートで変わったら全パートへ写す。新しいパートや取り込んだパートには、共有中のものを入れる */
+const isSec=i=>i.k==='mark'&&i.type==='sec',secMemo=new WeakMap();
+const secSig=its=>JSON.stringify(its.filter(isSec).map(i=>[i.id,i.t,i.d,i.text]).sort((a,b)=>a[1]-b[1]||(a[0]<b[0]?-1:1)));
+function shareSecs(force){const cp=S.parts[S.pi];if(!cp)return;const m=secMemo.get(S),own=cp.items.filter(isSec);
+  const fromCur=force||!m||(m.ids.has(cp.id)&&secSig(own)!==m.sig),src=fromCur?own:m.secs;
+  for(const p of S.parts){if(fromCur&&p===cp)continue;p.items=p.items.filter(i=>!isSec(i)).concat(src.map(i=>({...i})));}
+  const secs=S.parts[S.pi].items.filter(isSec).map(i=>({...i}));secMemo.set(S,{sig:secSig(secs),secs,ids:new Set(S.parts.map(p=>p.id))});}
+function changed(){shareSecs();for(const p of S.parts)syncBoxRed(p.items);stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();tkQueue();}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(S));S=attach(JSON.parse(undoS.pop()));changed();}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(S));S=attach(JSON.parse(redoS.pop()));changed();}
 function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};STOR.set('shamifu.lib',lib);STOR.set('shamifu.cur',curId);}
@@ -2070,7 +2079,7 @@ $('#sheet').addEventListener('click',e=>{
 });
 const shText=$('#shText');
 shText.addEventListener('focus',()=>{editSnap=JSON.stringify(S);});
-shText.addEventListener('input',()=>{const it=cur();if(!it)return;if(editSnap){undoS.push(editSnap);redoS=[];editSnap=null;}it.text=shText.value.slice(0,it.k==='mark'?20:200);renderGrid();renderStrip();renderInfo();queueSave();});
+shText.addEventListener('input',()=>{const it=cur();if(!it)return;if(editSnap){undoS.push(editSnap);redoS=[];editSnap=null;}it.text=shText.value.slice(0,it.k==='mark'?20:200);if(isSec(it))shareSecs(true);renderGrid();renderStrip();renderInfo();queueSave();});
 const tIn=$('#title');
 tIn.addEventListener('focus',()=>{editSnap=JSON.stringify(S);});
 tIn.addEventListener('input',()=>{if(editSnap){undoS.push(editSnap);redoS=[];editSnap=null;}S.title=tIn.value.slice(0,80)||'無題の曲';renderInfo();queueSave();});
