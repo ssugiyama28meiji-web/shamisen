@@ -24,7 +24,7 @@
    COLOUR white ground, sumi ink, 藍 indigo bar and notes, 朱 vermilion for play and selection
    TYPE Zen Kaku Gothic New throughout
    LAYOUT header; part panel + 文化譜 strip; string labels + note grid; note sheet docks right on laptop, bottom on phone */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121417);--ink:light-dark(#1b1c20,#ecebe7);--mut:light-dark(#5d6372,#a3a9b6);--bar:light-dark(#1f2d4f,#18223b);--acc:light-dark(#c8371f,#ff6a4d);--note:light-dark(#2f4b8f,#8aa4ff);--noteink:light-dark(#fff,#0e1220);--ra:light-dark(#e8eef9,#1a2130);--rb:light-dark(#fff,#14171d);--rr:light-dark(#dcefd9,#1a2a1c);--rm:light-dark(#fbf3c8,#2b2816);--rl:light-dark(#fbe6ea,#2d1d22);--ln:light-dark(#d3dceb,#262d3b);--beat:light-dark(#a9b7cf,#3b4660);--meas:light-dark(#2a2f3a,#a7afc0);--panel:light-dark(#f3f4f7,#1b1e25);--edge:light-dark(#d6d9e0,#2c313c);--red:light-dark(#c0392b,#ff7b6b);--selbg:light-dark(#c8371f2e,#ff6a4d40);--lw:172px;--top:214px}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121417);--ink:light-dark(#1b1c20,#ecebe7);--mut:light-dark(#5d6372,#a3a9b6);--bar:light-dark(#1f2d4f,#18223b);--acc:light-dark(#c8371f,#ff6a4d);--note:light-dark(#2f4b8f,#8aa4ff);--noteink:light-dark(#fff,#0e1220);--ra:light-dark(#e8eef9,#1a2130);--rb:light-dark(#fff,#14171d);--rr:light-dark(#dcefd9,#1a2a1c);--rm:light-dark(#fbf3c8,#2b2816);--rl:light-dark(#fbe6ea,#2d1d22);--ln:light-dark(#d3dceb,#262d3b);--beat:light-dark(#a9b7cf,#3b4660);--meas:light-dark(#2a2f3a,#a7afc0);--panel:light-dark(#f3f4f7,#1b1e25);--edge:light-dark(#d6d9e0,#2c313c);--red:light-dark(#c0392b,#ff7b6b);--selbg:light-dark(#c8371f2e,#ff6a4d40);--harm:light-dark(#f7d3cf,#5a2a28);--lw:172px;--top:214px}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -231,6 +231,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
 <aside class="sheet" id="sheet" hidden aria-label="選択中の項目の設定">
   <div class="sh-h"><b id="shT">音符の設定</b><span id="shSub"></span><button class="ib" data-act="close" aria-label="閉じる">×</button></div>
   <div class="sec" data-for="mark"><div class="chips" id="markChips"></div></div>
+  <div class="sec" data-for="harm"><div class="chips" id="harmStr"></div></div>
   <div class="sec" data-for="tie"><div class="chips" id="tieStr"></div><div class="chips" id="tieDir" style="margin-top:6px"></div></div>
   <div class="sec" data-for="cmt lyr sec"><input class="txt" id="shText" aria-label="テキスト" maxlength="200"></div>
   <div class="sec" data-for="note rest cmt lyr tie">
@@ -339,7 +340,7 @@ const STR=['一の糸','二の糸','三の糸'];
 const TECH=[['','無し'],['haji','ハジキ'],['sukui','スクイ'],['suri','スリ'],['uchi','ウチ'],['koki','コキ'],['oshi','オシ（前の音に「）']];
 const TMARK={haji:'ハ',uchi:'ウ',suri:'スリ',koki:'コキ',sukui:'ス',oshi:'オシ'};
 const FING=['無し','I','II','III','IV'];
-const MARKS=[['tie','タイ'],['cresc','クレッシェンド'],['dim','デクレッシェンド'],['box','枠'],['sec','セクション名']];
+const MARKS=[['tie','タイ'],['cresc','クレッシェンド'],['dim','デクレッシェンド'],['box','枠'],['harm','ハーモニクス'],['sec','セクション名']];
 const MNAME=Object.fromEntries(MARKS);
 const BN={15:'32分',30:'16分',60:'8分',120:'4分',240:'2分',480:'全'};
 const DSTEP=[15,30,45,60,90,105,120,180,210,240,360,420,480],NSTEP=[30,60,120,240];
@@ -475,7 +476,7 @@ function normItems(src,sc){
     if(k==='note'){it.s=cl(i.s,0,2);it.f=cl(i.f,0,24);it.tech=TMARK[i.tech]?i.tech:'';it.fin=cl(i.fin,0,4);it.bachi='mae';if(i.bachi==='ato'&&!it.tech)it.tech='oshi';}
     if(k==='note'||k==='rest'){it.red=!!i.red;if(it.red&&i.rb)it.rb=true;it.tu=[3,5,6].includes(+i.tu)?+i.tu:0;if(it.tu&&i.tg)it.tg=String(i.tg).slice(0,20);}
     if(k==='mark')it.type=MNAME[type]?type:'tie';
-    if(k==='mark'&&it.type==='tie'){const ts=[...new Set((Array.isArray(i.ts)?i.ts:[]).map(v=>cl(v,0,2)))].sort();if(ts.length)it.ts=ts;if(i.tdir==='d')it.tdir='d';}
+    if(k==='mark'&&(it.type==='tie'||it.type==='harm')){const ts=[...new Set((Array.isArray(i.ts)?i.ts:[]).map(v=>cl(v,0,2)))].sort();if(ts.length)it.ts=ts;if(i.tdir==='d')it.tdir='d';}
     if(k==='cmt'||k==='lyr'||k==='mark')it.text=String(i.text??'').slice(0,200);
     if(k==='lyr')it.ln=cl(i.ln,0,2);
     out.push(it);
@@ -561,7 +562,14 @@ function drawStaff(o){
     const end=it.t+it.d,hl=o.sel&&o.sel.has(it.id);
     if(it.k==='mark'&&it.type!=='sec'&&it.type!=='tie'){ /* 範囲もの: 段をまたぐと分けて描く */
       const a=Math.max(it.t,t0),e=Math.min(end,t1);if(a>=e)continue;const col=hl?pal.sel:pal.ink;
-      if(it.type==='box')s+=`<rect x="${X(a)}" y="${L[2]-26}" width="${X(e)-X(a)}" height="${L[0]-L[2]+52}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+      if(it.type==='harm'){ /* ハーモニクス: 範囲の中の、選んだ糸（指定なしは全部の糸）の音の数字に薄い赤を敷く。同じ列で隣り合う糸は縦につなげる */
+        const by=new Map();for(const n of S.items)if(n.k==='note'&&n.t>=a&&n.t<e&&(!it.ts||it.ts.includes(n.s))){if(!by.has(n.t))by.set(n.t,[]);by.get(n.t).push(n);}
+        const box=g=>{const top=g[0],bot=g[g.length-1],w=Math.max(...g.map(n=>Math.max(twOf(n),fs*0.62)))+7,cx=g.reduce((v,n)=>v+cxOf(n),0)/g.length;
+          s+=`<rect x="${(cx-w/2).toFixed(1)}" y="${(L[top.s]-fs*0.68).toFixed(1)}" width="${w.toFixed(1)}" height="${(L[bot.s]-L[top.s]+fs*1.36).toFixed(1)}" rx="${(fs*0.32).toFixed(1)}" fill="${pal.harm}"${hl?` stroke="${pal.sel}" stroke-width="1.2"`:''}/>`;};
+        for(const ns of by.values()){ns.sort((p,q)=>q.s-p.s);let g=[ns[0]];for(let k=1;k<ns.length;k++){if(g[g.length-1].s-ns[k].s===1)g.push(ns[k]);else{box(g);g=[ns[k]];}}box(g);}
+        if(o.edit&&!by.size)s+=`<rect x="${X(a)+2}" y="${L[2]-fs*0.68}" width="${Math.max(4,X(e)-X(a)-4)}" height="${L[0]-L[2]+fs*1.36}" rx="${fs*0.32}" fill="${pal.harm}" opacity="0.5"${hl?` stroke="${pal.sel}" stroke-width="1.2"`:''}/>`; /* 入力画面: 音がまだ無くても場所が分かるように */
+      }
+      else if(it.type==='box')s+=`<rect x="${X(a)}" y="${L[2]-26}" width="${X(e)-X(a)}" height="${L[0]-L[2]+52}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
       else{const H=12,w=t=>(it.type==='cresc'?(t-it.t):(end-t))/it.d*H,yc=y0+30;s+=`<path d="M${X(a)} ${yc-w(a)/2}L${X(e)} ${yc-w(e)/2}M${X(a)} ${yc+w(a)/2}L${X(e)} ${yc+w(e)/2}" stroke="${col}" stroke-width="1.2" fill="none"/>`;}
       continue;
     }
@@ -602,7 +610,7 @@ function drawStaff(o){
   }
   return s+fg;
 }
-const SPAL={ink:'var(--ink)',bg:'var(--bg)',mut:'var(--mut)',sel:'var(--acc)',red:'var(--red)',selbg:'var(--selbg)'};
+const SPAL={ink:'var(--ink)',bg:'var(--bg)',mut:'var(--mut)',sel:'var(--acc)',red:'var(--red)',selbg:'var(--selbg)',harm:'var(--harm)'};
 let RY=178;
 let SB=[],stTop='',stC=new Map(),stN=0,stPi=-1;
 function renderStrip(){
@@ -639,7 +647,7 @@ function renderSheet(){
   sh.hidden=false;
   /* 横長の画面: 選んだものが画面の右側1/3にあるときは、設定を左側に出す（スマホなど縦長の画面は下から出すまま） */
   if(!narrow()){const r=$('#gIn').getBoundingClientRect(),x=r.left+(it.t+Math.min(it.d,480)/2)*px();sh.classList.toggle('left',x>innerWidth*2/3);}else sh.classList.remove('left');
-  const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='mark'&&it.type!=='sec'){tags.push(it.type==='tie'?'tie':'span');}
+  const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='mark'&&it.type!=='sec'){tags.push(it.type==='tie'?'tie':'span');if(it.type==='harm')tags.push('harm');}
   sh.querySelectorAll('.sec').forEach(x=>x.hidden=!x.dataset.for.split(' ').some(f=>tags.includes(f)));
   sh.querySelectorAll('[data-act="mv"][data-y]').forEach(x=>x.style.display=it.k==='note'||(it.k==='lyr'&&lyrN()>1)?'':'none'); /* ↑↓は音符（と歌詞が2行以上のとき）だけ */
   $('#shT').textContent=(it.k==='mark'?MNAME[it.type]:KNAME[it.k])+(SEL.size>1?`（${SEL.size}個選択中）`:'');
@@ -649,6 +657,7 @@ function renderSheet(){
   $('#durChips').innerHTML=[[480,'全'],[240,'2分'],[120,'4分'],[60,'8分'],[30,'16分']].map(([v,n])=>`<button data-act="ds" data-v="${v}" ${pr(nom===v)}${it.tu?' disabled':''}>${n}</button>`).join('')+`<button data-act="dot" ${pr(!it.tu&&(isDot(it.d)||isDD(it.d)))}${it.tu?' disabled':''}>附点</button>`;
   if(it.k==='mark'&&it.type==='tie'){$('#tieStr').innerHTML=`<button data-act="tstr" data-v="" ${pr(!it.ts)}>糸：自動</button>`+[2,1,0].map(v=>`<button data-act="tstr" data-v="${v}" ${pr(!!it.ts&&it.ts.includes(v))}>${STR[v]}</button>`).join('');
     $('#tieDir').innerHTML=[['','上に付ける ⌒'],['d','下に付ける ⌣']].map(([v,n])=>`<button data-act="tdir" data-v="${v}" ${pr((it.tdir||'')===v)}>${n}</button>`).join('');}
+  if(it.k==='mark'&&it.type==='harm')$('#harmStr').innerHTML=`<button data-act="hstr" data-v="" ${pr(!it.ts)}>すべての糸</button>`+[2,1,0].map(v=>`<button data-act="hstr" data-v="${v}" ${pr(!!it.ts&&it.ts.includes(v))}>${STR[v]}</button>`).join('');
   if(it.k==='mark')$('#markChips').innerHTML=MARKS.filter(m=>m[0]!=='sec').map(([k,n])=>`<button data-act="mtype" data-v="${k}" ${pr(it.type===k)}>${n}</button>`).join('');
   if(it.k==='note'){
     $('#finChips').innerHTML=FING.map((n,i)=>`<button data-act="fin" data-v="${i}" ${pr(it.fin===i)}>${n}</button>`).join('');
@@ -1307,7 +1316,7 @@ function songToXml(){
   const rs=new Set(S.ev.filter(e=>e.type==='rep'&&e.kind==='s').map(e=>e.t)),re=new Set(S.ev.filter(e=>e.type==='rep'&&e.kind==='e').map(e=>e.t));
   S.parts.forEach((pt,pi)=>{out+=`<part id="P${pi+1}">\n`;
     withPart(pi,()=>{
-      const its=S.items,tieF=new Set(),tieT=new Set();
+      const its=S.items,tieF=new Set(),tieT=new Set(),hms=its.filter(i=>i.k==='mark'&&i.type==='harm'),isH=n=>hms.some(h=>n.t>=h.t&&n.t<h.t+h.d&&(!h.ts||h.ts.includes(n.s)));
       for(const tie of its.filter(i=>i.k==='mark'&&i.type==='tie'))for(const a of its.filter(n=>n.k==='note'&&n.t===tie.t&&(!tie.ts||tie.ts.includes(n.s))))if(its.some(c=>c.k==='note'&&c.t===tie.t+tie.d&&c.s===a.s&&c.f===a.f)){tieF.add(a.t+'|'+a.s+'|'+a.f);tieT.add((tie.t+tie.d)+'|'+a.s+'|'+a.f);}
       /* 時間の流れ: 同じ時刻の音は和音。次の音の始まりで切る（重なりは作らない） */
       const ons=new Map();for(const it of its)if(it.k==='note'||it.k==='rest'){let a=ons.get(it.t);if(!a)ons.set(it.t,a=[]);a.push(it);}
@@ -1327,7 +1336,7 @@ function songToXml(){
             x+=`<voice>1</voice><type>${ti.type}</type>`+'<dot/>'.repeat(ti.dots);
             if(ti.tm)x+=`<time-modification><actual-notes>${ti.tm[0]}</actual-notes><normal-notes>${ti.tm[1]}</normal-notes></time-modification>`;
             let no='';if(sp)no+='<tied type="stop"/>';if(st)no+='<tied type="start"/>';if(tup&&tup.st&&k===0)no+='<tuplet type="start" bracket="yes"/>';if(tup&&tup.sp&&k===0)no+='<tuplet type="stop"/>';
-            if(nt&&!sp){let tc=`<string>${3-it.s}</string><fret>${it.f}</fret>`;if(it.fin)tc+=`<fingering>${FING[it.fin]}</fingering>`;if(it.tech)tc+=`<other-technical>${TMARK[it.tech]}</other-technical>`;no+=`<technical>${tc}</technical>`;}
+            if(nt&&!sp){let tc=`<string>${3-it.s}</string><fret>${it.f}</fret>`;if(it.fin)tc+=`<fingering>${FING[it.fin]}</fingering>`;if(it.tech)tc+=`<other-technical>${TMARK[it.tech]}</other-technical>`;if(isH(it))tc+='<harmonic/>';no+=`<technical>${tc}</technical>`;}
             else if(nt)no+=`<technical><string>${3-it.s}</string><fret>${it.f}</fret></technical>`;
             if(no)x+=`<notations>${no}</notations>`;
             if(k===0&&!sp)for(const l of lyr.filter(l=>l.t===t))x+=`<lyric number="${l.ln+1}"><syllabic>single</syllabic><text>${X(l.text)}</text></lyric>`;
@@ -1408,7 +1417,7 @@ async function pasteJSON(){
 
 /* ---------- 譜面・PDF ---------- */
 /* 段の組み方: pis のパートを上から並べる（2パート以上は総譜。左端を「（」でまとめる） */
-const PPAL={ink:'#111',bg:'#fff',mut:'#444',sel:'#111',red:RED,selbg:'none'};
+const PPAL={ink:'#111',bg:'#fff',mut:'#444',sel:'#111',red:RED,selbg:'none',harm:'#f7d3cf'};
 function lyrLines(pi){return withPart(pi,()=>[0,1,2].filter(l=>S.items.some(i=>i.k==='lyr'&&i.ln===l&&i.text)));}
 /* 段の上の余白: 練習番号・コメント・強弱・途中の拍子などが無ければ詰める */
 function staffCut(pi,t0,t1,noSec){return withPart(pi,()=>{
@@ -2056,6 +2065,8 @@ $('#sheet').addEventListener('click',e=>{
   else if(a==='tstr'||a==='tdir'){const L=selItems().filter(x=>x.k==='mark'&&x.type==='tie'),v=b.dataset.v;if(!L.length)return;
     edit(()=>{for(const x of L){if(a==='tdir'){if(v)x.tdir=v;else delete x.tdir;continue;}
       if(v===''){delete x.ts;continue;}const n=+v,ts=new Set(it.ts||[]);ts.has(n)?ts.delete(n):ts.add(n);if(ts.size)x.ts=[...ts].sort();else delete x.ts;}});}
+  else if(a==='hstr'){const L=selItems().filter(x=>x.k==='mark'&&x.type==='harm'),v=b.dataset.v;if(!L.length)return;
+    edit(()=>{for(const x of L){if(v===''){delete x.ts;continue;}const n=+v,ts=new Set(it.ts||[0,1,2]);ts.has(n)?ts.delete(n):ts.add(n);if(ts.size&&ts.size<3)x.ts=[...ts].sort();else delete x.ts;}});}
   else if(a==='mtype')edit(()=>{it.type=b.dataset.v;if(it.type==='sec'&&!it.text)it.text='A';});
   else if(a==='mv')move(+b.dataset.x||0,+b.dataset.y||0,false);
   else if(a==='fin')edit(()=>it.fin=v);
