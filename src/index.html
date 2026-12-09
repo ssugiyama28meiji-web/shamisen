@@ -360,7 +360,7 @@ const nominal=it=>it.tu?(it.tu===3?it.d*3/2:it.d*it.tu/4):isDot(it.d)?it.d*2/3:i
 const ulines=it=>{const b=nominal(it);return b>=120?0:b>=60?1:b>=30?2:b>=15?3:4;};
 const ndots=it=>it.tu||it.d>=240?0:isDot(it.d)?1:isDD(it.d)?2:0;
 const durText=it=>it.tu?`${it.tu}連${BN[nominal(it)]||''}音符`:DNAME[it.d]?DNAME[it.d]+'音符':it.d>480&&it.d%TQ===0?`${it.d/TQ}拍（全音符より長い）`:`${+(it.d/TQ).toFixed(2)}拍`;
-const STOR={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const STOR={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const narrow=()=>innerWidth<900;
 
@@ -688,7 +688,7 @@ function shareSecs(force){const cp=S.parts[S.pi];if(!cp)return;const m=secMemo.g
 function changed(){shareSecs();for(const p of S.parts)syncBoxRed(p.items);stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();tkQueue();}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(S));S=attach(JSON.parse(undoS.pop()));changed();}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(S));S=attach(JSON.parse(redoS.pop()));changed();}
-function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};STOR.set('shamifu.lib',lib);STOR.set('shamifu.cur',curId);}
+function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};if(!STOR.set('shamifu.lib',lib)&&!saveNow.warned){saveNow.warned=true;toast('端末の保存場所がいっぱいで、曲の一覧に保存できませんでした。使わない曲を削除するか、ファイルに保存してください');}STOR.set('shamifu.cur',curId);}
 let svT=0;function queueSave(){clearTimeout(svT);svT=setTimeout(saveNow,400);}
 function loadSong(data,id){if(pb)stopPlay();if(id!=='__tke'&&TKE){TKE=null;tkBarShow();}S=normalize(data);curId=id||uid();sel=null;SEL.clear();sheetOpen=false;undoS=[];redoS=[];changed();saveNow();requestAnimationFrame(scrollToFirst);}
 
@@ -1079,15 +1079,29 @@ function importText(txt,fileName){
   saveNow();loadSong(d);if(fileName){FN[curId]=safeName(fileName);STOR.set('shamifu.fn',FN);}toast(`「${S.title}」を読み込みました`);return true;
 }
 /* 端末のファイルとして保存する。曲ごとに、最後に開いた・保存したファイル名を覚えておき、上書き保存ではその名前で保存する */
-const FN=STOR.get('shamifu.fn')||{},HND={}; /* HND: 保存先を選んで保存したファイル（この画面を開いているあいだだけ覚える） */
+const FN=STOR.get('shamifu.fn')||{},HND={}; /* HND: 保存先を選んで保存した・開いたファイル。閉じても上書きできるよう IndexedDB にも覚える */
+const HDB=(()=>{let p=null;const db=()=>p||(p=new Promise((ok,ng)=>{try{const r=indexedDB.open('shamifu-fh',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);}catch(e){ng(e);}}));
+  const run=(m,f)=>db().then(d=>new Promise((ok,ng)=>{const t=d.transaction('h',m),q=f(t.objectStore('h'));t.oncomplete=()=>ok(q.result);t.onerror=()=>ng(t.error);}));
+  return{get:k=>run('readonly',st=>st.get(k)).catch(()=>null),set:(k,v)=>run('readwrite',st=>st.put(v,k)).catch(()=>{}),del:k=>run('readwrite',st=>st.delete(k)).catch(()=>{})};})();
+function setHandle(id,h){if(h&&h.createWritable){HND[id]=h;HDB.set(id,h);FN[id]=safeName(h.name);STOR.set('shamifu.fn',FN);}}
+async function handleOf(id){if(HND[id])return HND[id];const h=await HDB.get(id);if(h&&h.createWritable)HND[id]=h;return HND[id]||null;}
+async function canWrite(h){try{const o={mode:'readwrite'};if(await h.queryPermission(o)==='granted')return true;return await h.requestPermission(o)==='granted';}catch(e){return false;}}
+/* ファイルを開く: パソコンの Chrome・Edge では、開いたファイルをそのまま上書きできるように覚える */
+async function openFile(){if(IN_CLAUDE||!window.showOpenFilePicker){$('#fileIn').click();return;}
+  let h;try{[h]=await window.showOpenFilePicker({types:[{description:'三味線譜（JSON）',accept:{'application/json':['.json']}}]});}catch(e){if(!e||e.name!=='AbortError')$('#fileIn').click();return;}
+  try{const f=await h.getFile();if(importText(await f.text(),f.name))setHandle(curId,h);}catch(e){toast('ファイルを読めませんでした');}}
 const safeName=s=>String(s||'').replace(/\.json$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim().slice(0,100);
 async function saveAs(){
   const def=FN[curId]||safeName(S.title)||'三味線譜';
   const ok=await modal('名前を付けて保存',`<label class="fld">ファイル名<input id="fFN" value="${esc(def)}" maxlength="100" autocomplete="off" enterkeyhint="done"></label><p class="note">「ファイル名.json」として端末に保存します。保存したファイルは、メニューの「ファイルを開く」から読み込めます。</p>`);
   if(!ok)return;const n=safeName($('#fFN').value)||def;saveNow();
-  if(await saveFile(n+'.json',JSON.stringify(S,null,1))){FN[curId]=n;STOR.set('shamifu.fn',FN);HND[curId]=lastHandle;}
+  if(await saveFile(n+'.json',JSON.stringify(S,null,1))){FN[curId]=n;STOR.set('shamifu.fn',FN);if(lastHandle)setHandle(curId,lastHandle);}
 }
-async function saveOver(){if(!FN[curId]){saveAs();return;}saveNow();await saveFile(FN[curId]+'.json',JSON.stringify(S,null,1),HND[curId]);}
+/* 上書き保存: 前に保存した・開いたファイルがあれば、場所を聞かずにそのファイルへ書く（初めての時だけ、ブラウザが編集の許可を聞く） */
+async function saveOver(){if(!FN[curId]){saveAs();return;}saveNow();const id=curId,data=JSON.stringify(S,null,1);
+  let h=await handleOf(id);if(h&&!(await canWrite(h)))h=null;
+  if(h){const r=await pickWrite(h.name,data,h);if(r==='abort'){toast('保存を取り消しました');return;}if(r){toast(`「${h.name}」に上書き保存しました`);return;}}
+  if(await saveFile(FN[id]+'.json',data)&&lastHandle)setHandle(id,lastHandle);}
 /* ---------- MIDI・MusicXML の読み込みと書き出し ---------- */
 const DREP=[15,30,45,60,90,105,120,180,210,240,360,420,480];
 /* 1つの音符で書ける長さに分ける（分けた所はタイでつなぐ）。2分以上で拍の倍数なら1つのまま（拍ごとに「—」） */
@@ -2125,7 +2139,7 @@ menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)ret
   if(b.dataset.m.startsWith('x:')){openX(XS.find(x=>'x:'+x.dataset.id===b.dataset.m));return;}
   if(b.dataset.m==='osave'){saveOver();return;}if(b.dataset.m==='saveas'){saveAs();return;}if(b.dataset.m==='song'){songSettings();return;}
   const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click()}[b.dataset.m];if(fx){fx();return;}
-  ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,tk:tkList,open:()=>$('#fileIn').click(),copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
+  ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,tk:tkList,open:openFile,copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
 $('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text(),f.name);};
 $('#bSave').onclick=saveOver;
 $('#midiIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openScoreFile(f,'midi');};
