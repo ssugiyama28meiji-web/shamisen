@@ -1461,7 +1461,7 @@ function sysPlan(pis,mplX,labels,fit){
   while(a<total){let b=a+1,cut=false,tk=M(a).len,mx=need?need.get(a)||0:0;
     while(b<total&&b-a<mplX&&!(brk&&secAt.has(b))){if(need){const t2=tk+M(b).len,m2=Math.max(mx,need.get(b)||0);if(!fit.keep&&fit.W/t2<m2){cut=true;break;}tk=t2;mx=m2;}b++;}
     const ms=[];if(need&&fit.keep)for(let i=a;i<b;i++){const m=M(i);for(let c=m.t;c<m.t+m.len;c+=TQ){const len=Math.min(TQ,m.t+m.len-c);ms.push({t:c,len,r:(need.B.get(c)||0)*len,mi:i,ml:m.len});}} /* 小節の幅はそろえ、小節の中で拍ごとに幅を配る */
-    const t0=M(a).t,t1=M(b-1).t+M(b-1).len,lab=labels==='all'||(labels==='first'&&!sys.length);
+    const t0=M(a).t,t1=M(b-1).t+M(b-1).len,lab=labels==='all'||(labels==='first'&&!sys.length)||(typeof labels==='number'&&a<=labels&&labels<b); /* 数字のときは、その小節を含む段だけ */
     const st=pis.map((pi,k)=>{const nl=lyrLines(pi).length,cut=staffCut(pi,t0,t1,k>0); /* 総譜ではセクション名は一番上の譜表だけ */return{pi,cut,lab:lab&&pis.length>1,h:(lab&&pis.length>1?18:0)+158-cut+nl*18+(nl?6:0)};});
     sys.push({a,b,t0,t1,st,h:st.reduce((x,y)=>x+y.h,0),fit:cut,need:mx,ms:ms.length?ms:null});a=b;}
   if(need&&fit.keep){ /* 選んだ小節数を守る: 一番混む段が収まる縮小率を全段に同じに使う（大きさをそろえる） */
@@ -1691,7 +1691,7 @@ async function recordVideo(cfg){
   /* 譜面の配置は 1280×720 のまま決め、1920×1080 のときは 1.5 倍で描く（文字が細かくくっきりする） */
   const K=plan&&plan.vcH&&cfg.res===1080?1.5:1;
   const VWD=1280,VH=720,HD=60,MX=cfg.pis.length>1?48:24,W=VWD-MX-24,pis=cfg.pis;buildMeas();
-  const mplX=cfg.mpl||Math.max(1,Math.min(6,Math.floor(W/(S.num*480/S.den*0.36)))),pl=sysPlan(pis,mplX,'all',{W,fs:18,keep:true}); /* 混んでいて数字が重なる段だけは小節を減らす */
+  const mplX=cfg.mpl||Math.max(1,Math.min(6,Math.floor(W/(S.num*480/S.den*0.36)))),pl=sysPlan(pis,mplX,cfg.a||0,{W,fs:18,keep:true}); /* パート名と調子は動画の最初の段だけに書く */ /* 混んでいて数字が重なる段だけは小節を減らす */
   const maxH=Math.max(...pl.sys.map(x=>x.h)),sc=Math.min(1,(VH-HD-30)/(maxH+24));
   const sys=[];let y=6;
   for(const sy of pl.sys){y+=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?10:0);const r=drawSystem(pl,sy,MX,10,W,mplX,sc,18),h=Math.ceil(sy.h*sc+22);
