@@ -2283,10 +2283,10 @@ function start(d){
   document.body.classList.toggle('narrow',narrow());
   if(d&&d.S){S=normalize(d.S);curId=d.curId||uid();}
   else if(c&&lib[c]){S=normalize(lib[c].data);curId=c;}
-  else{S=sample();curId=uid();}
+  else{S=normalize({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});curId=uid();} /* 初めて開いたときは空の新しい曲から */
   $('#insDur').value='120';buildRows();render();saveNow();requestAnimationFrame(scrollToFirst);
   window.claude?.hot?.snapshot?.(()=>({S,curId}));
-  if(!STOR.get('shamifu.gb1')){STOR.set('shamifu.gb1',1);openGhibli();}
+  if(!STOR.get('shamifu.gb1')){STOR.set('shamifu.gb1',1);setTimeout(()=>toast('新しい曲から始めます。見本の曲はメニュー（≡）の「ジブリメドレー」などから開けます'),600);}
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
