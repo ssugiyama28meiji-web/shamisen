@@ -1593,7 +1593,7 @@ let wcPlanP=null;
 function wcPlan(){
   return wcPlanP||(wcPlanP=(async()=>{
     if(!window.VideoEncoder||!window.AudioEncoder||!window.VideoFrame||!window.AudioData||!(window.OfflineAudioContext||window.webkitOfflineAudioContext))return null;
-    let vc=null;for(const c of['avc1.4d0028','avc1.42001f','avc1.640028']){try{const s=await VideoEncoder.isConfigSupported({codec:c,width:1280,height:720,bitrate:2500000,framerate:30,avc:{format:'avc'}});if(s&&s.supported){vc=c;break;}}catch(e){}}
+    let vc=null;for(const c of['avc1.640028','avc1.4d0028','avc1.42001f']) /* 圧縮率の高い High プロファイルを優先し、使えなければ Main → Baseline */{try{const s=await VideoEncoder.isConfigSupported({codec:c,width:1280,height:720,bitrate:2500000,framerate:30,avc:{format:'avc'}});if(s&&s.supported){vc=c;break;}}catch(e){}}
     if(!vc)return null;
     /* 画質の目安で書き出せるか（動かない場面はほとんど容量を使わない）。使えない端末はこれまでどおり量の目安で */
     let q=false;try{const s=await VideoEncoder.isConfigSupported({codec:vc,width:1280,height:720,framerate:30,bitrateMode:'quantizer',avc:{format:'avc'}});q=!!(s&&s.supported&&(!s.config||s.config.bitrateMode==='quantizer'));}catch(e){}
@@ -1655,8 +1655,8 @@ async function recOffline(R,cfg,plan,cv,drawAt,prog){
   /* 映像 */
   const vS=[];let vDesc=null;
   const ve=new VideoEncoder({output:(c,m)=>{const d=new Uint8Array(c.byteLength);c.copyTo(d);vS.push({data:d,ts:c.timestamp,dur:c.duration,key:c.type==='key'});if(m&&m.decoderConfig&&m.decoderConfig.description)vDesc=toU8(m.decoderConfig.description).slice();},error:e=>{err=e;}});
-  /* 画質の目安（H.264 の量子化の値。小さいほど高画質。21 は数字や下線の縁がにじまない高めの画質）で書き出す。完全な1枚の絵（キーフレーム）は2秒ごと */
-  const VQ=21,KF=FPS*2;let useQ=!!plan.q;
+  /* 画質の目安（H.264 の量子化の値。小さいほど高画質。12 はかなり高い画質）で書き出す。完全な1枚の絵（キーフレーム）は2秒ごと */
+  const VQ=12,KF=FPS*2;let useQ=!!plan.q;
   if(useQ){try{ve.configure({codec:plan.vc,width:1280,height:720,framerate:FPS,bitrateMode:'quantizer',avc:{format:'avc'}});}catch(e){useQ=false;}}
   if(!useQ)ve.configure({codec:plan.vc,width:1280,height:720,bitrate:2500000,framerate:FPS,avc:{format:'avc'}});
   const N=Math.ceil(total*FPS),first=sc.map[0].a;
