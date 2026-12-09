@@ -1,0 +1,29 @@
+{
+  "name": "三味線譜エディタ",
+  "short_name": "三味線譜",
+  "description": "三味線の文化譜を作って再生できる楽譜エディタ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1f2d4f",
+  "theme_color": "#1f2d4f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "audio/midi": [".mid", ".midi"],
+        "application/vnd.recordare.musicxml+xml": [".musicxml"],
+        "application/vnd.recordare.musicxml": [".mxl"],
+        "application/json": [".json"]
+      }
+    }
+  ]
+}
