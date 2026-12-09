@@ -1427,12 +1427,13 @@ function sysPlan(pis,mplX,labels,fit){
   const sys=[];let a=0;
   while(a<total){let b=a+1,cut=false,tk=M(a).len,mx=need?need.get(a)||0:0;
     while(b<total&&b-a<mplX&&!(brk&&secAt.has(b))){if(need){const t2=tk+M(b).len,m2=Math.max(mx,need.get(b)||0);if(!fit.keep&&fit.W/t2<m2){cut=true;break;}tk=t2;mx=m2;}b++;}
-    const ms=[];if(need&&fit.keep)for(let i=a;i<b;i++){const m=M(i);for(let c=m.t;c<m.t+m.len;c+=TQ){const len=Math.min(TQ,m.t+m.len-c);ms.push({t:c,len,r:(need.B.get(c)||0)*len});}} /* 拍ごとに幅を配る */
+    const ms=[];if(need&&fit.keep)for(let i=a;i<b;i++){const m=M(i);for(let c=m.t;c<m.t+m.len;c+=TQ){const len=Math.min(TQ,m.t+m.len-c);ms.push({t:c,len,r:(need.B.get(c)||0)*len,mi:i,ml:m.len});}} /* 小節の幅はそろえ、小節の中で拍ごとに幅を配る */
     const t0=M(a).t,t1=M(b-1).t+M(b-1).len,lab=labels==='all'||(labels==='first'&&!sys.length);
     const st=pis.map((pi,k)=>{const nl=lyrLines(pi).length,cut=staffCut(pi,t0,t1,k>0); /* 総譜ではセクション名は一番上の譜表だけ */return{pi,cut,lab:lab&&pis.length>1,h:(lab&&pis.length>1?18:0)+158-cut+nl*18+(nl?6:0)};});
     sys.push({a,b,t0,t1,st,h:st.reduce((x,y)=>x+y.h,0),fit:cut,need:mx,ms:ms.length?ms:null});a=b;}
   if(need&&fit.keep){ /* 選んだ小節数を守る: 一番混む段が収まる縮小率を全段に同じに使う（大きさをそろえる） */
-    let z=1;for(const sy of sys)if(sy.b-sy.a>=mplX){const r=sy.ms.reduce((x,m)=>x+m.r,0);if(r>0)z=Math.min(z,fit.W/r);}
+    const BL=S.num*480/S.den,RM=new Map();for(const sy of sys)for(const m of sy.ms)RM.set(m.mi,{r:(RM.get(m.mi)?.r||0)+m.r,l:m.ml});
+    let z=1;for(const {r,l} of RM.values())if(r>0)z=Math.min(z,fit.W*l/(mplX*BL)/r); /* どの小節も同じ幅（拍子の長さに比例）で収まる縮小率 */
     z=Math.max(0.45,z);for(const sy of sys){sy.z=z;sy.h*=z;}}
   return{total,secAt,sys,brk};
 }
@@ -1440,12 +1441,13 @@ function drawSystem(pl,sy,X0,Y,W0,mplX,sc=1,fs=18){
   /* sc: 縮小率（印刷はA4に8段入るよう小さめに描く） */
   sc*=sy.z||1;const x0=0,y=0,W=W0/sc,{a,b,t0,t1}=sy,baseLen=S.num*480/S.den,ticks=t1-t0;let pt=b-a>=mplX||sy.fit?W/ticks:Math.min(W/ticks,Math.max(W/(mplX*baseLen),(sy.need||0)*1.08)); /* 混んでいて小節を減らした段は横いっぱいに */
   let mw=null;
-  if(sy.ms){ /* 段の幅を小節に配る: 基本は長さに比例、数字が重なる小節には必要な幅を先に取る */
-    const R=sy.ms.reduce((x,m)=>x+m.r,0),Wl=b-a>=mplX?W:Math.min(W,Math.max(W*ticks/(mplX*baseLen),R*1.04));let p;
-    if(R>=Wl){const k=Wl/R;mw=sy.ms.map(m=>({a:m.t,w:m.r*k}));}
-    else{let lo=0,hi=Wl/ticks;for(let it=0;it<40;it++){p=(lo+hi)/2;const tot=sy.ms.reduce((x,m)=>x+Math.max(m.len*p,m.r),0);if(tot>Wl)hi=p;else lo=p;}
-      p=lo;const tot=sy.ms.reduce((x,m)=>x+Math.max(m.len*p,m.r),0),ex=(Wl-tot)/ticks;mw=sy.ms.map(m=>({a:m.t,w:Math.max(m.len*p,m.r)+m.len*ex}));}
-    let x=0;mw.forEach((g,i)=>{g.x=x;g.p=g.w/sy.ms[i].len;x+=g.w;});pt=x/ticks;}
+  if(sy.ms){ /* 小節の幅は全部そろえる（拍子の長さに比例）。小節の中では、数字が重なる拍に必要な幅を先に取り、残りを長さに比例して配る */
+    mw=[];const by=new Map();for(const m of sy.ms){if(!by.has(m.mi))by.set(m.mi,[]);by.get(m.mi).push(m);}
+    for(const bs of by.values()){const ml=bs[0].ml,Wm=W*ml/(mplX*baseLen),R=bs.reduce((x,m)=>x+m.r,0);
+      if(R>=Wm){const k=R>0?Wm/R:0;for(const m of bs)mw.push({a:m.t,w:R>0?m.r*k:Wm*m.len/ml,len:m.len});continue;}
+      let lo=0,hi=Wm/ml;for(let it=0;it<40;it++){const p=(lo+hi)/2,tot=bs.reduce((x,m)=>x+Math.max(m.len*p,m.r),0);if(tot>Wm)hi=p;else lo=p;}
+      const p=lo,tot=bs.reduce((x,m)=>x+Math.max(m.len*p,m.r),0),ex=(Wm-tot)/ml;for(const m of bs)mw.push({a:m.t,w:Math.max(m.len*p,m.r)+m.len*ex,len:m.len});}
+    let x=0;mw.forEach(g=>{g.x=x;g.p=g.w/g.len;x+=g.w;});pt=x/ticks;}
   const xl=mw?t=>{let g=mw[0];for(const w of mw)if(t>=w.a)g=w;return g.x+(t-g.a)*g.p;}:t=>(t-t0)*pt,
     tl=mw?x=>{let g=mw[0];for(const w of mw)if(x>=w.x)g=w;return g.a+(x-g.x)/g.p;}:x=>t0+x/pt;
   let svg='',yy=y,top=null,bot=0;
@@ -1487,7 +1489,7 @@ function scSvg(y0,h,c){return `<svg xmlns="http://www.w3.org/2000/svg" width="${
 function scFill(el,on){const c=scCh[+el.dataset.i];if(!c)return;if(on){if(!el.firstChild)el.innerHTML=scSvg(c.y0,c.y1-c.y0,c.svg);}else if(el.firstChild)el.textContent='';}
 function renderScore(){
   const pis=S.parts.map((_,i)=>i),body=$('#svBody'),PW=Math.max(360,Math.min(1400,body.clientWidth-24)),MX=pis.length>1?40:16,W=PW-MX-16;
-  buildMeas();const mplX=scM||Math.max(1,Math.min(8,Math.floor(W/(S.num*480/S.den*0.36)))),pl=sysPlan(pis,mplX,'first',{W,fs:18,keep:scM>0}); /* パート名と調律は最初の段だけ。小節数を選んだときはその数を守る */
+  buildMeas();const mplX=scM||Math.max(1,Math.min(8,Math.floor(W/(S.num*480/S.den*0.36)))),pl=sysPlan(pis,mplX,'first',{W,fs:18,keep:true}); /* パート名と調律は最初の段だけ。小節の幅はどの段も同じ */
   let y=20,svg=`<text x="${PW/2}" y="${y+18}" text-anchor="middle" font-size="20" font-weight="700" fill="#111">${esc(S.title)}</text><text x="${MX}" y="${y+44}" font-size="12" fill="#444">${S.num}/${S.den}拍子　${noteSym(S.den)}=${S.tempo}</text>`+(S.author?`<text x="${PW-16}" y="${y+44}" text-anchor="end" font-size="13" fill="#222">${esc(S.author)}</text>`:'');y+=56;scGeo=[];const ch=[],hy=y;
   for(const sy of pl.sys){const y0=y;y+=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?14:0)+(pis.length>1?10:0);const r=drawSystem(pl,sy,MX,y,W,mplX);scGeo.push({a:sy.a,b:sy.b,t0:r.t0,t1:r.t1,xa:r.xa,ta:r.ta,x0:MX,y0:r.top-24,y1:r.bot+16});y+=sy.h;ch.push({y0,y1:y,svg:r.svg});}
   y+=20;scCh=ch;scW=PW;scWT=-1;scLastG=null;
@@ -1639,7 +1641,7 @@ async function recordVideo(cfg){
   const orig=S.parts.map(p=>p.mute),spd0=SPD,restore=()=>{S.parts.forEach((p,i)=>p.mute=orig[i]);SPD=spd0;};SPD=cfg.spd||1;S.parts.forEach((p,i)=>p.mute=!cfg.aud.has(i)); /* 録画のあいだだけ、選んだパートを鳴らす */
   stopPlay();if(!plan&&ac.state==='suspended')try{await ac.resume();}catch(e){}
   const VWD=1280,VH=720,HD=60,MX=cfg.pis.length>1?48:24,W=VWD-MX-24,pis=cfg.pis;buildMeas();
-  const mplX=cfg.mpl||Math.max(1,Math.min(6,Math.floor(W/(S.num*480/S.den*0.36)))),pl=sysPlan(pis,mplX,'all',{W,fs:18,keep:!!cfg.mpl}); /* 混んでいて数字が重なる段だけは小節を減らす */
+  const mplX=cfg.mpl||Math.max(1,Math.min(6,Math.floor(W/(S.num*480/S.den*0.36)))),pl=sysPlan(pis,mplX,'all',{W,fs:18,keep:true}); /* 混んでいて数字が重なる段だけは小節を減らす */
   const maxH=Math.max(...pl.sys.map(x=>x.h)),sc=Math.min(1,(VH-HD-30)/(maxH+24));
   const sys=[];let y=6;
   for(const sy of pl.sys){y+=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?10:0);const r=drawSystem(pl,sy,MX,10,W,mplX,sc,18),h=Math.ceil(sy.h*sc+22);
