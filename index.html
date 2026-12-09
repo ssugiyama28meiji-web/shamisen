@@ -2039,6 +2039,7 @@ const menu=$('#menu');
 $('#bMenu').onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;if(!menu.hidden)menu.querySelector('button').focus();};
 document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target))menu.hidden=true;});
 menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;menu.hidden=true;
+  if(b.dataset.m.startsWith('x:')){openX(XS.find(x=>'x:'+x.dataset.id===b.dataset.m));return;}
   if(b.dataset.m==='osave'){saveOver();return;}if(b.dataset.m==='saveas'){saveAs();return;}if(b.dataset.m==='song'){songSettings();return;}
   const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click()}[b.dataset.m];if(fx){fx();return;}
   ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,open:()=>$('#fileIn').click(),copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
@@ -2237,13 +2238,24 @@ function openSample(){saveNow();
   let d;try{d=JSON.parse($('#smpData').textContent);}catch(e){toast('読み込めませんでした');return;}
   const had=!!lib[SMP_ID];STOR.set('shamifu.smpVer',SMP_VER);
   loadSong(d,SMP_ID);toast(had?'見本「六段（一段）」を新しい版にしました':'見本「六段（一段）」を開きました（曲の一覧に追加されています）');}
+/* 譜面起こしした曲（claude.ai 版にだけ入れる。JSON の script 要素で class="xsong"、data-id・data-ver・data-title 付き。tools/songs.py で埋め込む）。メニューの見本の下に並べる */
+const XS=[...document.querySelectorAll('script.xsong')];
+const xsOld=x=>STOR.get('shamifu.xv.'+x.dataset.id)!==+x.dataset.ver;
+{const sb=menu.querySelector('[data-m="sample"]');let at=sb;
+  for(const x of XS){const b=document.createElement('button');b.dataset.m='x:'+x.dataset.id;b.innerHTML=sb.querySelector('svg').outerHTML+'<span></span>';b.querySelector('span').textContent='「'+x.dataset.title+'」';at.after(b);at=b;}}
+function openX(x){if(!x)return;saveNow();const id=x.dataset.id,nm='「'+x.dataset.title+'」';
+  if(lib[id]&&!xsOld(x)){if(curId!==id)loadSong(lib[id].data,id);toast(nm+'を開きました');return;}
+  let d;try{d=JSON.parse(x.textContent);}catch(e){toast('読み込めませんでした');return;}
+  const had=!!lib[id];STOR.set('shamifu.xv.'+id,+x.dataset.ver);
+  loadSong(d,id);toast(had?nm+'を新しい版にしました':nm+'を開きました（曲の一覧に追加されています）');}
 function start(d){
   lib=STOR.get('shamifu.lib')||{};clip=STOR.get('shamifu.clip');const c=STOR.get('shamifu.cur'),cwS=STOR.get('shamifu.cw');mpl=STOR.get('shamifu.mpl')||4;$('#pvM').value=mpl;
   if(innerWidth<600){rh=22;cw=18;}if(cwS)cw=cwS;let rhS=STOR.get('shamifu.rh');if(rhS&&!STOR.get('shamifu.rh3')){rhS=Math.max(18,Math.round(rhS*(STOR.get('shamifu.rh2')?0.81:0.7)));STOR.set('shamifu.rh',rhS);}if(rhS&&innerWidth>=600&&!STOR.get('shamifu.rh4')){rhS=Math.max(16,Math.round(rhS*0.81));STOR.set('shamifu.rh',rhS);}STOR.set('shamifu.rh2',1);STOR.set('shamifu.rh3',1);if(rhS&&innerWidth>=600&&!STOR.get('shamifu.rh5')){rhS=Math.round(rhS*19/17);STOR.set('shamifu.rh',rhS);}STOR.set('shamifu.rh4',1);STOR.set('shamifu.rh5',1);if(rhS)rh=rhS;
   document.body.classList.toggle('narrow',narrow());
   if(d&&d.S){S=normalize(d.S);curId=d.curId||uid();}
   else if(c&&lib[c]){S=normalize(lib[c].data);curId=c;
-    if(c===SMP_ID&&smpOld()){try{S=normalize(JSON.parse($('#smpData').textContent));STOR.set('shamifu.smpVer',SMP_VER);setTimeout(()=>toast('見本「六段（一段）」を新しい版にしました'),600);}catch(e){}}}
+    if(c===SMP_ID&&smpOld()){try{S=normalize(JSON.parse($('#smpData').textContent));STOR.set('shamifu.smpVer',SMP_VER);setTimeout(()=>toast('見本「六段（一段）」を新しい版にしました'),600);}catch(e){}}
+    const xs=XS.find(x=>x.dataset.id===c);if(xs&&xsOld(xs)){try{S=normalize(JSON.parse(xs.textContent));STOR.set('shamifu.xv.'+c,+xs.dataset.ver);setTimeout(()=>toast('「'+xs.dataset.title+'」を新しい版にしました'),600);}catch(e){}}}
   else{S=normalize({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});curId=uid();} /* 初めて開いたときは空の新しい曲から */
   $('#insDur').value='120';buildRows();render();saveNow();requestAnimationFrame(scrollToFirst);
   window.claude?.hot?.snapshot?.(()=>({S,curId}));
