@@ -1,12 +1,13 @@
 /* 三味線譜エディタ：オフラインで使うための仕組み */
 const CACHE = 'shamifu-__VER__';
+const BPC = 'shamifu-bp-1'; /* AIのモデル（大きいので、アプリを更新しても消さない） */
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('shamifu-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('shamifu-') && k !== CACHE && k !== BPC).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -16,6 +17,11 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', cp)); return r; })
       .catch(() => caches.match('./index.html')));
+    return;
+  }
+  /* AIのモデル：一度読み込んだら保存しておく */
+  if (url.origin === location.origin && url.pathname.includes('/bp/')) {
+    e.respondWith(caches.open(BPC).then(c => c.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }))));
     return;
   }
   /* 同じサイトのファイルと Google Fonts：保存しておいたものを先に使い、裏で新しくする */
