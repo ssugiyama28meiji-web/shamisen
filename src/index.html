@@ -527,7 +527,8 @@ function evLabel(t,tunOnly){
    数字は糸の線の上に重ねて書き、すぐ下に長さの下線（4分なし・8分1本・16分2本・32分3本、2分以上は拍ごとに—）、そのすぐ下に手法（ハ・ス…）。オシは「 */
 const LY=[124,94,64];
 function drawStaff(o){
-  const{t0,t1,x0,y0,pt,pal}=o,u=o.u||1,X=t=>x0+(t-t0)*pt,L=LY.map(v=>y0+v),fs=o.fs||15;let s='',fg='';
+  const{t0,t1,x0,y0,pt,pal}=o,u=o.u||1,MW=o.mw,seg=t=>{let g=MW[0];for(const w of MW)if(t>=w.a)g=w;return g;},
+    X=MW?t=>{const g=seg(t);return x0+g.x+(t-g.a)*g.p;}:t=>x0+(t-t0)*pt,ptAt=MW?t=>seg(t).p:()=>pt,L=LY.map(v=>y0+v),fs=o.fs||15;let s='',fg=''; /* mw: 小節ごとの幅（混む小節を広く） */
   const ln=(x1,y1,x2,y2,w,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`;
   const tx=(x,y,str,sz,c,extra='')=>`<text x="${x}" y="${y}" font-size="${sz}" fill="${c}" dominant-baseline="central" ${extra}>${str}</text>`;
   for(const y of L)s+=ln(X(t0),y,X(t1),y,1,pal.ink);
@@ -542,8 +543,8 @@ function drawStaff(o){
   if(o.mnum)s+=tx(X(t0)+2,L[2]-11,o.mnum,9,pal.mut);
   const numW=str=>str.length>=2?fs*0.84:fs*0.62,slot=d=>Math.min(d,60)*pt,tups=new Set(),repS=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='s').map(r=>r.t));
   const repE=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='e').map(r=>r.t)),WM=[];
-  for(const m of MS){if(m.t+m.len<=t0||m.t>=t1)continue;const lo=repS.has(m.t)?11:(o.edit&&m.t>0&&repE.has(m.t)?7:0),ro=repE.has(m.t+m.len)?11:0; /* 入力画面では終わりの繰り返し記号の直後の音も記号から離す */if(lo||ro){const L=m.len*pt;WM.push({a:m.t,b:m.t+m.len,lo,k:Math.max(0.3,(L-lo-ro)/L)});}}
-  const wAt=t=>{for(const w of WM)if(t>=w.a&&t<w.b)return w;return null;},XC=t=>{const w=wAt(t);return w?X(w.a)+w.lo+(t-w.a)*pt*w.k:X(t);},sk=t=>{const w=wAt(t);return w?w.k:1;};
+  for(const m of MS){if(m.t+m.len<=t0||m.t>=t1)continue;const lo=repS.has(m.t)?11:(o.edit&&m.t>0&&repE.has(m.t)?7:0),ro=repE.has(m.t+m.len)?11:0; /* 入力画面では終わりの繰り返し記号の直後の音も記号から離す */if(lo||ro){const L=m.len*ptAt(m.t);WM.push({a:m.t,b:m.t+m.len,lo,k:Math.max(0.3,(L-lo-ro)/L)});}}
+  const wAt=t=>{for(const w of WM)if(t>=w.a&&t<w.b)return w;return null;},XC=t=>{const w=wAt(t);return w?X(w.a)+w.lo+(t-w.a)*ptAt(w.a)*w.k:X(t);},sk=t=>{const w=wAt(t);return (w?w.k:1)*ptAt(t)/pt;};
   const cxOf=n=>XC(n.t)+slot(n.d)*sk(n.t)/2,twOf=n=>numW(FRET[n.f]);
   const prevNote=n=>{let b=null;for(const x of S.items)if(x.k==='note'&&x.t<n.t&&(!b||x.t>b.t||(x.t===b.t&&x.s>b.s)))b=x;return b;};
   for(const it of S.items){
@@ -562,7 +563,7 @@ function drawStaff(o){
     if(it.t<t0||it.t>=t1)continue;
     const col=it.red?pal.red:pal.ink,cx=it.k==='note'?cxOf(it):XC(it.t)+slot(it.d)*sk(it.t)/2;
     if(it.k==='note'||it.k==='rest'){
-      const y=it.k==='note'?L[it.s]:L[1],str=it.k==='note'?FRET[it.f]:'',sl=slot(it.d),tl=str.length>=2?Math.max(fs*0.5,Math.min(fs*0.8,sl-2.5)):0,tw=tl?tl+1:numW(str),n=ulines(it),uw=Math.max(3,Math.min(Math.max(tw+4,fs*0.95),sl-3.5)); /* 詰まった所では数字を縮め、下線は隣と離す */
+      const y=it.k==='note'?L[it.s]:L[1],str=it.k==='note'?FRET[it.f]:'',sl=slot(it.d)*sk(it.t),tl=str.length>=2?Math.max(fs*0.5,Math.min(fs*0.8,sl-2.5)):0,tw=tl?tl+1:numW(str),n=ulines(it),uw=Math.max(3,Math.min(Math.max(tw+4,fs*0.95),sl-3.5)); /* 詰まった所では数字を縮め、下線は隣と離す */
       if(hl)s+=`<rect x="${cx-uw/2-3}" y="${y-fs*0.75}" width="${uw+6}" height="${fs*1.5+n*3.6}" rx="4" fill="${pal.selbg}"/>`;
       if(it.k==='note')fg+=tx(cx,y-0.5,esc(str),fs*1.1,col,`text-anchor="middle" font-weight="700"`+(tl?` textLength="${tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs"`:''));
       else fg+=`<circle cx="${cx}" cy="${y}" r="${fs*0.29}" fill="${col}"/>`;
@@ -1406,7 +1407,7 @@ function staffCut(pi,t0,t1,noSec){return withPart(pi,()=>{
   return 34;});}
 /* 小節ごとに「数字が重ならないために必要な1tickあたりの幅」を求める */
 function measNeed(pis,fs){
-  const need=new Map(),rS=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='s').map(r=>r.t)),rE=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='e').map(r=>r.t));
+  const need=new Map(),nb=new Map(),rS=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='s').map(r=>r.t)),rE=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='e').map(r=>r.t));
   for(const pi of pis)withPart(pi,()=>{const by=new Map();
     for(const it of S.items){if(it.k!=='note'&&it.k!=='rest')continue;const w=it.k==='note'?(FRET[it.f].length>=2?fs*0.8:fs*0.62):fs*0.58,sl=Math.min(it.d,60);let o=by.get(it.t);
       if(!o)by.set(it.t,{t:it.t,w,s:sl});else{o.w=Math.max(o.w,w);o.s=Math.min(o.s,sl);}}
@@ -1416,8 +1417,8 @@ function measNeed(pis,fs){
       if(a.first)req=Math.max(req,(a.w/2+2)/Math.max(1,a.t-m.t+a.s/2));
       if(b&&b.m===m)req=Math.max(req,((a.w+b.w)/2+2.5)/Math.max(1,b.t-a.t+(b.s-a.s)/2));
       else req=Math.max(req,(a.w/2+2)/Math.max(1,m.t+m.len-a.t-a.s/2));
-      req+=ex;if(req>(need.get(m.i)||0))need.set(m.i,req);}});
-  return need;
+      req+=ex;if(req>(need.get(m.i)||0))need.set(m.i,req);const bk=m.t+Math.floor((a.t-m.t)/TQ)*TQ;if(req>(nb.get(bk)||0))nb.set(bk,req);}});
+  need.B=nb;return need; /* need.B: 拍ごと（拍の頭のtick）の必要な幅 */
 }
 function sysPlan(pis,mplX,labels,fit){
   buildMeas();const need=fit?measNeed(pis,fit.fs):null;
@@ -1426,23 +1427,35 @@ function sysPlan(pis,mplX,labels,fit){
   const sys=[];let a=0;
   while(a<total){let b=a+1,cut=false,tk=M(a).len,mx=need?need.get(a)||0:0;
     while(b<total&&b-a<mplX&&!(brk&&secAt.has(b))){if(need){const t2=tk+M(b).len,m2=Math.max(mx,need.get(b)||0);if(!fit.keep&&fit.W/t2<m2){cut=true;break;}tk=t2;mx=m2;}b++;}
-    const z=need&&fit.keep&&mx>0?Math.max(0.35,Math.min(1,fit.W/(tk*mx))):1; /* 選んだ小節数を守る: 混む段は縮めて描く */
+    const ms=[];if(need&&fit.keep)for(let i=a;i<b;i++){const m=M(i);for(let c=m.t;c<m.t+m.len;c+=TQ){const len=Math.min(TQ,m.t+m.len-c);ms.push({t:c,len,r:(need.B.get(c)||0)*len});}} /* 拍ごとに幅を配る */
     const t0=M(a).t,t1=M(b-1).t+M(b-1).len,lab=labels==='all'||(labels==='first'&&!sys.length);
     const st=pis.map((pi,k)=>{const nl=lyrLines(pi).length,cut=staffCut(pi,t0,t1,k>0); /* 総譜ではセクション名は一番上の譜表だけ */return{pi,cut,lab:lab&&pis.length>1,h:(lab&&pis.length>1?18:0)+158-cut+nl*18+(nl?6:0)};});
-    sys.push({a,b,t0,t1,st,h:st.reduce((x,y)=>x+y.h,0)*z,z,fit:cut,need:mx});a=b;}
+    sys.push({a,b,t0,t1,st,h:st.reduce((x,y)=>x+y.h,0),fit:cut,need:mx,ms:ms.length?ms:null});a=b;}
+  if(need&&fit.keep){ /* 選んだ小節数を守る: 一番混む段が収まる縮小率を全段に同じに使う（大きさをそろえる） */
+    let z=1;for(const sy of sys)if(sy.b-sy.a>=mplX){const r=sy.ms.reduce((x,m)=>x+m.r,0);if(r>0)z=Math.min(z,fit.W/r);}
+    z=Math.max(0.45,z);for(const sy of sys){sy.z=z;sy.h*=z;}}
   return{total,secAt,sys,brk};
 }
 function drawSystem(pl,sy,X0,Y,W0,mplX,sc=1,fs=18){
   /* sc: 縮小率（印刷はA4に8段入るよう小さめに描く） */
-  sc*=sy.z||1;const x0=0,y=0,W=W0/sc,{a,b,t0,t1}=sy,baseLen=S.num*480/S.den,ticks=t1-t0,pt=b-a>=mplX||sy.fit?W/ticks:Math.min(W/ticks,Math.max(W/(mplX*baseLen),(sy.need||0)*1.08)); /* 混んでいて小節を減らした段は横いっぱいに */
+  sc*=sy.z||1;const x0=0,y=0,W=W0/sc,{a,b,t0,t1}=sy,baseLen=S.num*480/S.den,ticks=t1-t0;let pt=b-a>=mplX||sy.fit?W/ticks:Math.min(W/ticks,Math.max(W/(mplX*baseLen),(sy.need||0)*1.08)); /* 混んでいて小節を減らした段は横いっぱいに */
+  let mw=null;
+  if(sy.ms){ /* 段の幅を小節に配る: 基本は長さに比例、数字が重なる小節には必要な幅を先に取る */
+    const R=sy.ms.reduce((x,m)=>x+m.r,0),Wl=b-a>=mplX?W:Math.min(W,Math.max(W*ticks/(mplX*baseLen),R*1.04));let p;
+    if(R>=Wl){const k=Wl/R;mw=sy.ms.map(m=>({a:m.t,w:m.r*k}));}
+    else{let lo=0,hi=Wl/ticks;for(let it=0;it<40;it++){p=(lo+hi)/2;const tot=sy.ms.reduce((x,m)=>x+Math.max(m.len*p,m.r),0);if(tot>Wl)hi=p;else lo=p;}
+      p=lo;const tot=sy.ms.reduce((x,m)=>x+Math.max(m.len*p,m.r),0),ex=(Wl-tot)/ticks;mw=sy.ms.map(m=>({a:m.t,w:Math.max(m.len*p,m.r)+m.len*ex}));}
+    let x=0;mw.forEach((g,i)=>{g.x=x;g.p=g.w/sy.ms[i].len;x+=g.w;});pt=x/ticks;}
+  const xl=mw?t=>{let g=mw[0];for(const w of mw)if(t>=w.a)g=w;return g.x+(t-g.a)*g.p;}:t=>(t-t0)*pt,
+    tl=mw?x=>{let g=mw[0];for(const w of mw)if(x>=w.x)g=w;return g.a+(x-g.x)/g.p;}:x=>t0+x/pt;
   let svg='',yy=y,top=null,bot=0;
   sy.st.forEach((st,k)=>{withPart(st.pi,()=>{
     if(st.lab)svg+=`<text x="${x0}" y="${yy+11}" font-size="12" font-weight="700" fill="#222">${esc(S.parts[st.pi].name)}<tspan font-weight="400" fill="#555">　${esc(tunText(tunAt(t0)))}</tspan></text>`;
     const y0=yy+(st.lab?18:0)-st.cut;if(top==null)top=y0+64;bot=y0+124;
-    svg+=drawStaff({t0,t1,x0,y0,pt,pal:PPAL,lyr:lyrLines(st.pi),mnum:k===0&&!pl.secAt.has(a)?a+1:0,end:b===pl.total,fs,evl:k===0||'tun',secs:k===0});
+    svg+=drawStaff({t0,t1,x0,y0,pt,mw,pal:PPAL,lyr:lyrLines(st.pi),mnum:k===0&&!pl.secAt.has(a)?a+1:0,end:b===pl.total,fs,evl:k===0||'tun',secs:k===0});
     yy+=st.h;});});
   if(sy.st.length>1){const xa=x0-6,xm=x0-13;svg+=`<path d="M${xa} ${top-8}Q${xm} ${(top+bot)/2} ${xa} ${bot+8}" stroke="#111" stroke-width="1.6" fill="none"/>`;}
-  return{svg:`<g transform="translate(${X0} ${Y}) scale(${sc})">${svg}</g>`,t0,t1,pt:pt*sc,top:Y+top*sc,bot:Y+bot*sc};
+  return{svg:`<g transform="translate(${X0} ${Y}) scale(${sc})">${svg}</g>`,t0,t1,pt:pt*sc,xa:t=>xl(t)*sc,ta:x=>tl(x/sc),top:Y+top*sc,bot:Y+bot*sc};
 }
 let pvSel='all';
 function headRight(pis){if(pis.length>1){const t=S.parts.map((_,i)=>withPart(i,()=>tunText()));return t.every(x=>x===t[0])?t[0]:'総譜';}return (S.parts.length>1?S.parts[pis[0]].name+'　':'')+withPart(pis[0],()=>tunText());}
@@ -1452,7 +1465,7 @@ function docBodies(pis,sub){
   const head=`<text x="${PW/2}" y="64" text-anchor="middle" font-size="26" font-weight="700" fill="#111">${esc(S.title)}</text>`+(sub?`<text x="${PW/2}" y="90" text-anchor="middle" font-size="14" fill="#333">${esc(sub)}</text>`:'')+(S.author?`<text x="${PW-50}" y="${sub?92:90}" text-anchor="end" font-size="14" fill="#222">${esc(S.author)}</text>`:'')+`<text x="${MX}" y="112" font-size="13" fill="#333">${S.num}/${S.den}拍子　${noteSym(S.den)}=${S.tempo}</text><text x="${PW-50}" y="112" text-anchor="end" font-size="13" fill="#333">${esc(headRight(pis))}</text>`;
   /* 1ページは最大8段（パートの譜表8本）。収まるだけ入れて、余りは段の間に均等に配る */
   /* 3パートの総譜は1ページに3段（譜表9本）。入りきらないときは、そのページだけ少し縮めて入れる */
-  const MAXN=pis.length===3?9:8,FMIN=pis.length>1?0.84:1,pgs=[];let cur={top:124,list:[],n:0,h:0};
+  const MAXN=Math.floor((pis.length===3?9:8)/(pl.sys[0]?.z||1)+1e-9),FMIN=pis.length>1?0.84:1,pgs=[];let cur={top:124,list:[],n:0,h:0};
   for(const sy of pl.sys){const gap=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?10:0)+(pis.length>1?14:4),hh=sy.h*SC,g=cur.list.length?gap:0;
     if(cur.list.length&&(cur.n+sy.st.length>MAXN||(cur.h+g+hh)*FMIN>BOT-cur.top)){pgs.push(cur);cur={top:46,list:[],n:0,h:0};}
     const g2=cur.list.length?gap:0;cur.list.push({sy,g:g2});cur.h+=g2+hh;cur.n+=sy.st.length;}
@@ -1476,7 +1489,7 @@ function renderScore(){
   const pis=S.parts.map((_,i)=>i),body=$('#svBody'),PW=Math.max(360,Math.min(1400,body.clientWidth-24)),MX=pis.length>1?40:16,W=PW-MX-16;
   buildMeas();const mplX=scM||Math.max(1,Math.min(8,Math.floor(W/(S.num*480/S.den*0.36)))),pl=sysPlan(pis,mplX,'first',{W,fs:18,keep:scM>0}); /* パート名と調律は最初の段だけ。小節数を選んだときはその数を守る */
   let y=20,svg=`<text x="${PW/2}" y="${y+18}" text-anchor="middle" font-size="20" font-weight="700" fill="#111">${esc(S.title)}</text><text x="${MX}" y="${y+44}" font-size="12" fill="#444">${S.num}/${S.den}拍子　${noteSym(S.den)}=${S.tempo}</text>`+(S.author?`<text x="${PW-16}" y="${y+44}" text-anchor="end" font-size="13" fill="#222">${esc(S.author)}</text>`:'');y+=56;scGeo=[];const ch=[],hy=y;
-  for(const sy of pl.sys){const y0=y;y+=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?14:0)+(pis.length>1?10:0);const r=drawSystem(pl,sy,MX,y,W,mplX);scGeo.push({a:sy.a,b:sy.b,t0:r.t0,t1:r.t1,pt:r.pt,x0:MX,y0:r.top-24,y1:r.bot+16});y+=sy.h;ch.push({y0,y1:y,svg:r.svg});}
+  for(const sy of pl.sys){const y0=y;y+=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?14:0)+(pis.length>1?10:0);const r=drawSystem(pl,sy,MX,y,W,mplX);scGeo.push({a:sy.a,b:sy.b,t0:r.t0,t1:r.t1,xa:r.xa,ta:r.ta,x0:MX,y0:r.top-24,y1:r.bot+16});y+=sy.h;ch.push({y0,y1:y,svg:r.svg});}
   y+=20;scCh=ch;scW=PW;scWT=-1;scLastG=null;
   const box=$('#svSvg');box.innerHTML=`<div style="position:relative;width:${PW}px;height:${y}px"><div style="position:absolute;left:0;top:0">${scSvg(0,hy,svg)}</div>${ch.map((c,i)=>`<div class="scc" data-i="${i}" style="position:absolute;left:0;top:${c.y0}px;width:${PW}px;height:${c.y1-c.y0}px"></div>`).join('')}</div>`;
   const els=[...box.querySelectorAll('.scc')],sb=$('#svBody'),wt=$('#svWrap').offsetTop,v0=sb.scrollTop-wt-1500,v1=sb.scrollTop-wt+sb.clientHeight+1500;
@@ -1488,9 +1501,9 @@ function renderScore(){
   scoreMark();
 }
 function geoAt(t){const n=scGeo.length;if(!n)return undefined;let lo=0,hi=n-1;while(lo<hi){const m=(lo+hi+1)>>1;if(scGeo[m].t0<=t)lo=m;else hi=m-1;}const g=scGeo[lo];return t>=g.t0&&t<g.t1?g:scGeo[n-1];}
-function scoreMark(){const m=MS[Math.min(scStart,MS.length-1)],g=m&&geoAt(m.t),st=$('#svSt');if(!g){st.style.display='none';return;}st.style.display='block';st.style.left=(g.x0+(m.t-g.t0)*g.pt-7)+'px';st.style.top=(g.y0-4)+'px';}
+function scoreMark(){const m=MS[Math.min(scStart,MS.length-1)],g=m&&geoAt(m.t),st=$('#svSt');if(!g){st.style.display='none';return;}st.style.display='block';st.style.left=(g.x0+g.xa(m.t)-7)+'px';st.style.top=(g.y0-4)+'px';}
 function scorePh(tick){const g=geoAt(tick);if(!g)return;const ph=$('#svPh');
-  ph.style.left=(g.x0+(tick-g.t0)*g.pt-1)+'px';
+  ph.style.left=(g.x0+g.xa(tick)-1)+'px';
   if(g!==scLastG){scLastG=g;const body=$('#svBody');if(scWT<0)scWT=$('#svWrap').offsetTop;const wt=scWT;
     ph.style.display='block';ph.style.top=g.y0+'px';ph.style.height=(g.y1-g.y0)+'px';
     if(g.y0+wt<body.scrollTop||g.y1+wt>body.scrollTop+body.clientHeight)body.scrollTop=g.y0+wt-60;}}
@@ -1503,8 +1516,8 @@ $('#svPlay').onclick=()=>{if(REC)return;pb?stopPlay():startPlay(scStart);};
 $('#svParts').onclick=e=>{const b=e.target.closest('[data-pi]');if(!b)return;const p=S.parts[+b.dataset.pi];p.mute=!p.mute;b.setAttribute('aria-pressed',!p.mute);queueSave();renderInfo();
   if(pb){const t=playTick();startPlay(measAt(t).i);}};
 $('#svWrap').onclick=e=>{const r=$('#svWrap').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
-  const g=scGeo.find(g=>y>=g.y0-10&&y<=g.y1+10&&x>=g.x0-4&&x<=g.x0+(g.t1-g.t0)*g.pt+4);if(!g)return;
-  scStart=measAt(Math.max(g.t0,Math.min(g.t1-1,g.t0+(x-g.x0)/g.pt))).i;scoreMark();startPlay(scStart);};
+  const g=scGeo.find(g=>y>=g.y0-10&&y<=g.y1+10&&x>=g.x0-4&&x<=g.x0+g.xa(g.t1)+4);if(!g)return;
+  scStart=measAt(Math.max(g.t0,Math.min(g.t1-1,g.ta(x-g.x0)))).i;scoreMark();startPlay(scStart);};
 addEventListener('resize',()=>{if(!$('#sv').hidden)renderScore();});
 $('#bScore').onclick=openScore;
 
@@ -1630,7 +1643,7 @@ async function recordVideo(cfg){
   const maxH=Math.max(...pl.sys.map(x=>x.h)),sc=Math.min(1,(VH-HD-30)/(maxH+24));
   const sys=[];let y=6;
   for(const sy of pl.sys){y+=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?10:0);const r=drawSystem(pl,sy,MX,10,W,mplX,sc,18),h=Math.ceil(sy.h*sc+22);
-    sys.push({y,h,t0:r.t0,t1:r.t1,pt:r.pt,top:r.top-8,bot:r.bot+8,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${VWD}" height="${h}" viewBox="0 0 ${VWD} ${h}" font-family="${FONT}">${r.svg}</svg>`});y+=h;}
+    sys.push({y,h,t0:r.t0,t1:r.t1,xa:r.xa,top:r.top-8,bot:r.bot+8,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${VWD}" height="${h}" viewBox="0 0 ${VWD} ${h}" font-family="${FONT}">${r.svg}</svg>`});y+=h;}
   const totalH=y+10;
   $('#recT').textContent='演奏動画を作っています';$('#recN').textContent=plan?'音と映像を1コマずつ合わせて作ります。終わるまで、この画面を開いたままにしてください。':'曲の長さと同じだけ時間がかかります。終わるまで、この画面を開いたままにしてください。';
   $('#recN').hidden=false;$('#recSet').hidden=true;$('#recView').hidden=false;$('#recGo').hidden=true;$('#recSave').hidden=true;$('#recShare').hidden=true;$('#recStop').textContent='中止';$('#recP').textContent='準備中…';$('#recPg').style.width='0';$('#rec').hidden=false;
@@ -1645,7 +1658,7 @@ async function recordVideo(cfg){
     g.fillStyle='#fff';g.fillRect(0,0,VWD,VH);
     g.save();g.beginPath();g.rect(0,HD,VWD,VH-HD);g.clip();
     for(const x of sys){const yy=Math.round(HD+x.y-R.camY);if(yy>VH||yy+x.h<HD)continue;g.drawImage(x.im,0,yy);}
-    if(tick!=null){const x=sys[i],yy=HD+x.y-R.camY,px0=MX+(tick-x.t0)*x.pt;g.fillStyle='rgba(224,38,27,.10)';g.fillRect(px0-10,yy+x.top,20,x.bot-x.top);g.fillStyle='#e0261b';g.fillRect(px0-1.5,yy+x.top,3,x.bot-x.top);}
+    if(tick!=null){const x=sys[i],yy=HD+x.y-R.camY,px0=MX+x.xa(tick);g.fillStyle='rgba(224,38,27,.10)';g.fillRect(px0-10,yy+x.top,20,x.bot-x.top);g.fillStyle='#e0261b';g.fillRect(px0-1.5,yy+x.top,3,x.bot-x.top);}
     g.restore();
     g.fillStyle='#1f2d4f';g.fillRect(0,0,VWD,HD);g.fillStyle='#fff';g.textBaseline='middle';g.textAlign='left';
     g.font=`700 24px ${FONT}`;g.fillText(ttl,20,HD/2-1,VWD*0.55);
