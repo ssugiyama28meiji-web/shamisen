@@ -1,5 +1,5 @@
 /* 三味線譜エディタ：オフラインで使うための仕組み */
-const CACHE = 'shamifu-3b99c72d95';
+const CACHE = 'shamifu-5b37b40500';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/icon.svg'];
 
 self.addEventListener('install', e => {
