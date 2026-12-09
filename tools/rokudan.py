@@ -116,7 +116,9 @@ for i, (L, notes, kw) in enumerate(M):
     if 'box' in kw:
         p, d = kw['box']; items.append({'id': uid(), 'k': 'mark', 'type': 'box', 't': t0 + p * U, 'd': d * U, 'text': ''})
     for p in kw.get('tie', []):
-        items.append({'id': uid(), 'k': 'mark', 'type': 'tie', 't': t0 + p * U, 'd': 120, 'text': ''})
+        # PDF のとおり、タイはそれぞれの糸の音の下に付ける
+        ts = sorted({it['s'] for it in items if it['k'] == 'note' and it['t'] == t0 + p * U})
+        items.append({'id': uid(), 'k': 'mark', 'type': 'tie', 't': t0 + p * U, 'd': 120, 'text': '', 'ts': ts, 'tdir': 'd'})
     for p, txt in kw.get('cmt', []):
         items.append({'id': uid(), 'k': 'cmt', 't': t0 + p * U, 'd': 60, 'text': txt})
     if 'sec' in kw:
