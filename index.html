@@ -472,7 +472,11 @@ function renderGrid(){
   rows.forEach((r,i)=>{const y=i*rh;bg+=`<rect class="${rowCls(r)}" x="${xa}" y="${y}" width="${xw}" height="${rh}"/>`;if(!i)return;if(r.k!=='note'||r.first)hg+=`M${xa} ${y}h${xw}`;else hp+=`M${xa} ${y}h${xw}`;});
   for(const m of MS){if(m.t+m.len<=A||m.t>=B)continue;for(let t=m.t;t<m.t+m.len;t+=COL){const d=`M${t*p} 0V${H}`;if(t===m.t)v3+=d;else if((t-m.t)%m.beat===0)v2+=d;else v1+=d;}}
   if(B>=endT())v3+=`M${W} 0V${H}`;
+  const ML=markLanes();
   for(const it of S.items){if(it.t>=B||it.t+Math.max(it.d,1)<=A)continue;const ri=rmap.get(rkey(it));if(ri==null)continue;const x=it.t*p,y=ri*rh,w=it.d*p;
+    const ln=ML.get(it.id);if(ln&&ln.n>1){ /* 重なった記号は、記号の行の高さを等分して並べる */
+      const h=rh/ln.n,y1=y+ln.l*h,fs=Math.max(7,Math.min(13,h-2));
+      its+=`<g class="it ${it.k}${SEL.has(it.id)?' sel':''}"><rect x="${x+1}" y="${y1+0.5}" width="${Math.max(4,w-2)}" height="${Math.max(2,h-1)}" rx="${Math.min(5,h/3)}"/>${h>=8?`<text x="${x+(w<26?3:6)}" y="${y1+h/2}" style="font-size:${fs}px">${esc(label(it))}</text>`:''}</g>`;continue;}
     if(isTup(it)){its+=`<g class="it tu ${it.k}${it.red?' red':''}${SEL.has(it.id)?' sel':''}"><rect x="${x}" y="${y+(rh<20?1:2)}" width="${Math.max(3,w)}" height="${rh-(rh<20?2:4)}" rx="1.5"/>${w>=12?`<text x="${x+2}" y="${y+rh/2}">${esc(label(it))}</text>`:''}</g>`;continue;}
     its+=`<g class="it ${it.k}${it.red?' red':''}${SEL.has(it.id)?' sel':''}"><rect x="${x+1}" y="${y+(rh<20?1:2)}" width="${Math.max(4,w-2)}" height="${rh-(rh<20?2:4)}" rx="5"/><text x="${x+(w<26?3:6)}" y="${y+rh/2}">${esc(label(it))}</text></g>`;}
   const g=$('#gIn');g.style.width=W+'px';g.style.height=H+'px';
@@ -1784,7 +1788,14 @@ $('#strip').addEventListener('wheel',e=>{const st=$('#strip');if(st.classList.co
 $('#lab').addEventListener('wheel',e=>{grid.scrollTop+=e.deltaY;e.preventDefault();},{passive:false});
 const mq=document.createElement('div');mq.className='mq';mq.hidden=true;gIn.appendChild(mq);
 function gpos(e){const r=gIn.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return{x,y,ri:Math.floor(y/rh),tk:Math.max(0,x/px())};}
-function hitAt(p){const row=rows[p.ri];if(!row)return null;const k=rkey(row);return S.items.filter(i=>rkey(i)===k&&p.tk>=i.t&&p.tk<i.t+Math.max(i.d,COL/2)).sort((a,b)=>b.t-a.t)[0]||null;}
+/* 記号の行で時間が重なる記号に、上から何番目（l）・何段に分けるか（n）を決める */
+function markLanes(){const ms=S.items.filter(i=>i.k==='mark'&&i.type!=='sec').sort((a,b)=>a.t-b.t||b.d-a.d),r=new Map();
+  let grp=[],ends=[],gEnd=-1;const flush=()=>{for(const g of grp)r.set(g.it.id,{l:g.l,n:ends.length});grp=[];ends=[];};
+  for(const it of ms){const e=it.t+Math.max(it.d,1);if(it.t>=gEnd)flush();let l=ends.findIndex(x=>x<=it.t);if(l<0){l=ends.length;ends.push(e);}else ends[l]=e;grp.push({it,l});gEnd=Math.max(gEnd,e);}
+  flush();return r;}
+function hitAt(p){const row=rows[p.ri];if(!row)return null;const k=rkey(row);let c=S.items.filter(i=>rkey(i)===k&&p.tk>=i.t&&p.tk<i.t+Math.max(i.d,COL/2));
+  if(k==='mark'&&c.length){const ML=markLanes(),fy=(p.y-p.ri*rh)/rh,on=c.filter(i=>{const ln=ML.get(i.id);return!ln||ln.n<2||Math.min(ln.n-1,Math.floor(fy*ln.n))===ln.l;});if(on.length)c=on;}
+  return c.sort((a,b)=>b.t-a.t)[0]||null;}
 function tapAt(p){
   const row=rows[p.ri];if(!row)return;const tk=Math.floor(p.tk);cursorT=Math.floor(tk/COL)*COL;
   const hit=hitAt(p);
