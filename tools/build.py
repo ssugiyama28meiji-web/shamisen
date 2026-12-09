@@ -16,7 +16,7 @@ head = '''<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="三味線譜">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 '''
-assert src.count('</title>') == 1
+assert src.index('</title>') < src.index('</head>')  # 先頭（head 内）の title にだけ付け足す
 html = src.replace('</title>', '</title>\n' + head, 1)
 html = re.sub(r'<meta name="claude:search"[^>]*>\n?', '', html)
 (root / 'index.html').write_text(html, encoding='utf-8')
