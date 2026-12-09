@@ -37,6 +37,13 @@ button{cursor:pointer}
 .part{padding:8px;background:var(--panel);border-right:1px solid var(--edge);border-bottom:1px solid var(--edge);display:flex;flex-direction:column;gap:6px;overflow:auto}
 .selbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:calc(100% - 16px);background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px #0003}
 .selbar b{font-size:13px;margin-right:4px}
+.tkpop{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:61;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 16px);background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px #0003;font-size:13px;color:var(--ink)}
+.tkpop button{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:13px;white-space:nowrap;color:var(--ink)}.tkpop button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+@media(max-width:600px){.tkpop{top:auto;bottom:10px;flex-wrap:wrap;justify-content:center;padding:6px 8px;gap:6px}.tkpop span{flex:1 1 auto;text-align:center;font-size:12.5px}#tkSug span{flex-basis:100%}body:has(.tkpop:not([hidden])) .toast{bottom:auto;top:64px}body:has(#selbar:not([hidden])) .tkpop{bottom:104px}}
+.tkopt{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px;border:1px solid var(--edge);border-radius:12px;margin-bottom:10px;cursor:pointer}.tkopt b{display:block;font-size:14px}.tkopt small{display:block;color:var(--mut);font-size:12px;margin-top:4px;line-height:1.5}
+.tkopt input{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:14px;background:var(--edge);position:relative;margin:2px 0 0;cursor:pointer;transition:background .15s}.tkopt input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}.tkopt input:checked{background:var(--acc)}.tkopt input:checked::after{left:21px}
+.tkempty{text-align:center;color:var(--mut);padding:18px 6px 6px;font-size:13px;line-height:1.6}.tkempty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
+.tkw{display:block;width:100%;height:46px;border-radius:23px;border:0;background:var(--acc);color:#fff;font-size:15px;font-weight:700;margin-top:12px;cursor:pointer}
 @media(max-width:600px){.selbar{bottom:8px;padding:6px;gap:4px}.selbar b{flex-basis:100%;text-align:center;margin:0}.selbar button{height:32px;padding:0 7px;font-size:12.5px}}.selbar button{height:34px;min-width:34px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:13px;padding:0 10px}.selbar button:disabled{opacity:.4}
 .pn b{display:none}
 .psel{width:100%;height:30px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);font-size:14px;font-weight:700;padding:0 4px;color:var(--ink);margin-bottom:2px}
@@ -209,6 +216,8 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
 </main>
 
 <div class="selbar" id="selbar" hidden><b id="selN"></b><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button><button data-sa="del">削除</button><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button><button data-sa="clr">解除</button></div>
+<div class="tkpop" id="tkSug" hidden><span id="tkSugT"></span><button id="tkSugY" class="pri">付ける</button><button id="tkSugN">しない</button></div>
+<div class="tkpop" id="tkBar" hidden><span id="tkBarT"></span><button id="tkBarS" class="pri">保存して戻る</button><button id="tkBarQ">やめる</button></div>
 <aside class="sheet" id="sheet" hidden aria-label="選択中の項目の設定">
   <div class="sh-h"><b id="shT">音符の設定</b><span id="shSub"></span><button class="ib" data-act="close" aria-label="閉じる">×</button></div>
   <div class="sec" data-for="mark"><div class="chips" id="markChips"></div></div>
@@ -251,6 +260,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="mh">曲</div>
   <button data-m="list"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>曲の一覧</span></button>
   <button data-m="sample"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>見本「六段（一段）」</span></button>
+  <button data-m="tk"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 9.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L3.6 16a1.5 1.5 0 0 1 2.4-1.8L8 16.5"/></svg><span>自分の手付</span></button>
   <div class="mh">パート</div>
   <button data-m="padd"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>パート追加</span></button>
   <button data-m="pdel"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>パート削除</span></button>
@@ -390,7 +400,7 @@ function measAt(t){
 /* 長さの確認: 小節ごとに、音符・休符が埋めている長さを調べる（和音は重なりとして1回に数える）。
    空の小節と、1小節目の頭の空き（弱起）は対象外。 LB: 小節番号 → {o:はみ出し, miss:足りない長さ} */
 let LB=new Map();
-function lenCheck(){LB=new Map();const sp=[];
+function lenCheck(){LB=new Map();if(curId==='__tke')return;const sp=[];
   for(const it of S.items){if((it.k!=='note'&&it.k!=='rest')||it.d<=0)continue;let t=it.t;const e=it.t+it.d;
     while(t<e){const m=measAt(t),me=m.t+m.len;let r=LB.get(m.i);if(!r){r={m,o:false,iv:[]};LB.set(m.i,r);}
       r.iv.push([t,Math.min(e,me)]);if(e>me&&t===it.t)r.o=true;t=me;}}
@@ -655,12 +665,12 @@ function edit(fn){snap();fn();changed();}
 function syncBoxRed(items){const bx=items.filter(i=>i.k==='mark'&&i.type==='box');
   for(const it of items){if(it.k!=='note')continue;const inb=bx.some(b=>it.t>=b.t&&it.t<b.t+b.d);
     if(inb){if(!it.red){it.red=true;it.rb=true;}}else if(it.rb){it.red=false;delete it.rb;}}}
-function changed(){for(const p of S.parts)syncBoxRed(p.items);stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();}
+function changed(){for(const p of S.parts)syncBoxRed(p.items);stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();tkQueue();}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(S));S=attach(JSON.parse(undoS.pop()));changed();}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(S));S=attach(JSON.parse(redoS.pop()));changed();}
-function saveNow(){if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};STOR.set('shamifu.lib',lib);STOR.set('shamifu.cur',curId);}
+function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};STOR.set('shamifu.lib',lib);STOR.set('shamifu.cur',curId);}
 let svT=0;function queueSave(){clearTimeout(svT);svT=setTimeout(saveNow,400);}
-function loadSong(data,id){if(pb)stopPlay();S=normalize(data);curId=id||uid();sel=null;SEL.clear();sheetOpen=false;undoS=[];redoS=[];changed();saveNow();requestAnimationFrame(scrollToFirst);}
+function loadSong(data,id){if(pb)stopPlay();if(id!=='__tke'&&TKE){TKE=null;tkBarShow();}S=normalize(data);curId=id||uid();sel=null;SEL.clear();sheetOpen=false;undoS=[];redoS=[];changed();saveNow();requestAnimationFrame(scrollToFirst);}
 
 function select(id,open,add){
   if(!add)selBox=null;freshSel=false;
@@ -871,6 +881,7 @@ function help(){
   <li><b>スマホ</b>：音符を長押しすると赤くなり、そのまま指を動かすと上下（音程）・左右（位置）に移動します。音符の左右の端を長押しして動かすと長さが変わります。何もない所を長押ししてから指を動かすと、緑の四角で範囲選択します。</li>
   <li><b>縦列の範囲選択</b>：グリッドの上の小節番号の帯を左右にドラッグすると、その時間の範囲を全部の行まとめて選びます（帯が黒くなります）。下に出るボタンでコピー・切り取り・移動・削除ができます。</li>
   <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。</li>
+  <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
   <li><b>歌詞</b>：メニューの「歌詞の行を追加」で、グリッドのいちばん下に歌詞の行が出ます（3行まで）。</li>
   <li>選択中に、設定やボタン以外の場所を押すと選択が解除されます。</li>
@@ -966,6 +977,7 @@ function openCtx(cx,cy,t,row){
   ctx={t,row,range};cursorT=t;
   const I=(a,l,k,en=true)=>`<button data-c="${a}" ${en?'':'disabled'}><span>${l}</span><kbd>${k||''}</kbd></button>`;
   cm.innerHTML=I('cut','切り取り(T)','Ctrl+X',has)+I('copy','コピー(C)','Ctrl+C',has)+I('paste','貼り付け(P)','Ctrl+V',!!(clip&&clip.length))+I('del','削除(D)','Del',has)+'<hr>'+
+    I('tks','手付として保存…','',has&&selItems().some(i=>i.k==='note'))+`<div class="sub"><button data-c="tkm" aria-haspopup="true"><span>手付を呼び出す</span><kbd>›</kbd></button><div class="subm" hidden>${TK.length?TK.slice(0,15).map((k,i)=>`<button data-c="tk${i}"><span>${esc(k.name)}</span><kbd></kbd></button>`).join(''):'<button disabled><span>保存した手付はありません</span><kbd></kbd></button>'}<button data-c="tkl"><span>自分の手付の一覧…</span><kbd></kbd></button></div></div><hr>`+
     I('tins','時間挿入(N)','',!!range)+I('tdel','時間削除(L)','',!!range)+'<hr>'+
     I('tsi','拍子挿入','',empty&&m.i>0&&!evAt('ts',m.t))+I('tsm','拍子修正','',empty)+I('tsd','拍子削除','',empty&&!!evAt('ts',m.t))+
     I('tpi','テンポ挿入','',empty&&p>0&&!evAt('tempo',p))+I('tpm','テンポ修正','',empty)+I('tpd','テンポ削除','',empty&&inM)+'<hr>'+
@@ -979,8 +991,9 @@ function openCtx(cx,cy,t,row){
 const closeCtx=()=>{cm.hidden=true;ctxL.forEach(d=>d.hidden=true);};
 cm.addEventListener('click',e=>{
   const b=e.target.closest('[data-c]');if(!b||b.disabled)return;const c=b.dataset.c,{t,row,range}=ctx||{t:cursorT,row:null,range:null};
-  if(c==='tup'){showSub();cm.querySelector('.subm button').focus();return;}
+  if(c==='tup'||c==='tkm'){const sb=b.closest('.sub');showSub(sb);sb.querySelector('.subm button:not([disabled])').focus();return;}
   closeCtx();
+  if(c==='tks'){tkFromSel();return;}if(c==='tkl'){tkList();return;}if(/^tk\d+$/.test(c)){const k=TK[+c.slice(2)];if(k)tkInsert(k,t);return;}
   if(c.startsWith('tu')){const[,tu,nom]=TUPS[+c.slice(2)];insertTuplet(t,row,tu,nom);return;}
   if(range&&(c==='tins'||c==='tdel'||c==='rpi')){rangeOp(c,range);return;}
   ({cut:()=>doCopy(true),copy:()=>doCopy(false),paste:()=>doPaste(t),del:doDelete,tins:()=>timeDialog(false,t),tdel:()=>timeDialog(true,t),
@@ -995,8 +1008,8 @@ function rangeOp(c,r){
   else{const s0=ma.t,e0=mb.t+mb.len;edit(()=>{if(!S.ev.some(e=>e.type==='rep'&&e.kind==='s'&&e.t===s0))S.ev.push({type:'rep',t:s0,kind:'s'});if(!S.ev.some(e=>e.type==='rep'&&e.kind==='e'&&e.t===e0))S.ev.push({type:'rep',t:e0,kind:'e'});});
     toast(`${lt(ma)}〜${lt(mb)}に繰り返し記号を付けました`);}
 }
-function showSub(){const sm=cm.querySelector('.subm');if(!sm.hidden)return;sm.hidden=false;const h=cm.offsetHeight,top=parseFloat(cm.style.top);if(top+h>innerHeight-4)cm.style.top=Math.max(4,innerHeight-h-4)+'px';}
-cm.addEventListener('pointerover',e=>{if(e.target.closest('.sub')&&e.pointerType==='mouse')showSub();});
+function showSub(sb){const sm=(sb||cm.querySelector('.sub')).querySelector('.subm');if(!sm.hidden)return;sm.hidden=false;const h=cm.offsetHeight,top=parseFloat(cm.style.top);if(top+h>innerHeight-4)cm.style.top=Math.max(4,innerHeight-h-4)+'px';}
+cm.addEventListener('pointerover',e=>{const sb=e.target.closest('.sub');if(sb&&e.pointerType==='mouse')showSub(sb);});
 document.addEventListener('pointerdown',e=>{if(!cm.hidden&&!cm.contains(e.target))closeCtx();},true);
 /* 選択中に、出ている選択肢（設定・範囲ボタン・メニュー）以外の場所を押したら選択を解除 */
 document.addEventListener('pointerdown',e=>{
@@ -2054,7 +2067,7 @@ menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)ret
   if(b.dataset.m.startsWith('x:')){openX(XS.find(x=>'x:'+x.dataset.id===b.dataset.m));return;}
   if(b.dataset.m==='osave'){saveOver();return;}if(b.dataset.m==='saveas'){saveAs();return;}if(b.dataset.m==='song'){songSettings();return;}
   const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click()}[b.dataset.m];if(fx){fx();return;}
-  ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,open:()=>$('#fileIn').click(),copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
+  ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,tk:tkList,open:()=>$('#fileIn').click(),copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
 $('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text(),f.name);};
 $('#bSave').onclick=saveOver;
 $('#midiIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openScoreFile(f,'midi');};
@@ -2250,6 +2263,77 @@ function openSample(){saveNow();
   let d;try{d=JSON.parse($('#smpData').textContent);}catch(e){toast('読み込めませんでした');return;}
   const had=!!lib[SMP_ID];STOR.set('shamifu.smpVer',SMP_VER);
   loadSong(d,SMP_ID);toast(had?'見本「六段（一段）」を新しい版にしました':'見本「六段（一段）」を開きました（曲の一覧に追加されています）');}
+/* ---------- 自分の手付（よく使うフレーズ）: 範囲を選んで保存、右クリックで呼び出し、同じ音の並びに記号を提案 ----------
+   TK: [{id,name,items(頭を0にした音符・休符・記号),ofs(小節の頭からの位置),at(最後に使った時刻)}]（この端末に保存） */
+let TK=STOR.get('shamifu.tk')||[],TKE=null,tkST=0,tkCur=null;const tkDis=new Set();
+const tkStore=()=>STOR.set('shamifu.tk',TK),tkSugOn=()=>STOR.get('shamifu.tkSug')!==false,tkNm=()=>'手付'+(TK.length+1);
+const tkItems=its=>its.filter(i=>i.k==='note'||i.k==='rest'||(i.k==='mark'&&i.type!=='sec')||i.k==='cmt');
+function tkSum(k){const ns=k.items.filter(i=>i.k==='note').sort((a,b)=>a.t-b.t||a.s-b.s),end=Math.max(...k.items.map(i=>i.t+i.d));
+  return `${ns.length}音・${+(end/TQ).toFixed(2)}拍　`+ns.slice(0,8).map(n=>'一二三'[n.s]+FRET[n.f]+(n.tech?TMARK[n.tech]:'')).join(' ')+(ns.length>8?' …':'');}
+function tkPack(its){const t0=Math.min(...its.map(i=>i.t));return{t0,items:its.map(i=>({...i,t:i.t-t0}))};}
+async function tkFromSel(){SEL=expandTup(SEL);const its=tkItems(selItems());
+  if(!its.some(i=>i.k==='note')){toast('音符を含む範囲を選んでください');return;}
+  const nm=await ask('手付の名前（よく使うフレーズとして保存します）',tkNm());if(nm==null)return;
+  const {t0,items}=tkPack(its),k={id:uid(),name:(nm.trim()||tkNm()).slice(0,40),ofs:t0-measAt(t0).t,items,at:Date.now()};
+  TK.unshift(k);tkStore();render();toast(`手付「${k.name}」を保存しました。右クリック（スマホは長押し）の「手付を呼び出す」で入れられます`);}
+function tkInsert(k,t){const at=Math.max(0,Math.round(t/COL)*COL),tgm=new Map(),add=k.items.map(i=>{const o={...i,id:uid(),t:i.t+at};if(o.tg){if(!tgm.has(o.tg))tgm.set(o.tg,uid());o.tg=tgm.get(o.tg);}return o;});
+  edit(()=>{S.items.push(...add);setSel(add.map(i=>i.id));});k.at=Date.now();TK.sort((a,b)=>b.at-a.at);tkStore();toast(`手付「${k.name}」を入れました`);}
+function tkList(){
+  const L=TK.map(k=>`<li data-id="${esc(k.id)}"><button class="so" data-a="ins"><b>${esc(k.name)}</b><small>${esc(tkSum(k))}</small></button><button class="sm" data-a="edit">編集</button><button class="sm" data-a="ren">名前</button><button class="sm danger" data-a="del">削除</button></li>`).join('');
+  const html=`<label class="tkopt"><span><b>編集中に手付を提案する</b><small>保存した手付と同じ音の並びを見つけたら、記号を付けるか聞きます。この端末だけの設定です。</small></span><input type="checkbox" id="tkSw" role="switch" ${tkSugOn()?'checked':''}></label>`+
+    (TK.length?`<p class="note">名前を押すと、最後に押した位置（範囲を選んでいるときはその頭）に入れます。</p><ul class="songs">${L}</ul>`
+      :`<div class="tkempty"><b>保存した手付はまだありません</b>「手付を書く」で新しく書くか、楽譜で範囲を選んで右クリック（スマホは長押し）の「手付として保存」を選ぶと、ここに並びます。</div>`)+
+    `<button class="tkw" data-a="new">手付を書く</button>`;
+  modal('自分の手付',html,{ok:'閉じる',noCancel:true,noFocus:true,
+    oninput:e=>{if(e.target.id==='tkSw'){STOR.set('shamifu.tkSug',e.target.checked);e.target.checked?tkQueue():tkHide();toast(e.target.checked?'手付の提案をオンにしました':'手付の提案をオフにしました');}},
+    onclick:async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+      if(a==='new'){closeModal();tkEdit(null);return;}
+      const k=TK.find(x=>x.id===b.closest('li').dataset.id);if(!k)return;
+      if(a==='ins'){closeModal();tkInsert(k,selBox?selBox.a:cursorT);}
+      else if(a==='edit'){closeModal();tkEdit(k);}
+      else if(a==='ren'){closeModal();const n=await ask('手付の名前',k.name);if(n&&n.trim()){k.name=n.trim().slice(0,40);tkStore();}tkList();}
+      else if(a==='del'){if(!b.dataset.armed){b.dataset.armed='1';b.textContent='本当に削除';return;}TK=TK.filter(x=>x!==k);tkStore();closeModal();tkList();}}});
+}
+/* 手付を書く・編集する: 一時的な曲（保存しない）で書いて、「保存して戻る」で手付に入れ、元の曲に戻る */
+function tkEdit(k){const prev=TKE?TKE.prev:(saveNow(),curId),pt=curPart(),ml=S.num*480/S.den,ofs=k?(k.ofs||0)%ml:0;
+  loadSong({v:4,title:k?'手付：'+k.name:'手付：新しい手付',num:S.num,den:S.den,tempo:S.tempo,parts:[{id:'tk',name:'手付',tun:pt.tun,items:k?k.items.map(i=>({...i,id:uid(),t:i.t+ofs})):[]}]},'__tke');
+  TKE={prev,k};tkBarShow();toast(k?'手付を編集します。終わったら「保存して戻る」を押してください':'ここに手付を書いてください。書き終えたら「保存して戻る」を押します');}
+function tkBarShow(){$('#tkBar').hidden=!TKE;if(TKE)$('#tkBarT').textContent=TKE.k?`手付「${TKE.k.name}」を編集中`:'新しい手付を書いています';}
+async function tkFinish(save){if(!TKE)return;const T=TKE;
+  if(save){const its=tkItems(S.items);if(!its.some(i=>i.k==='note')){toast('音符がありません。音符を書いてから保存してください');return;}
+    const nm=await ask('手付の名前',T.k?T.k.name:tkNm());if(nm==null)return;
+    const {t0,items}=tkPack(its),o={name:(nm.trim()||tkNm()).slice(0,40),items,ofs:t0-measAt(t0).t,at:Date.now()};
+    if(T.k&&TK.includes(T.k))Object.assign(T.k,o);else TK.unshift({id:uid(),...o});TK.sort((a,b)=>b.at-a.at);tkStore();}
+  TKE=null;tkBarShow();const p=T.prev&&lib[T.prev];p?loadSong(p.data,T.prev):loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});
+  toast(save?'手付を保存しました':'手付を保存せずに戻りました');}
+$('#tkBarS').onclick=()=>tkFinish(true);$('#tkBarQ').onclick=()=>tkFinish(false);
+/* 提案: 選んでいる（いま入力した）音符を含む所が、保存した手付と同じ音の並び（糸・勘所・リズム）で、手付にある記号（技・指・前撥・タイなど）が足りないとき聞く */
+function tkQueue(){clearTimeout(tkST);tkST=setTimeout(tkCheck,450);}
+function tkHide(){tkCur=null;$('#tkSug').hidden=true;}
+function tkDiff(k,t0,on){const ch=[],add=[];
+  for(const n of k.items)if(n.k==='note'){const p=(on.get(t0+n.t)||[]).find(x=>x.s===n.s&&x.f===n.f);if(!p)continue;
+    const u={};if(n.tech&&p.tech!==n.tech)u.tech=n.tech;if(n.fin&&p.fin!==n.fin)u.fin=n.fin;if(n.red&&!p.red)u.red=true;if(Object.keys(u).length)ch.push([p,u]);}
+  for(const m of k.items)if(m.k==='mark'&&!S.items.some(x=>x.k==='mark'&&x.type===m.type&&x.t===t0+m.t))add.push({...m,id:uid(),t:t0+m.t});
+  return{n:ch.length+add.length,ch,add};}
+function tkFind(){
+  const anc=[...SEL].map(id=>S.items.find(i=>i.id===id)).filter(i=>i&&i.k==='note');if(!anc.length)return null;
+  const on=new Map();for(const n of S.items)if(n.k==='note'){let a=on.get(n.t);if(!a)on.set(n.t,a=[]);a.push(n);}
+  const ts=[...on.keys()],key=a=>a.map(n=>n.s+'_'+n.f).sort().join(',');
+  for(const k of TK){const tn=k.items.filter(i=>i.k==='note');if(tn.length<3)continue;
+    const g=new Map();for(const n of tn){let a=g.get(n.t);if(!a)g.set(n.t,a=[]);a.push(n);}
+    const gt=[...g.keys()].sort((a,b)=>a-b),gk=gt.map(t=>key(g.get(t))),span=Math.max(...tn.map(n=>n.t+n.d));
+    for(const an of anc)for(const d of gt){const t0=an.t-d;if(t0<0||tkDis.has(k.id+'@'+t0))continue;
+      if(gt.some((x,j)=>{const a=on.get(t0+x);return !a||key(a)!==gk[j];}))continue;
+      if(ts.filter(t=>t>=t0&&t<t0+span).length!==gt.length)continue; /* 間に別の音がある所は別の並び */
+      const fx=tkDiff(k,t0,on);if(fx.n)return{k,t0};}}
+  return null;}
+function tkCheck(){if(!tkSugOn()||TKE||!TK.length||pb||!S){tkHide();return;}
+  const r=tkFind();if(!r){tkHide();return;}tkCur=r;
+  $('#tkSugT').textContent=`${measAt(r.t0).i+1}小節目は手付「${r.k.name}」と同じ音の並びです。記号を付けますか？`;$('#tkSug').hidden=false;}
+$('#tkSugY').onclick=()=>{const r=tkCur;tkHide();if(!r)return;const on=new Map();for(const n of S.items)if(n.k==='note'){let a=on.get(n.t);if(!a)on.set(n.t,a=[]);a.push(n);}
+  const fx=tkDiff(r.k,r.t0,on);if(!fx.n)return;edit(()=>{for(const [p,u] of fx.ch)Object.assign(p,u);S.items.push(...fx.add);});toast(`手付「${r.k.name}」の記号を付けました（元に戻すボタンで取り消せます）`);};
+$('#tkSugN').onclick=()=>{if(tkCur)tkDis.add(tkCur.k.id+'@'+tkCur.t0);tkHide();};
+
 /* 譜面起こしした曲（claude.ai 版にだけ入れる。JSON の script 要素で class="xsong"、data-id・data-ver・data-title 付き。tools/songs.py で埋め込む）。メニューの見本の下に並べる */
 const XS=[...document.querySelectorAll('script.xsong')];
 const xsOld=x=>STOR.get('shamifu.xv.'+x.dataset.id)!==+x.dataset.ver;
@@ -2264,7 +2348,7 @@ function start(d){
   lib=STOR.get('shamifu.lib')||{};clip=STOR.get('shamifu.clip');const c=STOR.get('shamifu.cur'),cwS=STOR.get('shamifu.cw');mpl=STOR.get('shamifu.mpl')||4;$('#pvM').value=mpl;
   if(innerWidth<600){rh=22;cw=18;}if(cwS)cw=cwS;let rhS=STOR.get('shamifu.rh');if(rhS&&!STOR.get('shamifu.rh3')){rhS=Math.max(18,Math.round(rhS*(STOR.get('shamifu.rh2')?0.81:0.7)));STOR.set('shamifu.rh',rhS);}if(rhS&&innerWidth>=600&&!STOR.get('shamifu.rh4')){rhS=Math.max(16,Math.round(rhS*0.81));STOR.set('shamifu.rh',rhS);}STOR.set('shamifu.rh2',1);STOR.set('shamifu.rh3',1);if(rhS&&innerWidth>=600&&!STOR.get('shamifu.rh5')){rhS=Math.round(rhS*19/17);STOR.set('shamifu.rh',rhS);}STOR.set('shamifu.rh4',1);STOR.set('shamifu.rh5',1);if(rhS)rh=rhS;
   document.body.classList.toggle('narrow',narrow());
-  if(d&&d.S){S=normalize(d.S);curId=d.curId||uid();}
+  if(d&&d.S&&d.curId!=='__tke'){S=normalize(d.S);curId=d.curId||uid();}
   else if(c&&lib[c]){S=normalize(lib[c].data);curId=c;
     if(c===SMP_ID&&smpOld()){try{S=normalize(JSON.parse($('#smpData').textContent));STOR.set('shamifu.smpVer',SMP_VER);setTimeout(()=>toast('見本「六段（一段）」を新しい版にしました'),600);}catch(e){}}
     const xs=XS.find(x=>x.dataset.id===c);if(xs&&xsOld(xs)){try{S=normalize(JSON.parse(xs.textContent));STOR.set('shamifu.xv.'+c,+xs.dataset.ver);setTimeout(()=>toast('「'+xs.dataset.title+'」を新しい版にしました'),600);}catch(e){}}}
