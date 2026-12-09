@@ -421,6 +421,7 @@ function normalize(d){
     else if(e?.type==='tun')o.ev.push({type:'tun',t,tun:normTun(e.tun),pid:ids.has(e.pid)?e.pid:o.parts[0].id});
     else if(e?.type==='rep')o.ev.push({type:'rep',t,kind:e.kind==='e'?'e':'s'});
   }
+  for(const p of o.parts)syncBoxRed(p.items);
   return attach(o);
 }
 function normItems(src,sc){
@@ -430,7 +431,7 @@ function normItems(src,sc){
     if(!['note','rest','cmt','mark','lyr'].includes(k))continue;
     const it={id:String(i.id||uid()).slice(0,20),k,t:cl(n(i.t)*sc,0,1e7),d:cl((n(i.d)||4)*sc,1,48000)};
     if(k==='note'){it.s=cl(i.s,0,2);it.f=cl(i.f,0,24);it.tech=TMARK[i.tech]?i.tech:'';it.fin=cl(i.fin,0,4);it.bachi='mae';if(i.bachi==='ato'&&!it.tech)it.tech='oshi';}
-    if(k==='note'||k==='rest'){it.red=!!i.red;it.tu=[3,5,6].includes(+i.tu)?+i.tu:0;if(it.tu&&i.tg)it.tg=String(i.tg).slice(0,20);}
+    if(k==='note'||k==='rest'){it.red=!!i.red;if(it.red&&i.rb)it.rb=true;it.tu=[3,5,6].includes(+i.tu)?+i.tu:0;if(it.tu&&i.tg)it.tg=String(i.tg).slice(0,20);}
     if(k==='mark')it.type=MNAME[type]?type:'tie';
     if(k==='cmt'||k==='lyr'||k==='mark')it.text=String(i.text??'').slice(0,200);
     if(k==='lyr')it.ln=cl(i.ln,0,2);
@@ -617,7 +618,11 @@ function renderLive(){buildMeas();renderView();}
 /* ---------- 編集・保存 ---------- */
 function snap(){undoS.push(JSON.stringify(S));if(undoS.length>200)undoS.shift();redoS=[];}
 function edit(fn){snap();fn();changed();}
-function changed(){stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();}
+/* 枠（四角）の中で始まる音は前撥（赤）。枠が外れた音は、枠で赤になっていたものだけ後撥に戻す（rb=枠で赤になった印） */
+function syncBoxRed(items){const bx=items.filter(i=>i.k==='mark'&&i.type==='box');
+  for(const it of items){if(it.k!=='note')continue;const inb=bx.some(b=>it.t>=b.t&&it.t<b.t+b.d);
+    if(inb){if(!it.red){it.red=true;it.rb=true;}}else if(it.rb){it.red=false;delete it.rb;}}}
+function changed(){for(const p of S.parts)syncBoxRed(p.items);stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(S));S=attach(JSON.parse(undoS.pop()));changed();}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(S));S=attach(JSON.parse(redoS.pop()));changed();}
 function saveNow(){if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};STOR.set('shamifu.lib',lib);STOR.set('shamifu.cur',curId);}
@@ -1955,7 +1960,9 @@ $('#sheet').addEventListener('click',e=>{
   else if(a==='fin')edit(()=>it.fin=v);
   else if(a==='tech'){edit(()=>it.tech=b.dataset.v);audition(it);}
   else if(a==='bachi')edit(()=>it.bachi=b.dataset.v);
-  else if(a==='red')edit(()=>{for(const x of selItems())if(x.k==='note'||x.k==='rest')x.red=!!v;});
+  else if(a==='red'){const L=selItems().filter(x=>x.k==='note'||x.k==='rest'),bx=S.items.filter(i=>i.k==='mark'&&i.type==='box');
+    if(!v&&L.some(x=>x.k==='note'&&bx.some(b=>x.t>=b.t&&x.t<b.t+b.d)))toast('枠の中の音は前撥（赤）になります。後撥にするときは枠を外してください');
+    edit(()=>{for(const x of L){x.red=!!v;delete x.rb;}});}
   else if(a==='del')doDelete();
 });
 const shText=$('#shText');
