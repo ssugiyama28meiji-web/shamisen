@@ -590,8 +590,8 @@ function drawStaff(o){
           fg+=`<path d="${d}" fill="none" stroke="${pal.ink}" stroke-width="${1.8*u}" stroke-linecap="square"/>`;}
         else if(it.tech){const ts=Math.max(12.5*u,fs*0.72); /* 手法の字: 少し大きく、細い縁取りで少し太く。下線からの間はその分だけ広げる */
           fg+=tx(cx,(n?y+fs*0.62+(n-1)*3.4*u+u:y+fs*0.48)+7*u,TMARK[it.tech],ts,col,`text-anchor="middle" font-weight="700" stroke="${col}" stroke-width="${(ts*0.015).toFixed(2)}" stroke-linejoin="round" paint-order="stroke"`);}
-        if(it.fin){const fw=[0,3.6,7.4,11,10.5][it.fin]||8,fl=Math.max(3,sl-2.5); /* 詰まった所では幅を縮めて隣と重ねない */
-          fg+=tx(cx,y-fs*0.5-6,FING[it.fin],9,col,(fw>fl?`textLength="${fl.toFixed(1)}" lengthAdjust="spacingAndGlyphs" `:'')+'text-anchor="middle" '+'font-family="Times New Roman, serif" font-weight="700"');}
+        if(it.fin){const FS2=11,fw=([0,3.6,7.4,11,10.5][it.fin]||8)*FS2/9,fl=Math.max(3,sl-2.5); /* 運指：少し大きく、細い縁取りでほんの少し太く。詰まった所では幅を縮めて隣と重ねない */
+          fg+=tx(cx,y-fs*0.5-7,FING[it.fin],FS2,col,(fw>fl?`textLength="${fl.toFixed(1)}" lengthAdjust="spacingAndGlyphs" `:'')+'text-anchor="middle" '+`font-family="Times New Roman, serif" font-weight="700" stroke="${col}" stroke-width="0.35" stroke-linejoin="round" paint-order="stroke"`);}
       }
     }else if(it.k==='mark'&&it.type==='tie'){const x1=cx,x2=XC(end)+slot(60)*sk(end)/2,dn=it.tdir==='d',arc=(y,h)=>`<path d="M${x1} ${y}Q${(x1+x2)/2} ${y+h} ${x2} ${y}" fill="none" stroke="${hl?pal.sel:pal.ink}" stroke-width="1.3"/>`;
       /* 糸を選んだタイはその糸の音の上か下に、選ばないときは譜の上（下向きなら譜の下）に付ける */
