@@ -2024,9 +2024,10 @@ placePlay();mqPh.addEventListener?mqPh.addEventListener('change',placePlay):mqPh
 document.addEventListener('dragover',e=>e.preventDefault());
 /* ---------- 音声・動画から譜面を作る（AI の音符抽出：Spotify Basic Pitch） ----------
    解析はすべて端末の中で行う（音声はどこにも送らない）。bp/ に basic-pitch.min.js とモデルを置く。 */
-const BP_BASE='bp/';let bpLib=null,bpInst=null;
+/* claude.ai の中では GitHub Pages 版に置いたモデルを使う */
+const bpBase=()=>IN_CLAUDE?'https://ssugiyama28meiji-web.github.io/shamisen/bp/':'bp/';let bpLib=null,bpInst=null;
 function loadBP(){
-  if(!bpLib)bpLib=new Promise((res,rej)=>{if(window.BP)return res(window.BP);const s=document.createElement('script');s.src=BP_BASE+'basic-pitch.min.js';
+  if(!bpLib)bpLib=new Promise((res,rej)=>{if(window.BP)return res(window.BP);const s=document.createElement('script');s.src=bpBase()+'basic-pitch.min.js';
     s.onload=()=>window.BP?res(window.BP):rej(new Error('bp'));s.onerror=()=>rej(new Error('bp'));document.head.appendChild(s);}).catch(e=>{bpLib=null;throw e;});
   return bpLib;}
 async function decodeAudio(f){
@@ -2102,7 +2103,7 @@ function audioNotes(raw,o){
   return ns;
 }
 async function audioToSong(x,dur,o,prog){
-  const B=await loadBP();if(!bpInst)bpInst=new B.BasicPitch(BP_BASE+'model/model.json');
+  const B=await loadBP();if(!bpInst)bpInst=new B.BasicPitch(bpBase()+'model/model.json');
   const fr=[],on=[],co=[];let stop=false;
   await bpInst.evaluateModel(x,(f,a,c)=>{fr.push(...f);on.push(...a);co.push(...c);},p=>{if(prog(p)===false)stop=true;});
   if(stop||o.cancelled())return null;
@@ -2160,7 +2161,7 @@ async function openAudioFile(f){
       renderPartSel();requestAnimationFrame(scrollToFirst);toast(`音声から${r.count}個の音を見つけて、パート「${nm}」に入れました（テンポ ♩=${r.bpm}で並べました）`+(r.shifted?'。三味線で出せない高さの音はオクターブを変えています':''));
     }else{
       saveNow();loadSong(r.song);toast(`音声から${r.count}個の音を見つけて、譜面の下書きを作りました（テンポ ♩=${r.bpm}）。聞き比べながら直してください`+(r.shifted?'。三味線で出せない高さの音はオクターブを変えています':''));}
-  }catch(e){progUI.close();console.error(e);toast('解析できませんでした'+(e&&e.message?'（'+e.message.slice(0,60)+'）':''));}
+  }catch(e){progUI.close();console.error(e);toast(IN_CLAUDE?'この画面ではAIの解析を使えないことがあります。GitHub Pages 版（ssugiyama28meiji-web.github.io/shamisen）で開いてください':'解析できませんでした'+(e&&e.message?'（'+e.message.slice(0,60)+'）':''));}
 }
 async function openAnyFile(f){if(/\.(mid|midi)$/i.test(f.name))openScoreFile(f,'midi');else if(/\.(musicxml|mxl|xml)$/i.test(f.name))openScoreFile(f,'xml');else if(/\.zip$/i.test(f.name))openScoreFile(f,'zip');else if(/^(audio|video)\//.test(f.type)||/\.(mp3|m4a|wav|aac|ogg|oga|opus|flac|mp4|mov|m4v|webm)$/i.test(f.name))openAudioFile(f);else if(/json/i.test(f.type+f.name))importText(await f.text(),f.name.replace(/\.json$/i,''));else toast('このファイルは開けません');}
 document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer?.files?.[0];if(f)openAnyFile(f);});
