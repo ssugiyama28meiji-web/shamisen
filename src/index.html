@@ -72,7 +72,7 @@ select.pb{text-align:center;text-align-last:center;cursor:pointer;font-size:12.5
 .pi{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
 .pi select{flex:1;height:34px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);font-size:16px;padding:0 4px}
 .strip{overflow:hidden;border-bottom:1px solid var(--edge);background:var(--bg);position:relative;cursor:pointer}
-.lab{overflow:hidden;border-right:1px solid var(--edge);background:var(--bg)}
+.lab{overflow:hidden;border-right:1px solid var(--edge);background:var(--bg);touch-action:none}
 .inner{position:relative;will-change:transform}
 .inner svg{display:block}
 .grid{overflow:auto;position:relative;overscroll-behavior:contain}
@@ -1832,6 +1832,15 @@ grid.addEventListener('scroll',()=>{$('#sIn').style.transform=`translateX(${-gri
   if(!vwRaf&&((VW.a>0&&sl<VW.a*p+cw*0.4)||(VW.b<E&&sl+cw>VW.b*p-cw*0.4)))vwRaf=requestAnimationFrame(()=>{vwRaf=0;renderView();});},{passive:true});
 $('#strip').addEventListener('wheel',e=>{const st=$('#strip');if(st.classList.contains('multi')&&st.scrollHeight>st.clientHeight+2&&!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX))return;grid.scrollLeft+=e.deltaX||e.deltaY;e.preventDefault();},{passive:false});
 $('#lab').addEventListener('wheel',e=>{grid.scrollTop+=e.deltaY;e.preventDefault();},{passive:false});
+/* スマホ: 左の音名・糸の欄を指でなぞっても上下に動く（指を離した後も少し滑る） */
+{const lab=$('#lab');let ly=null,lv=0,lt=0,lraf=0;
+  lab.addEventListener('touchstart',e=>{if(e.touches.length!==1){ly=null;return;}cancelAnimationFrame(lraf);ly=e.touches[0].clientY;lv=0;lt=performance.now();},{passive:true});
+  lab.addEventListener('touchmove',e=>{if(ly==null||e.touches.length!==1)return;e.preventDefault();const y=e.touches[0].clientY,now=performance.now(),dy=ly-y;
+    grid.scrollTop+=dy;const dt=Math.max(1,now-lt);lv=0.8*(dy/dt)+0.2*lv;ly=y;lt=now;},{passive:false});
+  const lend=()=>{if(ly==null)return;ly=null;if(performance.now()-lt>80)lv=0;let v=lv*16,last=performance.now();
+    const step=now=>{const k=(now-last)/16;last=now;if(Math.abs(v)<0.3)return;const b=grid.scrollTop;grid.scrollTop+=v*k;if(grid.scrollTop===b)return;v*=Math.pow(0.95,k);lraf=requestAnimationFrame(step);};
+    lraf=requestAnimationFrame(step);};
+  lab.addEventListener('touchend',lend);lab.addEventListener('touchcancel',lend);}
 const mq=document.createElement('div');mq.className='mq';mq.hidden=true;gIn.appendChild(mq);
 function gpos(e){const r=gIn.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return{x,y,ri:Math.floor(y/rh),tk:Math.max(0,x/px())};}
 /* 記号の行で時間が重なる記号に、上から何番目（l）・何段に分けるか（n）を決める */
