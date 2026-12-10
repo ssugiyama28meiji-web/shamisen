@@ -789,7 +789,7 @@ function oshiBuf(){
   return oshiB;
 }
 function playNote(midi,when,dur,it,vol=1){
-  if(it.red)vol*=RED_V; /* 前撥（赤・枠の中）は小さく */
+  if(it.red&&!it.dynFix)vol*=RED_V; /* 前撥（赤・枠の中）は小さく（強弱記号が効いている所は記号の大きさのまま） */
   const src=ac.createBufferSource(),g=ac.createGain(),soft=['haji','uchi','sukui'].includes(it.tech),v=(soft?0.5:0.9)*vol,end=when+Math.max(0.06,dur);
   src.buffer=pluck(midi);g.gain.setValueAtTime(v,when);g.gain.setValueAtTime(v,end);g.gain.linearRampToValueAtTime(0.0001,end+0.1);
   const pr=src.playbackRate;
@@ -814,11 +814,13 @@ const DYN_LO=0.14,DYN_HI=1.25,RED_V=0.3,KG_V=0.55; /* KG_V: 駒がけの枠の�
    強弱記号があるときは、その記号の大きさで鳴らし、クレッシェンド等は今の大きさから次の強弱記号（無ければ約2.5倍・1/2.5）までなめらかに変える */
 function mkDyn(items){
   const hp=items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim')),lv=items.filter(m=>m.k==='mark'&&m.type==='dyn').sort((a,b)=>a.t-b.t);
-  if(!lv.length)return hp.length?t=>dynAt(t,hp):()=>1;
+  if(!lv.length){const f=hp.length?t=>dynAt(t,hp):()=>1;f.gov=()=>false;return f;}
   const lvAt=t=>{let v=1;for(const m of lv){if(m.t>t)break;v=DYNL[m.v]??1;}return v;};
-  return t=>{for(const m of hp){if(t<m.t||t>=m.t+m.d)continue;const a=lvAt(m.t),nx=lv.find(x=>x.t>m.t&&x.t<=m.t+m.d+TQ),
+  const f=t=>{for(const m of hp){if(t<m.t||t>=m.t+m.d)continue;const a=lvAt(m.t),nx=lv.find(x=>x.t>m.t&&x.t<=m.t+m.d+TQ),
       b=nx?DYNL[nx.v]??1:m.type==='cresc'?Math.min(DYNL.fff,a*2.5):Math.max(DYNL.ppp,a/2.5),r=(t-m.t)/m.d;return Math.exp(Math.log(a)+(Math.log(b)-Math.log(a))*r);}
     return lvAt(t);};
+  /* gov: 強弱記号が効いている所（最初の強弱記号から後ろ）。ここでは前撥・駒がけも強弱記号と同じ大きさで鳴らす */
+  f.gov=t=>t>=lv[0].t||hp.some(m=>t>=m.t&&t<m.t+m.d&&lv.some(x=>x.t>m.t&&x.t<=m.t+m.d+TQ));return f;
 }
 function dynAt(t,L=S.items){
   /* クレッシェンドは小さい音から大きい音へ、デクレッシェンドはその逆（記号の終わりの次の音からは元の大きさ） */
@@ -860,7 +862,7 @@ function playSched(stM,endM,at0,clicks){
     for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie'))for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
     const dyf=mkDyn(S.items);
     const kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg),inKg=t=>kgb.some(b=>t>=b.t&&t<b.t+b.d);
-    for(const n of notes)if(!skip.has(n))all.push({n,m:midiOf(n.s,n.f,n.t),dy:dyf(n.t)*(inKg(n.t)?KG_V:1)});
+    for(const n of notes)if(!skip.has(n)){const g=dyf.gov(n.t);if(g)n.dynFix=true;all.push({n,m:midiOf(n.s,n.f,n.t),dy:dyf(n.t)*(!g&&inKg(n.t)?KG_V:1)});}
   });});
   /* 同時に弾く音（和音・ほかのパート）が多いほど1音ずつを小さくして、重なった音が急に大きくなって割れないようにする */
   {const cnt=new Map();for(const x of all)cnt.set(x.n.t,(cnt.get(x.n.t)||0)+1);for(const x of all)x.dy/=Math.sqrt(cnt.get(x.n.t));}
@@ -1307,7 +1309,7 @@ function songToMidi(){
       for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie'))for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
       const dyf=mkDyn(S.items),kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg);
       for(const x of map)for(const n of notes){if(skip.has(n)||n.t<x.m.t||n.t>=x.m.t+x.m.len)continue;
-        const mi=midiOf(n.s,n.f,n.t);if(mi<0||mi>127)continue;const vel=Math.max(1,Math.min(127,Math.round(((['haji','uchi','sukui'].includes(n.tech))?70:100)*(n.red?0.7:1)*(kgb.some(b=>n.t>=b.t&&n.t<b.t+b.d)?0.7:1)*dyf(n.t)))), /* 前撥（赤）は弱め */t=(x.at+n.t-x.m.t)*K;
+        const mi=midiOf(n.s,n.f,n.t);if(mi<0||mi>127)continue;const vel=Math.max(1,Math.min(127,Math.round(((['haji','uchi','sukui'].includes(n.tech))?70:100)*(dyf.gov(n.t)?1:(n.red?0.7:1)*(kgb.some(b=>n.t>=b.t&&n.t<b.t+b.d)?0.7:1))*dyf(n.t)))), /* 前撥（赤）は弱め */t=(x.at+n.t-x.m.t)*K;
         evs.push({t,o:3,b:[0x90|ch,mi,vel]},{t:t+Math.max(1,Math.round(n.d*K)-1),o:2,b:[0x80|ch,mi,0]});}});
     trs.push(trk(evs));});
   const h=[0x4D,0x54,0x68,0x64,0,0,0,6,0,1,trs.length>>8,trs.length&255,480>>8,480&255];
