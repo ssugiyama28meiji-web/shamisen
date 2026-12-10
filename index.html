@@ -74,7 +74,7 @@ body:has(#menu:not([hidden]),.modal:not([hidden]),#pv:not([hidden]),#sv:not([hid
 .rrow button:disabled{opacity:.35}
 .pn span{display:block;font-size:12px;color:var(--mut);line-height:1.35}
 .lenbad{display:block;margin-top:4px;padding:3px 6px;border:1px solid light-dark(#e0a43a,#8a6a26);border-radius:6px;background:light-dark(#fff4dc,#33290f);color:light-dark(#7a4b00,#f3c46b);font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer;width:100%}
-.pn .warns{display:flex;flex-direction:column}
+.ovbad{border-color:light-dark(#e57368,#8a3a30);background:light-dark(#fde7e4,#3a1714);color:light-dark(#9b1c12,#ff9a8c)}.pn .warns{display:flex;flex-direction:column}
 .it.ov:not(.sel) rect{stroke:light-dark(#d32f2f,#ff6b5e);stroke-width:2.5;stroke-dasharray:4 2}
 .lbS{fill:light-dark(#fde3b0,#4a3a14)}.lbO{fill:light-dark(#f9c9c0,#4d1f19)}.lbT{font-size:11px;font-weight:700}.lbT.s{fill:light-dark(#8a5300,#f3c46b)}.lbT.o{fill:light-dark(#b3261e,#ff8a7a)}
 .pg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
@@ -726,10 +726,10 @@ function renderStrip(){
   if(multi&&stPi!==S.pi){stPi=S.pi;const cb=SB.find(b=>b.pi===S.pi);if(cb&&(cb.y<stp.scrollTop||cb.y+cb.h>stp.scrollTop+stp.clientHeight-24))stp.scrollTop=Math.max(0,cb.y-4);}else if(!multi)stPi=-1;
   RY=SH-22;if(typeof rq!=='undefined')rq.style.top=RY+'px';
   s+=`<rect class="rul" x="${A*p}" y="${RY}" width="${(B-A)*p}" height="22"/>`;
-  {const om=new Map();for(const o of OVL)for(let t=o.t;t<o.e;){const m=measAt(t);if(!om.has(m.i))om.set(m.i,{m,L:[]});om.get(m.i).L.push(o);t=m.t+m.len;} /* 同じ糸の重なりも小節の欄に黄色で */
+  {const om=new Map();for(const o of OVL)for(let t=o.t;t<o.e;){const m=measAt(t);if(!om.has(m.i))om.set(m.i,{m,L:[]});om.get(m.i).L.push(o);t=m.t+m.len;} /* 同じ糸の重なりも小節の欄に（赤で） */
    for(const i of new Set([...LB.keys(),...om.keys()])){const r=LB.get(i),ov=om.get(i),m=(r||ov).m;if(m.t+m.len<=A||m.t>=B)continue;
      const lab=[r?(r.o?'はみ出し':'音不足'):'',ov?'音の重なり':''].filter(Boolean).join('・'),tt=[r?lbMsg(r):'',...(ov?ov.L.map(ovMsg):[])].filter(Boolean).join('\n');
-     s+=`<rect class="${r&&r.o?'lbO':'lbS'}" x="${m.t*p+1}" y="${RY}" width="${m.len*p-1}" height="22"><title>${esc(tt)}</title></rect><text class="lbT ${r&&r.o?'o':'s'}" x="${(m.t+m.len)*p-4}" y="${RY+11}" text-anchor="end" dominant-baseline="central">${lab}</text>`;}}
+     const red=(r&&r.o)||ov; /* はみ出しと音の重なりは赤 */s+=`<rect class="${red?'lbO':'lbS'}" x="${m.t*p+1}" y="${RY}" width="${m.len*p-1}" height="22"><title>${esc(tt)}</title></rect><text class="lbT ${red?'o':'s'}" x="${(m.t+m.len)*p-4}" y="${RY+11}" text-anchor="end" dominant-baseline="central">${lab}</text>`;}}
   for(const m of MS){if(m.t<A||m.t>=B)continue;for(let t=m.t;t<m.t+m.len;t+=m.beat)s+=`<line class="${t===m.t?'v3':'v2'}" x1="${t*p}" x2="${t*p}" y1="${t===m.t?RY:RY+14}" y2="${RY+22}"/>`;
     const lb=evLabel(m.t);s+=`<text class="mn" x="${m.t*p+5}" y="${RY+11}" dominant-baseline="central">${m.i+1}${lb?'　'+esc(lb):''}</text>`;}
   for(const e of S.ev)if(e.type==='tempo'&&e.t>=A&&e.t<B&&!MS.some(m=>m.t===e.t))s+=`<text class="mn" x="${e.t*p+3}" y="${RY+11}" dominant-baseline="central">${noteSym(beatAt(e.t)===60?8:4)}=${e.bpm}</text>`;
