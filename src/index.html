@@ -231,7 +231,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="grid" id="grid"><div id="gIn"><svg id="gSvg"></svg><div class="ph" id="phG"></div></div></div>
 </main>
 
-<div class="selbar" id="selbar" hidden><b id="selN"></b><div class="sg"><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button></div><div class="sg"><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button></div><div class="sg"><button data-sa="del" class="sdel">削除</button><button data-sa="clr" title="選択をやめて閉じる">閉じる</button></div></div>
+<div class="selbar" id="selbar" hidden><b id="selN"></b><div class="sg"><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button></div><div class="sg"><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button></div><div class="sg"><button data-sa="tk" title="選んだ音を手付として保存">手付に追加</button><button data-sa="del" class="sdel">削除</button><button data-sa="clr" title="選択をやめて閉じる">閉じる</button></div></div>
 <div class="tkpop" id="tkSug" hidden><span id="tkSugT"></span><button id="tkSugY" class="pri">付ける</button><button id="tkSugN">しない</button></div>
 <div class="tkpop" id="tkBar" hidden><span id="tkBarT"></span><button id="tkBarS" class="pri">保存して戻る</button><button id="tkBarQ">やめる</button></div>
 <aside class="sheet" id="sheet" hidden aria-label="選択中の項目の設定">
@@ -2088,10 +2088,11 @@ function drawSelBox(live){const b=selBox;mq.hidden=rq.hidden=!b;mq.classList.tog
     rq.hidden=!b.col;Object.assign(rq.style,{left:b.a*px()+'px',width:(b.b-b.a)*px()+'px'});}
   const bar=$('#selbar'),show=!live&&(!!b||selUnits()>1);bar.hidden=!show;if(!show)return;
   $('#selN').textContent=`${selUnits()}個を選択中`;
-  bar.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.sa==='paste'?(!clip||!clip.length):x.dataset.sa!=='clr'&&!SEL.size);}
+  bar.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.sa==='paste'?(!clip||!clip.length):x.dataset.sa==='tk'?!selItems().some(i=>i.k==='note'):x.dataset.sa!=='clr'&&!SEL.size);}
 function clearSel(){selBox=null;select(null);}
 $('#selbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.sa,its=selItems();
   if(a==='clr'){clearSel();return;}
+  if(a==='tk'){tkFromSel();return;}
   if(a==='copy'||a==='cut'){doCopy(a==='cut');if(a==='cut')selBox=null;render();return;}
   if(a==='del'){doDelete();selBox=null;render();return;}
   if(a==='paste'){const at=selBox?selBox.a:its.length?Math.min(...its.map(i=>i.t)):cursorT;selBox=null;doPaste(at);return;}
@@ -2543,7 +2544,7 @@ const tkItems=its=>its.filter(i=>i.k==='note'||i.k==='rest'||(i.k==='mark'&&i.ty
 function tkSum(k){const ns=k.items.filter(i=>i.k==='note').sort((a,b)=>a.t-b.t||a.s-b.s),end=Math.max(...k.items.map(i=>i.t+i.d));
   return `${ns.length}音・${+(end/TQ).toFixed(2)}拍　`+ns.slice(0,8).map(n=>'一二三'[n.s]+FRET[n.f]+(n.tech?TMARK[n.tech]:'')).join(' ')+(ns.length>8?' …':'');}
 function tkPack(its){const t0=Math.min(...its.map(i=>i.t));return{t0,items:its.map(i=>({...i,t:i.t-t0}))};}
-async function tkFromSel(){SEL=expandTup(SEL);const its=tkItems(selItems());
+async function tkFromSel(){SEL=expandGrp(SEL);const its=tkItems(selItems());
   if(!its.some(i=>i.k==='note')){toast('音符を含む範囲を選んでください');return;}
   const nm=await ask('手付の名前（よく使うフレーズとして保存します）',tkNm());if(nm==null)return;
   const {t0,items}=tkPack(its),k={id:uid(),name:(nm.trim()||tkNm()).slice(0,40),ofs:t0-measAt(t0).t,items,at:Date.now()};
