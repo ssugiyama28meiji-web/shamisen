@@ -780,8 +780,8 @@ function audition(it){if(curPart().mute||it.k!=='note'||!audio())return;playNote
 /* 音割れを防ぐ圧縮（大きい音ほど縮めるので、強弱の値は聞こえる差より大きめに取ってある） */
 let SCLIP=null;
 const mkComp=x=>{const c=x.createDynamicsCompressor(),w=x.createWaveShaper();
-  /* 最後に、0.8 を超える一瞬の山だけをなめらかに丸めて 1 を超えないようにする（音割れ防止） */
-  if(!SCLIP){const n=2048;SCLIP=new Float32Array(n);for(let i=0;i<n;i++){const v=i/(n-1)*2-1,a=Math.abs(v);SCLIP[i]=Math.sign(v)*(a<=0.8?a:0.8+0.2*Math.tanh((a-0.8)/0.2));}}
+  /* 最後に、0.85 を超える一瞬の山だけをなめらかに丸めて 1 を超えないようにする（音割れ防止。ふだんの音はここに届かない） */
+  if(!SCLIP){const n=4096;SCLIP=new Float32Array(n);for(let i=0;i<n;i++){const v=i/(n-1)*2-1,a=Math.abs(v);SCLIP[i]=Math.sign(v)*(a<=0.85?a:0.85+0.15*Math.tanh((a-0.85)/0.15));}}
   w.curve=SCLIP;c.connect(w);w.connect(x.destination);return c;};
 const DYN_LO=0.14,DYN_HI=1.25,RED_V=0.3; /* 音の大きさ: クレッシェンド等の幅と、前撥（赤・枠の中）の音の大きさ */
 function dynAt(t,L=S.items){
@@ -825,6 +825,8 @@ function playSched(stM,endM,at0,clicks){
     const dyn=S.items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim'));
     for(const n of notes)if(!skip.has(n))all.push({n,m:midiOf(n.s,n.f,n.t),dy:dyn.length?dynAt(n.t,dyn):1});
   });});
+  /* 同時に弾く音（和音・ほかのパート）が多いほど1音ずつを小さくして、重なった音が急に大きくなって割れないようにする */
+  {const cnt=new Map();for(const x of all)cnt.set(x.n.t,(cnt.get(x.n.t)||0)+1);for(const x of all)x.dy/=Math.sqrt(cnt.get(x.n.t));}
   /* 先に「いつ何を鳴らすか」の一覧だけ作り、実際の音は少し先の分ずつ用意する（長い曲でも重くならないように） */
   const map=[],q=[];let at=at0;all.sort((x,y)=>x.n.t-y.n.t);
   for(const i of playOrder(stM,endM)){
