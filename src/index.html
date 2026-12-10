@@ -359,6 +359,44 @@ function tupGroup(it){if(!isTup(it))return[it];let a;
   return a.sort((x,y)=>x.t-y.t);}
 /* 選んだものに連符の音があれば、そのまとまりの音をすべて含める（削除・コピー・範囲選択） */
 function expandTup(ids){const out=new Set(ids);for(const it of S.items)if(out.has(it.id)&&isTup(it))for(const m of tupGroup(it))out.add(m.id);return out;}
+/* タイでつながった音のまとまり: notes=頭から順の音、ties[i]=notes[i]とnotes[i+1]をつなぐタイ */
+const isTieM=i=>i.k==='mark'&&i.type==='tie';
+const tieHits=(tie,n)=>!tie.ts||tie.ts.includes(n.s);
+function tieGroup(it,items){items=items||S.items;if(!it||it.k!=='note')return{notes:it?[it]:[],ties:[]};
+  const ns=items.filter(i=>i.k==='note'&&i.s===it.s&&i.f===it.f),tm=items.filter(isTieM),notes=[it],ties=[];
+  for(let a=it,g=0;g<200;g++){const tie=tm.find(m=>m.t===a.t&&tieHits(m,a)&&!ties.includes(m)),b=tie&&ns.find(n=>n.t===tie.t+tie.d&&!notes.includes(n));if(!b)break;notes.push(b);ties.push(tie);a=b;}
+  for(let a=it,g=0;g<200;g++){const tie=tm.find(m=>m.t+m.d===a.t&&tieHits(m,a)&&!ties.includes(m)),b=tie&&ns.find(n=>n.t===tie.t&&!notes.includes(n));if(!b)break;notes.unshift(b);ties.unshift(tie);a=b;}
+  return{notes,ties};}
+/* タイでつながった音とタイのまとまり（和音のタイは、ほかの糸の音もいっしょ）。編集のたびに1回だけ作る */
+let tcMemo=null;
+function tieComp(){const its=S.items;if(tcMemo&&tcMemo.its===its&&tcMemo.n===stN)return tcMemo.m;
+  const par=new Map(),f=x=>{while(par.get(x)!==x){par.set(x,par.get(par.get(x)));x=par.get(x);}return x;},u=(a,b)=>{for(const x of[a,b])if(!par.has(x))par.set(x,x);par.set(f(a),f(b));};
+  const byK=new Map();for(const n of its)if(n.k==='note'){const k=n.t;if(!byK.has(k))byK.set(k,[]);byK.get(k).push(n);}
+  for(const m of its)if(isTieM(m))for(const a of byK.get(m.t)||[])if(tieHits(m,a)){const b=(byK.get(m.t+m.d)||[]).find(n=>n.s===a.s&&n.f===a.f);if(b){u(a.id,b.id);u(a.id,m.id);}}
+  const m=new Map();for(const x of par.keys()){const r=f(x);if(!m.has(r))m.set(r,[]);m.get(r).push(x);}
+  const res=new Map();for(const g of m.values())for(const x of g)res.set(x,g);tcMemo={its,n:stN,m:res};return res;}
+const tieIds=it=>tieComp().get(it.id)||[it.id];
+/* 選んだ音がタイでつながっていれば、つながった音とタイをすべて含める */
+function expandTie(ids){const out=new Set(ids),tc=tieComp(),nt=new Set(S.items.filter(i=>i.k==='note').map(i=>i.id));for(const id of ids){const g=tc.get(id);if(g&&nt.has(id))for(const x of g)out.add(x);}return out;}
+const expandGrp=ids=>expandTie(expandTup(ids));
+/* タイのまとまりの1つの音の長さや位置を変えたあと、前後の音とタイを合わせる（k=変えた音の番号） */
+function relayTie(g,k){const N=g.notes;if(N.length<2)return;
+  if(k>0){const p=N[k-1],end=N[k].t+N[k].d;if(N[k].t<=p.t){N[k].t=p.t+Math.min(COL,N[k].d);N[k].d=Math.max(1,end-N[k].t);}p.d=N[k].t-p.t;}
+  for(let j=Math.max(1,k+1);j<N.length;j++)N[j].t=N[j-1].t+N[j-1].d;
+  g.ties.forEach((m,i)=>{m.t=N[i].t;m.d=N[i].d;});}
+/* k番目より後ろの音を1つにまとめる（長さを変えて区切りがずれたとき。小節線や枠の境目では、このあと自動で分け直してタイでつなぐ） */
+function mergeTail(g,k,items){items=items||S.items;const N=g.notes,tl=N.slice(k+1);if(tl.length<2)return false;
+  tl[0].d=tl.reduce((a,n)=>a+n.d,0);const rm=new Set(tl.slice(1));
+  for(const m of g.ties.slice(k+1)){ /* 和音のタイ（ほかの糸の音もつないでいる）は、この糸だけ外す */
+    const oth=[...new Set(items.filter(x=>x.k==='note'&&x.t===m.t&&x.s!==tl[0].s&&tieHits(m,x)&&items.some(y=>y.k==='note'&&y.t===m.t+m.d&&y.s===x.s&&y.f===x.f)).map(x=>x.s))];
+    if(oth.length)m.ts=oth.sort();else rm.add(m);}
+  for(let i=items.length-1;i>=0;i--)if(rm.has(items[i]))items.splice(i,1);
+  g.notes=N.slice(0,k+2);g.ties=g.ties.slice(0,k+1);return true;}
+/* 音の糸が変わったら、タイの「糸」の指定も合わせる（old: id→元の糸と位置） */
+function remapTieTs(list,old){for(const m of list){if(!isTieM(m)||!m.ts)continue;const o=old.get(m.id);if(!o)continue;
+  const ts=new Set();for(const v of o.ts){const n=list.find(x=>x.k==='note'&&old.get(x.id)&&old.get(x.id).s===v&&old.get(x.id).t===o.t);ts.add(n?n.s:v);}m.ts=[...ts].sort();}}
+/* 選んでいる数（タイでつながった音とそのタイはまとめて1つと数える） */
+function selUnits(){let n=0;const seen=new Set(),tc=tieComp(),its=selItems();for(const it of its)if(it.k==='note'&&!seen.has(it.id)){n++;seen.add(it.id);for(const id of tc.get(it.id)||[])seen.add(id);}for(const it of its)if(!seen.has(it.id))n++;return n;}
 /* 連符のまとまり全体の音価を変える（各音の順番は保つ） */
 function setTupGroup(gr,nom,g0,orig){const tu=gr[0].tu,nd=tupD(nom,tu);for(const m of gr){const o=orig?orig.get(m.id):m;m.t=g0+Math.round((o.t-g0)/o.d)*nd;m.d=nd;}}
 const nominal=it=>it.tu?(it.tu===3?it.d*3/2:it.d*it.tu/4):isDot(it.d)?it.d*2/3:isDD(it.d)?it.d*4/7:it.d;
@@ -668,7 +706,7 @@ function renderSheet(){
   const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='mark'&&it.type!=='sec'){if(it.type!=='dyn')tags.push(it.type==='tie'?'tie':'span');if(it.type==='harm')tags.push('harm');if(it.type==='box')tags.push('box');}
   sh.querySelectorAll('.sec').forEach(x=>x.hidden=!x.dataset.for.split(' ').some(f=>tags.includes(f)));
   sh.querySelectorAll('[data-act="mv"][data-y]').forEach(x=>x.style.display=it.k==='note'||(it.k==='lyr'&&lyrN()>1)?'':'none'); /* ↑↓は音符（と歌詞が2行以上のとき）だけ */
-  $('#shT').textContent=(it.k==='mark'?MNAME[it.type]:KNAME[it.k])+(SEL.size>1?`（${SEL.size}個選択中）`:'');
+  $('#shT').textContent=(it.k==='mark'?MNAME[it.type]:KNAME[it.k])+(()=>{const u=selUnits(),tn=it.k==='note'?tieGroup(it).notes.length:1;return u>1?`（${u}個選択中）`:tn>1&&SEL.has(it.id)?`（タイでつながった${tn}音）`:'';})();
   $('#shSub').textContent=it.k==='note'?`${STR[it.s]} ${FRET[it.f]}・${pname(midiOf(it.s,it.f,it.t))}`:`${measAt(it.t).i+1}小節目`;
   $('#durName').textContent=durText(it);$('#bDm').style.visibility=$('#bDp').style.visibility=it.tu?'hidden':'';$('#durChips').hidden=!!it.tu; /* 連符は長さを変えられない */$('#spanName').textContent=spanText(it);
   const nom=nominal(it),pr=v=>`aria-pressed="${v}"`;
@@ -706,9 +744,11 @@ function edit(fn){snap();fn();changed();}
 function splitBox(items){
   const bx=items.filter(i=>i.k==='mark'&&i.type==='box');
   const cuts=[...new Set(bx.flatMap(b=>[b.t,b.t+b.d]))].sort((a,b)=>a-b);
+  const cutOf=n=>{let c=cuts.find(x=>x>n.t&&x<n.t+n.d);if(MS.length){const m=measAt(n.t),me=m.t+m.len;if(me<n.t+n.d&&(c==null||me<c))c=me;}return c;};
+  /* タイでつながった音が（動かしたり長さを変えたりして）境目をまたいだら、またいだ音から後ろを1つの音に戻してから分け直す */
+  for(let g=0,again=true;again&&g<50;g++){again=false;for(const n of items)if(n.k==='note'&&!n.tu&&cutOf(n)!=null){const tg=tieGroup(n,items),k=tg.notes.findIndex(x=>!x.tu&&cutOf(x)!=null);if(tg.notes.length>1&&tg.notes.slice(k).every(x=>!x.tu)&&mergeTail(tg,k-1,items)){again=true;break;}}}
   for(let k=0;k<items.length;k++){const n=items[k];if(n.k!=='note'||n.tu)continue;
-    let c=cuts.find(x=>x>n.t&&x<n.t+n.d);
-    if(MS.length){const m=measAt(n.t),me=m.t+m.len;if(me<n.t+n.d&&(c==null||me<c))c=me;}
+    const c=cutOf(n);
     if(c==null)continue;
     const n2={...n,id:uid(),t:c,d:n.t+n.d-c};delete n2.tech;delete n2.fin;delete n2.rb;if(n.rb)n2.red=false;
     n.d=c-n.t;items.push(n2); /* 分けた後ろの音も、この後でまた調べる（何小節もまたぐとき） */
@@ -726,7 +766,7 @@ function shareSecs(force){const cp=S.parts[S.pi];if(!cp)return;const m=secMemo.g
   const fromCur=force||!m||(m.ids.has(cp.id)&&secSig(own)!==m.sig),src=fromCur?own:m.secs;
   for(const p of S.parts){if(fromCur&&p===cp)continue;p.items=p.items.filter(i=>!isSec(i)).concat(src.map(i=>({...i})));}
   const secs=S.parts[S.pi].items.filter(isSec).map(i=>({...i}));secMemo.set(S,{sig:secSig(secs),secs,ids:new Set(S.parts.map(p=>p.id))});}
-function changed(){shareSecs();buildMeas();for(const p of S.parts){splitBox(p.items);syncBoxRed(p.items);}stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();tkQueue();}
+function changed(){shareSecs();buildMeas();for(const p of S.parts){splitBox(p.items);syncBoxRed(p.items);}stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(SEL.size)SEL=expandTie(SEL); /* 分け直してできた音も選んだまま */if(sel&&!ids.has(sel)){const h=S.items.filter(i=>SEL.has(i.id)&&i.k==='note').sort((a,b)=>a.t-b.t)[0];sel=h?h.id:null;}render();queueSave();tkQueue();}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(S));S=attach(JSON.parse(undoS.pop()));changed();}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(S));S=attach(JSON.parse(redoS.pop()));changed();}
 function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};if(!STOR.set('shamifu.lib',lib)&&!saveNow.warned){saveNow.warned=true;toast('端末の保存場所がいっぱいで、曲の一覧に保存できませんでした。使わない曲を削除するか、ファイルに保存してください',true);}STOR.set('shamifu.cur',curId);}
@@ -736,15 +776,18 @@ function loadSong(data,id){if(pb)stopPlay();if(id!=='__tke'&&TKE){TKE=null;tkBar
 function select(id,open,add){
   if(!add)selBox=null;freshSel=false;
   if(!id){sel=null;SEL.clear();sheetOpen=false;render();return;}
-  if(add){if(SEL.has(id)&&SEL.size>1){SEL.delete(id);sel=[...SEL][0];}else{SEL.add(id);sel=id;}}
-  else{SEL=new Set([id]);sel=id;}
+  const it0=S.items.find(i=>i.id===id),gi=it0&&it0.k==='note'?tieIds(it0):[id]; /* タイでつながった音はまとめて選ぶ */
+  if(add){if(SEL.has(id)&&selUnits()>1){for(const x of gi)SEL.delete(x);sel=[...SEL][0];}else{for(const x of gi)SEL.add(x);sel=id;}}
+  else{SEL=new Set(gi);sel=id;}
   sheetOpen=!!open;const it=cur();if(it)cursorT=it.t;render();if(!add)scrollToSel();
 }
 function setSel(ids){SEL=new Set(ids);sel=ids[0]||null;sheetOpen=false;}
 function shiftItems(list,dt,dr){
+  const old=new Map(list.map(i=>[i.id,{s:i.s,t:i.t,ts:i.ts}]));
   for(const it of list){it.t=Math.max(0,it.t+dt);
     if(dr&&it.k==='note'){const r=rows[rmap.get(rkey(it))+dr];if(r&&r.k==='note'){it.s=r.s;it.f=r.f;}}
     if(dr&&it.k==='lyr')it.ln=Math.min(2,Math.max(0,it.ln+dr));}
+  if(dr)remapTieTs(list,old);
 }
 function move(dx,dy,fine){
   const it=cur();if(!it)return;
@@ -753,10 +796,12 @@ function move(dx,dy,fine){
   edit(()=>shiftItems(list,dx*step,dy));
   if(it.k==='note')audition(it);scrollToSel();
 }
-function setDur(it,d){d=Math.round(d);if(d!==it.d&&d>0)edit(()=>it.d=d);}
-function setNom(it,v){if(isTup(it)){toast('連符の長さは変えられません（入れ直す場合は削除して連符の挿入から）');return;}edit(()=>{if(isTup(it)){const gr=tupGroup(it);setTupGroup(gr,v,gr[0].t);}else if(it.tu)it.d=tupD(v,it.tu);else it.d=isDot(it.d)&&v>=30&&v<480?v*1.5:isDD(it.d)&&v>=60&&v<480?v*1.75:v;});}
+/* タイでつながった音の長さを変えたら、後ろの音とタイを合わせて動かす */
+function tieEdit(it,fn){const g=tieGroup(it),k=g.notes.indexOf(it),e0=it.t+it.d;edit(()=>{fn();if(k>=0){relayTie(g,k);if(it.t+it.d!==e0)mergeTail(g,k);}});}
+function setDur(it,d){d=Math.round(d);if(d!==it.d&&d>0)tieEdit(it,()=>it.d=d);}
+function setNom(it,v){if(isTup(it)){toast('連符の長さは変えられません（入れ直す場合は削除して連符の挿入から）');return;}tieEdit(it,()=>{if(isTup(it)){const gr=tupGroup(it);setTupGroup(gr,v,gr[0].t);}else if(it.tu)it.d=tupD(v,it.tu);else it.d=isDot(it.d)&&v>=30&&v<480?v*1.5:isDD(it.d)&&v>=60&&v<480?v*1.75:v;});}
 function toggleDot(it){if(it.tu)return;if(isDot(it.d)||isDD(it.d))setDur(it,nominal(it));else if(it.d>=30&&it.d<480&&BN[it.d])setDur(it,it.d*1.5);}
-function toggleTrip(it){const nom=nominal(it);if(it.tu){toast('連符の長さは変えられません');return;}else if(TNOM.includes(nom))edit(()=>{it.tu=3;it.d=tupD(nom,3);});else toast('連符は4分・8分・16分の長さだけにできます');}
+function toggleTrip(it){const nom=nominal(it);if(it.tu){toast('連符の長さは変えられません');return;}else if(TNOM.includes(nom))tieEdit(it,()=>{it.tu=3;it.d=tupD(nom,3);});else toast('連符は4分・8分・16分の長さだけにできます');}
 function scrollToSel(){
   const it=cur();if(!it)return;const g=$('#grid'),ri=rmap.get(rkey(it));if(ri==null)return;
   const y=ri*rh,x=it.t*px(),vh=g.clientHeight-(document.body.classList.contains('sheet-open')&&narrow()?g.clientHeight*0.46:0);
@@ -1002,7 +1047,7 @@ function help(){
 
 /* ---------- 切り取り・コピー・貼り付け・時間 ---------- */
 function doCopy(cut){
-  SEL=expandTup(SEL);const its=selItems();if(!its.length)return;const t0=Math.min(...its.map(i=>i.t));
+  SEL=expandGrp(SEL);const its=selItems();if(!its.length)return;const t0=Math.min(...its.map(i=>i.t));
   clip=its.map(i=>({...i,t:i.t-t0}));STOR.set('shamifu.clip',clip);
   if(cut)edit(()=>{S.items=S.items.filter(i=>!SEL.has(i.id));});
   toast(`${its.length}個を${cut?'切り取り':'コピー'}しました`);
@@ -1011,7 +1056,7 @@ function doPaste(t){
   if(!clip||!clip.length)return;const at=Math.max(0,Math.round(t/COL)*COL),tgm=new Map(),add=clip.map(i=>{const o={...i,id:uid(),t:i.t+at};if(o.tg){if(!tgm.has(o.tg))tgm.set(o.tg,uid());o.tg=tgm.get(o.tg);}return o;});
   edit(()=>{S.items.push(...add);setSel(add.map(i=>i.id));});
 }
-function doDelete(){if(!SEL.size)return;const del=expandTup(SEL);edit(()=>{S.items=S.items.filter(i=>!del.has(i.id));});}
+function doDelete(){if(!SEL.size)return;const del=expandGrp(SEL);edit(()=>{S.items=S.items.filter(i=>!del.has(i.id));});}
 function insertTime(pos,len){
   edit(()=>{for(const p of S.parts)for(const i of p.items)if(i.t>=pos)i.t+=len;for(const e of S.ev)if(e.t>=pos&&e.t>0)e.t+=len;});
 }
@@ -2001,7 +2046,7 @@ function tapAt(p){
   const row=rows[p.ri];if(!row)return;const tk=Math.floor(p.tk);cursorT=Math.floor(tk/COL)*COL;
   const hit=hitAt(p);
   if(hit){select(hit.id,true);audition(hit);return;}
-  if(selBox||SEL.size>1||(sel&&!freshSel)||(sel&&sheetOpen&&narrow())){select(null);return;} /* 選択中に空いた所を押したら解除 */
+  if(selBox||selUnits()>1||(sel&&!freshSel)||(sel&&sheetOpen&&narrow())){select(null);return;} /* 選択中に空いた所を押したら解除 */
   const d=ins.tu?tupD(ins.d,ins.tu):ins.d,sn=ins.tu?d:isDot(d)?COL:Math.min(d,TQ),t=Math.floor(tk/sn)*sn;
   if(row.k==='mark'){newMark(t);return;}
   if(row.k==='dyn'){newDyn(t);return;}
@@ -2018,12 +2063,12 @@ let drag=null,skipClick=false,tch=null,lastTouch=0,freshSel=false; /* freshSel: 
 /* ---------- 範囲選択: 四角（グリッドをShift+ドラッグ／スマホは何もない所を長押ししてドラッグ）・縦列（上の小節番号の帯をドラッグ） ---------- */
 const rq=document.createElement('div');rq.className='rq';rq.hidden=true;$('#sIn').appendChild(rq);
 function applySelBox(){const b=selBox;if(!b){setSel([]);return;}
-  setSel(S.items.filter(i=>{if(b.col)return i.t>=b.a&&i.t<b.b;const ri=rmap.get(rkey(i));if(ri==null)return false;return i.t<b.b&&i.t+Math.max(i.d,1)>b.a&&ri+1>b.r0&&ri<b.r1;}).map(i=>i.id));SEL=expandTup(SEL);}
+  setSel(S.items.filter(i=>{if(b.col)return i.t>=b.a&&i.t<b.b;const ri=rmap.get(rkey(i));if(ri==null)return false;return i.t<b.b&&i.t+Math.max(i.d,1)>b.a&&ri+1>b.r0&&ri<b.r1;}).map(i=>i.id));SEL=expandGrp(SEL);}
 function drawSelBox(live){const b=selBox;mq.hidden=rq.hidden=!b;mq.classList.toggle('live',!!live);rq.classList.toggle('live',!!live);
   if(b){Object.assign(mq.style,{left:b.a*px()+'px',width:(b.b-b.a)*px()+'px',top:(b.col?0:b.r0*rh)+'px',height:((b.col?rows.length:b.r1)-(b.col?0:b.r0))*rh+'px'});
     rq.hidden=!b.col;Object.assign(rq.style,{left:b.a*px()+'px',width:(b.b-b.a)*px()+'px'});}
-  const bar=$('#selbar'),show=!live&&(!!b||SEL.size>1);bar.hidden=!show;if(!show)return;
-  $('#selN').textContent=`${SEL.size}個を選択中`;
+  const bar=$('#selbar'),show=!live&&(!!b||selUnits()>1);bar.hidden=!show;if(!show)return;
+  $('#selN').textContent=`${selUnits()}個を選択中`;
   bar.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.sa==='paste'?(!clip||!clip.length):x.dataset.sa!=='clr'&&!SEL.size);}
 function clearSel(){selBox=null;select(null);}
 $('#selbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.sa,its=selItems();
@@ -2040,10 +2085,11 @@ function edgeOf(h,p,touch){const w=h.d*px(),ew=Math.min(touch?16:8,w/3),re=(h.t+
 const tip=document.createElement('div');tip.className='tip';tip.hidden=true;gIn.appendChild(tip);
 function showTip(txt,p){tip.textContent=txt;tip.hidden=false;tip.style.left=(p.x+14)+'px';tip.style.top=Math.max(0,p.y-32)+'px';}
 function startItemDrag(hit,p,touch){
-  if(!SEL.has(hit.id)){SEL=new Set([hit.id]);selBox=null;}sel=hit.id;
+  if(!SEL.has(hit.id)){SEL=new Set(hit.k==='note'?tieIds(hit):[hit.id]);selBox=null;}sel=hit.id;
   const grp=isTup(hit)&&SEL.size===1?tupGroup(hit):null; /* 連符: 上下はその音だけ、左右と長さはまとまりごと */
-  const ed=hit.k==='mark'&&hit.type==='sec'?'':edgeOf(hit,p,touch),orig=new Map([...new Set([...selItems(),...(grp||[])])].map(i=>[i.id,{t:i.t,d:i.d,s:i.s,f:i.f,ln:i.ln}]));
-  drag={mode:ed==='R'?'resize':ed==='L'?'resizeL':'move',hit,p0:p,orig,moved:false,snapS:JSON.stringify(S),touch,dt:0,dr:0,grp,g0:grp?grp[0].t:0};
+  const ed=hit.k==='mark'&&hit.type==='sec'?'':edgeOf(hit,p,touch),orig=new Map([...new Set([...selItems(),...(grp||[])])].map(i=>[i.id,{t:i.t,d:i.d,s:i.s,f:i.f,ln:i.ln,ts:i.ts}]));
+  const tg=hit.k==='note'?tieGroup(hit):null;if(tg&&tg.notes.length<2)tg.notes=[];else if(tg)for(const m of [...tg.notes,...tg.ties])if(!orig.has(m.id))orig.set(m.id,{t:m.t,d:m.d,s:m.s,f:m.f,ts:m.ts});
+  drag={tg,mode:ed==='R'?'resize':ed==='L'?'resizeL':'move',hit,p0:p,orig,moved:false,snapS:JSON.stringify(S),touch,dt:0,dr:0,grp,g0:grp?grp[0].t:0};
 }
 function dragStep(p){
   if(!drag.moved&&Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<5)return;
@@ -2057,6 +2103,7 @@ function dragStep(p){
     for(const it of new Set([...selItems(),...movers])){const o=drag.orig.get(it.id);if(!o)continue;Object.assign(it,{t:o.t,s:o.s,f:o.f,ln:o.ln});}
     shiftItems(movers,dt,0);
     if(dr)for(const it of selItems()){const o=drag.orig.get(it.id);if(it.k==='note'){const r=rows[rmap.get('n'+o.s+'_'+o.f)+dr];if(r&&r.k==='note'){it.s=r.s;it.f=r.f;}}else if(it.k==='lyr')it.ln=Math.min(lyrN()-1,Math.max(0,o.ln+dr));}
+    if(drag.hit.k==='note')remapTieTs(selItems(),drag.orig); /* タイの糸の指定も音に合わせる */
     const key=drag.hit.k==='note'?drag.hit.s+'_'+drag.hit.f+'_'+drag.hit.t:'';if(key&&key!==drag.last){drag.last=key;audition(drag.hit);}
     renderLive();
   }else if(drag.mode==='resize'||drag.mode==='resizeL'){
@@ -2069,7 +2116,9 @@ function dragStep(p){
       if(drag.touch)toast(durText(it));else showTip(durText(it),p);return;}
     if(drag.mode==='resize')nd=Math.max(Math.min(COL,o.d),Math.round(p.tk/COL)*COL-o.t);
     else{nt=Math.max(0,Math.min(end-Math.min(COL,o.d),Math.round(p.tk/COL)*COL));nd=end-nt;}
-    if(it.t!==nt||it.d!==nd){it.t=nt;it.d=nd;it.tu=it.k==='note'||it.k==='rest'?0:it.tu;renderLive();if(drag.touch&&(it.k==='note'||it.k==='rest'))toast(durText(it));}
+    if(it.t!==nt||it.d!==nd){it.t=nt;it.d=nd;it.tu=it.k==='note'||it.k==='rest'?0:it.tu;
+      if(drag.tg&&drag.tg.notes.length){for(const m of [...drag.tg.notes,...drag.tg.ties])if(m!==it){const om=drag.orig.get(m.id);m.t=om.t;m.d=om.d;}relayTie(drag.tg,drag.tg.notes.indexOf(it));} /* タイでつながった後ろの音もずらす */
+      renderLive();if(drag.touch&&(it.k==='note'||it.k==='rest'))toast(durText(it));}
   }else if(drag.mode==='create'){
     const t=Math.floor(drag.p0.tk/COL)*COL,end=Math.max(t+COL,Math.ceil(p.tk/COL)*COL);
     if(!drag.it){const r=drag.row;drag.it={id:uid(),k:r.k,t,d:end-t,red:false,tu:0};if(r.k==='note')Object.assign(drag.it,{s:r.s,f:r.f,tech:'',fin:0,bachi:'mae'});S.items.push(drag.it);setSel([drag.it.id]);audition(drag.it);}
@@ -2088,7 +2137,8 @@ function endDrag(){
   if(d.mode==='move'&&selBox){selBox.a+=d.dt;selBox.b+=d.dt;if(!selBox.col){selBox.r0+=d.dr;selBox.r1+=d.dr;}}
   if(d.mode==='marq'&&!SEL.size)selBox=null;
   if(d.mode==='create')freshSel=true;
-  if(d.mode!=='marq'){sheetOpen=!narrow()&&SEL.size===1;changed();}else render();
+  if(d.tg&&d.tg.notes.length&&d.mode!=='move'){const o=d.orig.get(d.hit.id);if(o&&o.t+o.d!==d.hit.t+d.hit.d)mergeTail(d.tg,d.tg.notes.indexOf(d.hit));}
+  if(d.mode!=='marq'){sheetOpen=!narrow()&&selUnits()===1;changed();}else render();
 }
 function cancelDrag(){tip.hidden=true;if(drag&&drag.snapS&&drag.moved){S=attach(JSON.parse(drag.snapS));}drag=null;document.body.classList.remove('tdrag');changed();}
 
@@ -2100,7 +2150,7 @@ gIn.addEventListener('pointerdown',e=>{
   if(hit&&(e.ctrlKey||e.metaKey)){selBox=null;select(hit.id,false,true);skipClick=true;return;}
   if(hit)startItemDrag(hit,p,false);
   else if(e.shiftKey)drag={mode:'marq',p0:p,moved:false};
-  else{const row=rows[p.ri],clr=selBox||SEL.size>1||(SEL.size&&!freshSel);if(clr){clearSel();skipClick=true;}
+  else{const row=rows[p.ri],clr=selBox||selUnits()>1||(SEL.size&&!freshSel);if(clr){clearSel();skipClick=true;}
     drag=!clr&&row&&!['cmt','lyr','mark','sec'].includes(row.k)?{mode:'create',p0:p,row,moved:false,snapS:JSON.stringify(S),it:null}:{mode:'idle',p0:p,moved:false,clr};
     /* 何もない所を動かさずに長押し → そのままドラッグで範囲選択 */
     const d=drag;d.hold=setTimeout(()=>{if(drag!==d||d.moved)return;Object.assign(d,{mode:'marq',snapS:null,it:null});gIn.style.cursor='crosshair';toast('そのままドラッグすると範囲を選べます');},450);}
@@ -2140,12 +2190,12 @@ gIn.addEventListener('touchend',e=>{
   e.preventDefault();
   if(drag&&drag.moved){endDrag();return;}
   drag=null;document.body.classList.remove('tdrag');
-  if(c.hit&&!SEL.has(c.hit.id)){SEL=new Set([c.hit.id]);sel=c.hit.id;selBox=null;}else if(!c.hit&&!selBox){SEL.clear();sel=null;sheetOpen=false;}
+  if(c.hit&&!SEL.has(c.hit.id)){SEL=new Set(c.hit.k==='note'?tieIds(c.hit):[c.hit.id]);sel=c.hit.id;selBox=null;}else if(!c.hit&&!selBox){SEL.clear();sel=null;sheetOpen=false;}
   render();openCtx(c.x,c.y,Math.floor(c.p0.tk),rows[c.p0.ri]);
 });
 gIn.addEventListener('touchcancel',()=>{if(tch){clearTimeout(tch.tm);tch=null;}if(drag)cancelDrag();});
 gIn.addEventListener('click',e=>{if(skipClick){skipClick=false;return;}if(!cm.hidden)return;tapAt(gpos(e));});
-gIn.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-lastTouch<1500)return;const p=gpos(e),h=hitAt(p);if(h&&!SEL.has(h.id)){SEL=new Set([h.id]);sel=h.id;selBox=null;render();}else if(!h&&!selBox&&SEL.size){SEL.clear();sel=null;sheetOpen=false;render();}openCtx(e.clientX,e.clientY,Math.floor(p.tk),rows[p.ri]);});
+gIn.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-lastTouch<1500)return;const p=gpos(e),h=hitAt(p);if(h&&!SEL.has(h.id)){SEL=new Set(h.k==='note'?tieIds(h):[h.id]);sel=h.id;selBox=null;render();}else if(!h&&!selBox&&SEL.size){SEL.clear();sel=null;sheetOpen=false;render();}openCtx(e.clientX,e.clientY,Math.floor(p.tk),rows[p.ri]);});
 
 /* 上の小節番号の帯（ルーラー）をドラッグ → その間の縦列をすべて選ぶ */
 const strip=$('#strip');let rdrag=null,skipSClick=false;
