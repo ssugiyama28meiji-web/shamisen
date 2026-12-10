@@ -279,6 +279,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="mh">その他</div>
   <button data-m="copy"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span>データ（JSON）をコピー</span></button>
   <button data-m="paste"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/></svg><span>データ（JSON）を貼り付けて読み込む</span></button>
+  <button data-m="pref"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>アプリの設定</span></button>
   <button data-m="help"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span>使い方・ショートカット</span></button>
 </div>
 <div class="mbk"></div>
@@ -726,7 +727,7 @@ function shareSecs(force){const cp=S.parts[S.pi];if(!cp)return;const m=secMemo.g
 function changed(){shareSecs();for(const p of S.parts){splitBox(p.items);syncBoxRed(p.items);}stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();tkQueue();}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(S));S=attach(JSON.parse(undoS.pop()));changed();}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(S));S=attach(JSON.parse(redoS.pop()));changed();}
-function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};if(!STOR.set('shamifu.lib',lib)&&!saveNow.warned){saveNow.warned=true;toast('端末の保存場所がいっぱいで、曲の一覧に保存できませんでした。使わない曲を削除するか、ファイルに保存してください');}STOR.set('shamifu.cur',curId);}
+function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};if(!STOR.set('shamifu.lib',lib)&&!saveNow.warned){saveNow.warned=true;toast('端末の保存場所がいっぱいで、曲の一覧に保存できませんでした。使わない曲を削除するか、ファイルに保存してください',true);}STOR.set('shamifu.cur',curId);}
 let svT=0;function queueSave(){clearTimeout(svT);svT=setTimeout(saveNow,400);}
 function loadSong(data,id){if(pb)stopPlay();if(id!=='__tke'&&TKE){TKE=null;tkBarShow();}S=normalize(data);curId=id||uid();sel=null;SEL.clear();sheetOpen=false;undoS=[];redoS=[];changed();saveNow();requestAnimationFrame(scrollToFirst);}
 
@@ -908,7 +909,19 @@ function modal(title,html,opt={}){
 }
 const closeModal=()=>mDone&&mDone(false);
 async function ask(title,val){const ok=await modal(title,`<input class="txt" id="askIn" value="${esc(val)}" maxlength="200">`);return ok?$('#askIn').value:null;}
-let tT=0;function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,1000);} /* 一時的なお知らせは1秒だけ出す */
+/* アプリの設定（この端末だけ）: お知らせの表示・画面の色 */
+const PREF=Object.assign({notice:true,theme:'auto'},STOR.get('shamifu.prefs')||{});
+const prefSave=()=>STOR.set('shamifu.prefs',PREF),applyTheme=()=>{const r=document.documentElement;if(PREF.theme==='light'||PREF.theme==='dark')r.dataset.theme=PREF.theme;else delete r.dataset.theme;};applyTheme();
+/* important: 設定でお知らせをオフにしていても出す（保存場所がいっぱいのときなど） */
+let tT=0;function toast(msg,important){if(!PREF.notice&&!important)return;const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,2600);}
+function appSettings(){
+  const th=[['auto','端末の設定に合わせる'],['light','ライト'],['dark','ダーク']];
+  const html=`<label class="tkopt"><span><b>お知らせを表示する</b><small>「〇〇を編集します」などの、画面の下に少しだけ出るお知らせです。オフにしても「端末の保存場所がいっぱい」のお知らせは出ます。</small></span><input type="checkbox" id="pfN" role="switch" ${PREF.notice?'checked':''}></label>`+
+    `<div class="fld" style="margin-top:14px"><b style="color:var(--ink)">画面の色</b><div class="chips" id="pfT" style="margin-top:8px">${th.map(([v,n])=>`<button data-v="${v}" aria-pressed="${PREF.theme===v}">${n}</button>`).join('')}</div></div><p class="note">この端末だけの設定です。</p>`;
+  modal('アプリの設定',html,{ok:'閉じる',noCancel:true,noFocus:true,
+    oninput:e=>{if(e.target.id==='pfN'){PREF.notice=e.target.checked;prefSave();}},
+    onclick:e=>{const b=e.target.closest('#pfT [data-v]');if(!b)return;PREF.theme=b.dataset.v;prefSave();applyTheme();$('#pfT').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}});
+}
 
 const tsFields=(num,den)=>`<div style="display:flex;gap:10px"><label class="fld" style="flex:1">拍の数<select id="fNum">${[1,2,3,4,5,6,7,8,9,10,11,12].map(x=>`<option ${x===num?'selected':''}>${x}</option>`).join('')}</select></label><label class="fld" style="flex:1">拍の単位<select id="fDen"><option value="4" ${den===4?'selected':''}>4分音符</option><option value="8" ${den===8?'selected':''}>8分音符</option></select></label></div>`;
 const readTs=()=>({num:+$('#fNum').value,den:+$('#fDen').value});
@@ -2228,7 +2241,7 @@ menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)ret
   if(b.dataset.m.startsWith('x:')){openX(XS.find(x=>'x:'+x.dataset.id===b.dataset.m));return;}
   if(b.dataset.m==='osave'){saveOver();return;}if(b.dataset.m==='saveas'){saveAs();return;}if(b.dataset.m==='song'){songSettings();return;}
   const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click()}[b.dataset.m];if(fx){fx();return;}
-  ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,tk:tkList,open:openFile,copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
+  ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,tk:tkList,open:openFile,pref:appSettings,copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
 $('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text(),f.name);};
 $('#bSave').onclick=saveOver;
 $('#midiIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openScoreFile(f,'midi');};
