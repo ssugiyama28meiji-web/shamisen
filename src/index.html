@@ -304,7 +304,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="recset" id="recSet" hidden>
     <div class="rsrow"><label class="fld" style="flex:2">映す譜面<select id="rsView"></select></label><label class="fld">1段の小節数<select id="rsM"></select></label></div>
     <div class="rsrow"><label class="fld">開始の小節<select id="rsA"></select></label><span class="rsto">〜</span><label class="fld">終了の小節<select id="rsB"></select></label></div>
-    <div class="rsrow"><label class="fld">再生速度<select id="rsSpd"></select></label><label class="fld">解像度<select id="rsRes"><option value="720">1280×720（標準）</option><option value="1080">1920×1080（大きい画面向け）</option></select></label></div>
+    <div class="rsrow"><label class="fld">再生速度<select id="rsSpd"></select></label><label class="fld">解像度<select id="rsRes"><option value="1080">1920×1080（標準）</option><option value="720">1280×720（容量が小さい）</option></select></label></div>
     <div class="fld">音を入れるパート<div class="chips" id="rsAud" role="group" aria-label="音を入れるパート"></div></div>
     <label class="fld">動画の名前（ファイル名）<input id="rsName" maxlength="100" autocomplete="off" enterkeyhint="done"></label>
     <p class="recnote" id="rsInfo"></p>
@@ -1658,8 +1658,8 @@ async function recOffline(R,cfg,plan,cv,drawAt,prog){
   /* 映像 */
   const vS=[];let vDesc=null;
   const ve=new VideoEncoder({output:(c,m)=>{const d=new Uint8Array(c.byteLength);c.copyTo(d);vS.push({data:d,ts:c.timestamp,dur:c.duration,key:c.type==='key'});if(m&&m.decoderConfig&&m.decoderConfig.description)vDesc=toU8(m.decoderConfig.description).slice();},error:e=>{err=e;}});
-  /* 画質の目安（H.264 の量子化の値。小さいほど高画質。21 は数字や下線の縁がにじまない高めの画質）で書き出す。完全な1枚の絵（キーフレーム）は2秒ごと */
-  const VQ=21,KF=FPS*2,VW=cv.width,VHt=cv.height,hd=VW>1280,vc=hd?plan.vcH:plan.vc;let useQ=hd?!!plan.qH:!!plan.q;
+  /* 画質の目安（H.264 の量子化の値。小さいほど高画質。26 は数字や記号の読みやすさを保ちつつ容量を抑える値）で書き出す。完全な1枚の絵（キーフレーム）は2秒ごと */
+  const VQ=26,KF=FPS*2,VW=cv.width,VHt=cv.height,hd=VW>1280,vc=hd?plan.vcH:plan.vc;let useQ=hd?!!plan.qH:!!plan.q;
   if(useQ){try{ve.configure({codec:vc,width:VW,height:VHt,framerate:FPS,bitrateMode:'quantizer',avc:{format:'avc'}});}catch(e){useQ=false;}}
   if(!useQ)ve.configure({codec:vc,width:VW,height:VHt,bitrate:hd?5600000:2500000,framerate:FPS,avc:{format:'avc'}});
   const N=Math.ceil(total*FPS),first=sc.map[0].a;
@@ -1761,8 +1761,8 @@ function rangeSec(a,b){const sec=timeMap();let t=0;for(const i of playOrder(a,b+
 function openRecSet(){
   if(REC)return;stopPlay();buildMeas();
   const N=Math.max(1,Math.min(contentMeas(),MS.length)),sec=timeMap(),opt=(i,e)=>`<option value="${i}">${i+1}（${e?'〜':''}${mmss(sec(MS[i].t+(e?MS[i].len:0))/SPD)}${e?'':'〜'}）</option>`;
-  RS=RS&&RS.n===N&&RS.np===S.parts.length&&RS.id===curId?RS:{n:N,np:S.parts.length,id:curId,view:'all',a:0,b:N-1,aud:null,mpl:scM,name:'',nameEd:false,spd:1,res:RS?RS.res:720};
-  wcPlan().then(p=>{WCP=p;if(!$('#recSet').hidden&&RS)recSetUI();});
+  RS=RS&&RS.n===N&&RS.np===S.parts.length&&RS.id===curId?RS:{n:N,np:S.parts.length,id:curId,view:'all',a:0,b:N-1,aud:null,mpl:scM,name:'',nameEd:false,spd:1,res:RS?RS.res:1080}; /* 解像度は 1920×1080 が標準（使えないブラウザでは 1280×720） */
+  wcPlan().then(p=>{WCP=p;WCPk=true;if(!$('#recSet').hidden&&RS)recSetUI();});
   if(!RS.aud)RS.aud=new Set(S.parts.map((p,i)=>p.mute?-1:i).filter(i=>i>=0));
   $('#rsView').innerHTML=`<option value="all">総譜（全パート）</option>`+(S.parts.length>1?S.parts.map((p,i)=>`<option value="${i}">${esc(p.name)}だけ</option>`).join(''):'');
   $('#rsView').value=String(RS.view);$('#rsSpd').innerHTML=[0.5,0.6,0.7,0.75,0.8,0.9,1,1.1,1.2,1.25,1.5].map(v=>`<option value="${v}">${Math.round(v*100)}%${v===1?'（楽譜どおり）':''}</option>`).join('');$('#rsSpd').value=String(RS.spd);$('#rsM').innerHTML=[[0,'自動'],[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[8,8]].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#rsM').value=String(RS.mpl);
@@ -1779,14 +1779,14 @@ let RSEC=[];
 const rsVal=(v,e)=>v[0]==='S'?(RSEC[+v.slice(1)]||{a:0,b:0})[e?'b':'a']:+v;
 /* 小節番号に合う項目を選ぶ。いま選んでいるセクションが同じ小節を指していれば、そのまま残す */
 function rsPick(sel,i,e){const el=$(sel);if(rsVal(el.value||'0',e)===i&&el.value)return;const k=RSEC.findIndex(x=>x[e?'b':'a']===i);el.value=k>=0?'S'+k:String(i);}
-let WCP=null;
+let WCP=null,WCPk=false;
 function recSetUI(){
   if(!RS.nameEd)RS.name=recDefName(RS.view,RS.a,RS.b,RS.spd);const ni=$('#rsName');if(document.activeElement!==ni)ni.value=RS.name;
   $('#rsAud').innerHTML=S.parts.map((p,i)=>`<button data-i="${i}" aria-pressed="${RS.aud.has(i)}">${esc(p.name)}</button>`).join('');
   /* 1920×1080 はこのブラウザで書き出せるときだけ選べる */
-  const hdOK=!!(WCP&&WCP.vcH),ro=$('#rsRes');ro.options[1].disabled=!hdOK;ro.options[1].textContent=hdOK?'1920×1080（大きい画面向け）':'1920×1080（このブラウザでは使えません）';if(!hdOK&&RS.res===1080)RS.res=720;ro.value=String(RS.res);
+  const hdOK=!!(WCP&&WCP.vcH),ro=$('#rsRes'),er=hdOK?RS.res:720,o1=ro.querySelector('[value="1080"]');o1.disabled=!hdOK;o1.textContent=!WCPk||hdOK?'1920×1080（標準）':'1920×1080（このブラウザでは使えません）';ro.value=String(er); /* 書き出せるか調べ終わるまでは 720 を見せておき、選んだ値は消さない */
   const n=RS.b-RS.a+1,len=rangeSec(RS.a,RS.b)/RS.spd;
-  $('#rsInfo').textContent=RS.aud.size?`${n}小節・動画の長さ 約${mmss(len)}${WCP?'':'（作るのにも同じだけ時間がかかります）'}${RS.res===1080?'・1920×1080は作るのに時間がかかり、容量も約2倍になります':''}`:'音を入れるパートを1つ以上選んでください';
+  $('#rsInfo').textContent=RS.aud.size?`${n}小節・動画の長さ 約${mmss(len)}${WCP?'':'（作るのにも同じだけ時間がかかります）'}${er===1080?'・1920×1080は作るのに少し時間がかかります':''}`:'音を入れるパートを1つ以上選んでください';
   $('#recGo').disabled=!RS.aud.size;}
 $('#rsView').onchange=e=>{const v=e.target.value;RS.view=v==='all'?'all':+v;
   RS.aud=v==='all'?new Set(S.parts.map((p,i)=>p.mute?-1:i).filter(i=>i>=0)):new Set([+v]); /* パートだけの動画は、そのパートの音だけ */
