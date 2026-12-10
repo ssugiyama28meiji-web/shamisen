@@ -711,14 +711,17 @@ function renderLive(){buildMeas();renderView();}
 function snap(){undoS.push(JSON.stringify(S));if(undoS.length>200)undoS.shift();redoS=[];}
 function edit(fn){snap();fn();changed();}
 /* 枠（四角）の中で始まる音は前撥（赤）。枠が外れた音は、枠で赤になっていたものだけ後撥に戻す（rb=枠で赤になった印） */
-/* 枠の境目をまたぐ音は、境目で2つに分けてタイでつなぐ（鳴り方は変わらない。分けた後ろの音には手法・指記号を付けない） */
-function splitBox(items){
-  const bx=items.filter(i=>i.k==='mark'&&i.type==='box');if(!bx.length)return;
+/* 枠の境目をまたぐ音と、いま編集した（選んでいる）音で小節線をまたぐものは、境目で2つに分けてタイでつなぐ
+   （鳴り方は変わらない。分けた後ろの音には手法・指記号を付けない。読み込んだ曲の音は小節線では分けない） */
+function splitBox(items,ed=new Set()){
+  const bx=items.filter(i=>i.k==='mark'&&i.type==='box');if(!bx.length&&!ed.size)return;
   const cuts=[...new Set(bx.flatMap(b=>[b.t,b.t+b.d]))].sort((a,b)=>a-b);
   for(let k=0;k<items.length;k++){const n=items[k];if(n.k!=='note'||n.tu)continue;
-    const c=cuts.find(x=>x>n.t&&x<n.t+n.d);if(c==null)continue;
+    let c=cuts.find(x=>x>n.t&&x<n.t+n.d);
+    if(ed.has(n.id)&&MS.length){const m=measAt(n.t),me=m.t+m.len;if(me<n.t+n.d&&(c==null||me<c))c=me;}
+    if(c==null)continue;
     const n2={...n,id:uid(),t:c,d:n.t+n.d-c};delete n2.tech;delete n2.fin;delete n2.rb;if(n.rb)n2.red=false;
-    n.d=c-n.t;items.push(n2);
+    n.d=c-n.t;items.push(n2);if(ed.has(n.id))ed.add(n2.id); /* 何小節もまたぐときは続けて分ける */
     const tie=items.find(i=>i.k==='mark'&&i.type==='tie'&&i.t===n.t&&i.d===n.d);
     if(!tie)items.push({id:uid(),k:'mark',type:'tie',t:n.t,d:n.d,text:'',ts:[n.s]});
     else if(tie.ts&&!tie.ts.includes(n.s))tie.ts=[...tie.ts,n.s].sort();}
@@ -733,7 +736,7 @@ function shareSecs(force){const cp=S.parts[S.pi];if(!cp)return;const m=secMemo.g
   const fromCur=force||!m||(m.ids.has(cp.id)&&secSig(own)!==m.sig),src=fromCur?own:m.secs;
   for(const p of S.parts){if(fromCur&&p===cp)continue;p.items=p.items.filter(i=>!isSec(i)).concat(src.map(i=>({...i})));}
   const secs=S.parts[S.pi].items.filter(isSec).map(i=>({...i}));secMemo.set(S,{sig:secSig(secs),secs,ids:new Set(S.parts.map(p=>p.id))});}
-function changed(){shareSecs();for(const p of S.parts){splitBox(p.items);syncBoxRed(p.items);}stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();tkQueue();}
+function changed(){shareSecs();for(const p of S.parts){splitBox(p.items,p===curPart()?new Set(SEL):undefined);syncBoxRed(p.items);}stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(sel&&!ids.has(sel))sel=null;render();queueSave();tkQueue();}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(S));S=attach(JSON.parse(undoS.pop()));changed();}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(S));S=attach(JSON.parse(redoS.pop()));changed();}
 function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};if(!STOR.set('shamifu.lib',lib)&&!saveNow.warned){saveNow.warned=true;toast('端末の保存場所がいっぱいで、曲の一覧に保存できませんでした。使わない曲を削除するか、ファイルに保存してください',true);}STOR.set('shamifu.cur',curId);}
