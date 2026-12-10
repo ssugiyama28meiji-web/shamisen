@@ -65,6 +65,8 @@ body:has(#menu:not([hidden]),.modal:not([hidden]),#pv:not([hidden]),#sv:not([hid
 .rrow button:disabled{opacity:.35}
 .pn span{display:block;font-size:12px;color:var(--mut);line-height:1.35}
 .lenbad{display:block;margin-top:4px;padding:3px 6px;border:1px solid light-dark(#e0a43a,#8a6a26);border-radius:6px;background:light-dark(#fff4dc,#33290f);color:light-dark(#7a4b00,#f3c46b);font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer;width:100%}
+.ovbad{border-color:light-dark(#e57368,#8a3a30);background:light-dark(#fde7e4,#3a1714);color:light-dark(#9b1c12,#ff9a8c)}.pn .warns{display:flex;flex-direction:column}
+.it.ov:not(.sel) rect{stroke:light-dark(#d32f2f,#ff6b5e);stroke-width:2.5;stroke-dasharray:4 2}
 .lbS{fill:light-dark(#fde3b0,#4a3a14)}.lbO{fill:light-dark(#f9c9c0,#4d1f19)}.lbT{font-size:11px;font-weight:700}.lbT.s{fill:light-dark(#8a5300,#f3c46b)}.lbT.o{fill:light-dark(#b3261e,#ff8a7a)}
 .pg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .pb{height:32px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);font-size:13px;padding:0 4px;white-space:nowrap}
@@ -216,7 +218,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
 
 <main class="ed">
   <div class="part">
-    <div class="pn"><select id="partSel" class="psel" aria-label="編集するパート"></select><b>三味線（文化譜）</b><span id="tunTxt"></span><span id="metaTxt"></span><button id="lenBad" class="lenbad" hidden></button></div>
+    <div class="pn"><select id="partSel" class="psel" aria-label="編集するパート"></select><b>三味線（文化譜）</b><span id="tunTxt"></span><span id="metaTxt"></span><span class="warns"><button id="lenBad" class="lenbad" hidden></button><button id="ovBad" class="lenbad ovbad" hidden></button></span></div>
     <div class="pg">
       <button class="pb" id="bSong">曲設定</button>
       <button class="pb" id="bTune">調律</button>
@@ -472,6 +474,15 @@ function lenCheck(){LB=new Map();if(curId==='__tke')return;const sp=[];
 }
 function lenTxt(t){const N=[[480,'全音符'],[240,'2分音符'],[120,'4分音符'],[60,'8分音符'],[30,'16分音符']],o=[];
   for(const [v,n] of N)if(t>=v){const k=Math.floor(t/v);o.push(n+(k>1?k+'つ':''));t-=k*v;}if(t>1)o.push('少し');return o.join('と')||'少し';}
+/* 同じ糸で音が重なっているところ（同じ糸では同時に2つの音は弾けない） */
+let OV=new Set(),OVL=[];
+function ovCheck(){OV=new Set();OVL=[];if(curId==='__tke')return;
+  for(const sv of [0,1,2]){const ns=S.items.filter(i=>i.k==='note'&&i.s===sv&&i.d>0).sort((a,b)=>a.t-b.t);let act=[];
+    for(const n of ns){act=act.filter(a=>a.t+a.d>n.t);if(act.length){OV.add(n.id);for(const a of act)OV.add(a.id);const t=Math.max(n.t,...act.map(a=>a.t));if(!OVL.some(o=>o.s===sv&&o.e>t))OVL.push({t,s:sv,e:Math.max(n.t+n.d,...act.map(a=>a.t+a.d))});else{const o=OVL.find(o=>o.s===sv&&o.e>t);o.e=Math.max(o.e,n.t+n.d);}}act.push(n);}}
+  OVL.sort((a,b)=>a.t-b.t||a.s-b.s);}
+const ovMsg=o=>`${measAt(o.t).i+1}小節目：${STR[o.s]}で音が重なっています（同じ糸では同時に弾けません）`;
+function jumpOv(){if(!OVL.length)return;const g=$('#grid'),p=px(),x=(g.scrollLeft+21)/p,o=OVL.find(o=>o.t>x+1)||OVL[0];g.scrollLeft=Math.max(0,o.t*p-20);
+  const n=S.items.find(i=>OV.has(i.id)&&i.s===o.s&&i.t<o.e&&i.t+i.d>o.t),ri=n&&rmap.get(rkey(n));if(ri!=null&&(ri*rh<g.scrollTop||ri*rh>g.scrollTop+g.clientHeight-rh))g.scrollTop=Math.max(0,ri*rh-g.clientHeight/3);toast(ovMsg(o),true);}
 const lbMsg=r=>`${r.m.i+1}小節目：`+(r.o?'音が次の小節にはみ出しています'+(r.miss>=2?`（さらに${lenTxt(r.miss)}ぶん足りません）`:''):`${lenTxt(r.miss)}ぶん足りません`);
 function jumpBad(){const L=[...LB.values()].sort((a,b)=>a.m.t-b.m.t);if(!L.length)return;const g=$('#grid'),p=px(),x=(g.scrollLeft+21)/p;
   const r=L.find(r=>r.m.t>x)||L[0];g.scrollLeft=Math.max(0,r.m.t*p-20);toast(lbMsg(r));}
@@ -564,8 +575,8 @@ function renderGrid(){
     const ln=ML.get(it.id);if(ln&&ln.n>1){ /* 重なった記号は、記号の行の高さを等分して並べる */
       const h=rh/ln.n,y1=y+ln.l*h,fs=Math.max(7,Math.min(13,h-2));
       its+=`<g class="it ${it.k}${SEL.has(it.id)?' sel':''}"><rect x="${x+1}" y="${y1+0.5}" width="${Math.max(4,w-2)}" height="${Math.max(2,h-1)}" rx="${Math.min(5,h/3)}"/>${h>=8?`<text x="${x+(w<26?3:6)}" y="${y1+h/2}" style="font-size:${fs}px">${esc(label(it))}</text>`:''}</g>`;continue;}
-    if(isTup(it)){its+=`<g class="it tu ${it.k}${it.red?' red':''}${SEL.has(it.id)?' sel':''}"><rect x="${x}" y="${y+(rh<20?1:2)}" width="${Math.max(3,w)}" height="${rh-(rh<20?2:4)}" rx="1.5"/>${w>=12?`<text x="${x+2}" y="${y+rh/2}">${esc(label(it))}</text>`:''}</g>`;continue;}
-    its+=`<g class="it ${it.k}${it.red?' red':''}${SEL.has(it.id)?' sel':''}"><rect x="${x+1}" y="${y+(rh<20?1:2)}" width="${Math.max(4,w-2)}" height="${rh-(rh<20?2:4)}" rx="5"/><text x="${x+(w<26?3:6)}" y="${y+rh/2}">${esc(label(it))}</text></g>`;}
+    if(isTup(it)){its+=`<g class="it tu ${it.k}${it.red?' red':''}${SEL.has(it.id)?' sel':''}${OV.has(it.id)?' ov':''}"><rect x="${x}" y="${y+(rh<20?1:2)}" width="${Math.max(3,w)}" height="${rh-(rh<20?2:4)}" rx="1.5"/>${w>=12?`<text x="${x+2}" y="${y+rh/2}">${esc(label(it))}</text>`:''}</g>`;continue;}
+    its+=`<g class="it ${it.k}${it.red?' red':''}${SEL.has(it.id)?' sel':''}${OV.has(it.id)?' ov':''}"><rect x="${x+1}" y="${y+(rh<20?1:2)}" width="${Math.max(4,w-2)}" height="${rh-(rh<20?2:4)}" rx="5"/><text x="${x+(w<26?3:6)}" y="${y+rh/2}">${esc(label(it))}</text></g>`;}
   const g=$('#gIn');g.style.width=W+'px';g.style.height=H+'px';
   const s=$('#gSvg');s.setAttribute('width',W);s.setAttribute('height',H);
   s.innerHTML=bg+`<path class="v1" d="${v1}"/><path class="hp" d="${hp}"/><path class="v2" d="${v2}"/><path class="hg" d="${hg}"/><path class="v3" d="${v3}"/>`+its;
@@ -744,13 +755,13 @@ function renderSheet(){
 function renderInfo(){
   $('#tunTxt').textContent=tunText();
   $('#metaTxt').textContent=`${S.num}/${S.den}拍子・${noteSym(S.den)}=${S.tempo}`;
-  {const lb=$('#lenBad'),n=LB.size,nw=narrow();lb.hidden=!n;$('#tunTxt').style.display=n&&nw?'none':''; /* スマホは調律の行の代わりに出す（高さを変えない） */if(n){lb.textContent=narrow()?`⚠ ${n}小節`:`⚠ 長さが合わない小節：${n}`;lb.title='押すと次の小節へ移動します';}}
+  {const lb=$('#lenBad'),n=LB.size,nw=narrow();lb.hidden=!n;const ob=$('#ovBad'),on=OVL.length;ob.hidden=!on;if(on){ob.textContent=nw?`⚠ 重なり${on}`:`⚠ 同じ糸で音が重なっている所：${on}`;ob.title='押すと次の重なっている所へ移動します';}$('#tunTxt').style.display=(n||on)&&nw?'none':''; /* スマホは調律の行の代わりに出す（高さを変えない） */if(n){lb.textContent=narrow()?(on?`⚠ 長さ${n}`:`⚠ ${n}小節`):`⚠ 長さが合わない小節：${n}`;lb.title='押すと次の小節へ移動します';}}
   const ti=$('#title');if(document.activeElement!==ti)ti.value=S.title;
   $('#bUndo').disabled=!undoS.length;$('#bRedo').disabled=!redoS.length;
   {const u=$('#bPU'),d=$('#bPD'),P=S.parts;u.disabled=S.pi<=0;d.disabled=S.pi>=P.length-1;u.title=S.pi>0?`前のパートへ（${P[S.pi-1].name}）`:'前のパートへ';d.title=S.pi<P.length-1?`次のパートへ（${P[S.pi+1].name}）`:'次のパートへ';}
   $('#bMute').setAttribute('aria-pressed',!!curPart().mute);$('#bGhost').setAttribute('aria-pressed',GHOST&&S.parts.length>1);renderPartSel();
 }
-function render(){document.documentElement.style.setProperty('--itf',rh<20?'12px':'13px');buildMeas();lenCheck();renderView();renderLabels();renderSheet();renderInfo();drawSelBox();}
+function render(){document.documentElement.style.setProperty('--itf',rh<20?'12px':'13px');buildMeas();lenCheck();ovCheck();renderView();renderLabels();renderSheet();renderInfo();drawSelBox();}
 function renderLive(){buildMeas();renderView();}
 
 /* ---------- 編集・保存 ---------- */
@@ -2307,7 +2318,7 @@ $('#gpl').onclick=e=>{const b=e.target.closest('[data-g],[data-mu]');if(!b||b.di
   if(b.dataset.g!=null){p.ghide=!p.ghide;if(!p.ghide)delete p.ghide;}else{p.mute=!p.mute;if(pb){const t=playTick();startPlay(measAt(t).i);}}
   stN++;render();queueSave();};
 $('#bMute').onclick=()=>{curPart().mute=!curPart().mute;renderInfo();queueSave();};
-$('#lenBad').onclick=jumpBad;
+$('#lenBad').onclick=jumpBad;$('#ovBad').onclick=jumpOv;
 
 function zoom(f){const c=grid.scrollLeft/cw;cw=Math.max(10,Math.min(56,Math.round(cw*f)));STOR.set('shamifu.cw',cw);render();grid.scrollLeft=c*cw;}
 /* スマホ: 2本指で拡大・縮小（指の間の位置を中心に、横幅と行の高さを一緒に変える） */
