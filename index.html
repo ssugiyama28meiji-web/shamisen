@@ -341,7 +341,11 @@ const STR=['一の糸','二の糸','三の糸'];
 const TECH=[['','無し'],['haji','ハジキ'],['sukui','スクイ'],['suri','スリ'],['uchi','ウチ'],['koki','コキ'],['oshi','オシ（前の音に「）']];
 const TMARK={haji:'ハ',uchi:'ウ',suri:'スリ',koki:'コキ',sukui:'ス',oshi:'オシ'};
 const FING=['無し','I','II','III','IV'];
-const MARKS=[['tie','タイ'],['cresc','クレッシェンド'],['dim','デクレッシェンド'],['box','枠'],['harm','ハーモニクス'],['sec','セクション名']];
+const MARKS=[['tie','タイ'],['cresc','クレッシェンド'],['dim','デクレッシェンド'],['box','枠'],['harm','ハーモニクス'],['sec','セクション名'],['dyn','強弱']];
+/* 強弱の行に置くもの（クレッシェンド・デクレッシェンド・強弱記号）。記号の行には置かない */
+const DYNT=new Set(['cresc','dim','dyn']),isDynM=i=>i.k==='mark'&&DYNT.has(i.type);
+/* 強弱記号と音の大きさ: f がふだんの音、p が前撥、ppp が駒がけの音と同じ大きさ */
+const DYNV=['ppp','pp','p','mp','mf','f','ff','fff'],DYNL={ppp:0.165,pp:0.22,p:0.3,mp:0.45,mf:0.67,f:1,ff:1.15,fff:1.3};
 const MNAME=Object.fromEntries(MARKS);
 const BN={15:'32分',30:'16分',60:'8分',120:'4分',240:'2分',480:'全'};
 const DSTEP=[15,30,45,60,90,105,120,180,210,240,360,420,480],NSTEP=[30,60,120,240];
@@ -384,7 +388,7 @@ const px=()=>cw/COL;
 const cur=()=>S.items.find(i=>i.id===sel)||null;
 const selItems=()=>S.items.filter(i=>SEL.has(i.id));
 const tupWith=list=>{if(!list.some(isTup))return list;const ids=expandTup(list.map(i=>i.id));return S.items.filter(i=>ids.has(i.id));};
-const rkey=r=>r.k==='note'?'n'+r.s+'_'+r.f:r.k==='lyr'?'l'+r.ln:r.k==='mark'&&r.type==='sec'?'sec':r.k;
+const rkey=r=>r.k==='note'?'n'+r.s+'_'+r.f:r.k==='lyr'?'l'+r.ln:r.k==='mark'&&r.type==='sec'?'sec':r.k==='mark'&&DYNT.has(r.type)?'dyn':r.k;
 /* 歌詞の行数（メニューから追加。歌詞が入っている行は必ず出す） */
 const lyrN=(p=curPart())=>Math.min(3,Math.max(p.lyr||0,...p.items.filter(i=>i.k==='lyr').map(i=>i.ln+1)));
 const pname=m=>NN[((m%12)+12)%12]+Math.max(0,Math.floor(m/12)-3); /* 音名の数字：三味線のいちばん下のC（四本の一の糸）を1とする。それより低い音（三本のB以下）は0 */
@@ -444,7 +448,7 @@ const noteSym=den=>den===8?'♪':'♩';
 function label(it){
   if(it.k==='note')return FRET[it.f]; /* 演奏手法・指番号はグリッドには書かない */
   if(it.k==='rest')return '';
-  if(it.k==='mark')return it.type==='sec'?(it.text||'?'):it.type==='cresc'?'＜':it.type==='dim'?'＞':it.type==='box'&&it.kg?'枠（駒がけ）':MNAME[it.type];
+  if(it.k==='mark')return it.type==='dyn'?(it.v||'f'):it.type==='sec'?(it.text||'?'):it.type==='cresc'?'＜':it.type==='dim'?'＞':it.type==='box'&&it.kg?'枠（駒がけ）':MNAME[it.type];
   return it.text||'';
 }
 const spanText=it=>{const m=measAt(it.t),a=Math.floor(it.d/m.len),r=it.d%m.len;return (a?a+'小節':'')+(r?(a?'と':'')+(+(r/m.beat).toFixed(2))+'拍':'')||'0';};
@@ -481,6 +485,7 @@ function normItems(src,sc){
     if(k==='mark')it.type=MNAME[type]?type:'tie';
     if(k==='mark'&&(it.type==='tie'||it.type==='harm')){const ts=[...new Set((Array.isArray(i.ts)?i.ts:[]).map(v=>cl(v,0,2)))].sort();if(ts.length)it.ts=ts;if(i.tdir==='d')it.tdir='d';}
     if(k==='mark'&&it.type==='box'&&i.kg)it.kg=true; /* 枠を駒がけにする */
+    if(k==='mark'&&it.type==='dyn')it.v=DYNV.includes(i.v)?i.v:'f';
     if(k==='cmt'||k==='lyr'||k==='mark')it.text=String(i.text??'').slice(0,200);
     if(k==='lyr')it.ln=cl(i.ln,0,2);
     out.push(it);
@@ -491,7 +496,7 @@ function normItems(src,sc){
 function buildRows(){
   const o=offs(),top=Math.max(o[1],o[2])+24;rows=[];rmap=new Map();
   for(let p=top;p>=0;p--){let first=true;for(const s of[2,1,0]){const f=p-o[s];if(f>=0&&f<=24){rows.push({k:'note',p,s,f,first});first=false;}}}
-  rows.push({k:'rest'},{k:'mark'},{k:'sec'},{k:'cmt'});for(let l=0;l<lyrN();l++)rows.push({k:'lyr',ln:l});
+  rows.push({k:'rest'},{k:'dyn'},{k:'mark'},{k:'sec'},{k:'cmt'});for(let l=0;l<lyrN();l++)rows.push({k:'lyr',ln:l});
   rows.forEach((r,i)=>rmap.set(rkey(r),i));
 }
 const rowCls=r=>r.k==='note'?(r.p%2?'ra':'rb'):r.k==='rest'?'rr':r.k==='lyr'?'rl':r.k==='sec'?'rs':'rm';
@@ -526,7 +531,7 @@ function renderLabels(){
       if(r.first)s+=`<line class="lg" x1="0" x2="${LW}" y1="${y}" y2="${y}"/><text class="lp" x="5" y="${cy}">${pname(45+S.tun.base+r.p)}</text>`;
       else s+=`<line class="ll" x1="${pc}" x2="${LW}" y1="${y}" y2="${y}"/>`;
       s+=`<text class="ls" x="${pc+6}" y="${cy}">${STR[r.s]} ${esc(FRET[r.f])}</text>`;
-    }else s+=`<line class="lg" x1="0" x2="${LW}" y1="${y}" y2="${y}"/><text class="ls" x="${pc+6}" y="${cy}">${r.k==='rest'?'休符':r.k==='mark'?'記号':r.k==='sec'?'セクション名':r.k==='cmt'?'コメント':'歌詞'+(r.ln+1)}</text>`;});
+    }else s+=`<line class="lg" x1="0" x2="${LW}" y1="${y}" y2="${y}"/><text class="ls" x="${pc+6}" y="${cy}">${r.k==='rest'?'休符':r.k==='dyn'?'強弱':r.k==='mark'?'記号':r.k==='sec'?'セクション名':r.k==='cmt'?'コメント':'歌詞'+(r.ln+1)}</text>`;});
   s+=`<line class="lg" x1="${pc}" x2="${pc}" y1="0" y2="${H}"/>`;
   const v=$('#lSvg');v.setAttribute('width',LW);v.setAttribute('height',H);v.innerHTML=s;
 }
@@ -587,7 +592,11 @@ function drawStaff(o){
             if(nx!=null){y=y0+11;x=nx;}s+=tx(x,y,str,ks,col,'font-weight="700"');return{x,y,r:x+w};};
           let p1=null;if(st)p1=put('駒がけ開始',X(a)+2);
           if(en){const w=txW('駒がけ終了',ks);let x=X(e)-w-2;if(p1&&p1.y===ky0&&x<p1.r+gap)x=p1.r+gap;put('駒がけ終了',x);}}}
-      else{const H=12,w=t=>(it.type==='cresc'?(t-it.t):(end-t))/it.d*H,yc=y0+30;s+=`<path d="M${X(a)} ${yc-w(a)/2}L${X(e)} ${yc-w(e)/2}M${X(a)} ${yc+w(a)/2}L${X(e)} ${yc+w(e)/2}" stroke="${col}" stroke-width="1.2" fill="none"/>`;}
+      else if(it.type==='dyn'){if(it.t>=t0)s+=tx(X(it.t)+1,y0+30,esc(it.v||'f'),Math.round(TS*1.35),col,'font-family="Times New Roman,serif" font-style="italic" font-weight="700"');} /* 強弱記号 */
+      else{const H=12,w=t=>(it.type==='cresc'?(t-it.t):(end-t))/it.d*H,yc=y0+30,ds=Math.round(TS*1.35),
+          d0=a===it.t?S.items.find(x=>x.k==='mark'&&x.type==='dyn'&&x.t===it.t):null,d1=e===end?S.items.find(x=>x.k==='mark'&&x.type==='dyn'&&x.t===end):null, /* 同じ所に強弱記号があれば、その字をよけて描く */
+          xa=Math.min(X(a)+(d0?txW(d0.v,ds)*0.95+4:0),X(e)-8),xb=Math.max(xa+8,X(e)-(d1?3:0));
+        s+=`<path d="M${xa} ${yc-w(a)/2}L${xb} ${yc-w(e)/2}M${xa} ${yc+w(a)/2}L${xb} ${yc+w(e)/2}" stroke="${col}" stroke-width="1.2" fill="none"/>`;}
       continue;
     }
     if(it.k==='note'&&!it.tu&&it.d>=240&&it.t<t1&&end>t0){ /* 2分以上: 拍ごとに「—」、半端は「・」 */
@@ -664,7 +673,7 @@ function renderSheet(){
   sh.hidden=false;
   /* 横長の画面: 選んだものが画面の右側1/3にあるときは、設定を左側に出す（スマホなど縦長の画面は下から出すまま） */
   if(!narrow()){const r=$('#gIn').getBoundingClientRect(),x=r.left+(it.t+Math.min(it.d,480)/2)*px();sh.classList.toggle('left',x>innerWidth*2/3);}else sh.classList.remove('left');
-  const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='mark'&&it.type!=='sec'){tags.push(it.type==='tie'?'tie':'span');if(it.type==='harm')tags.push('harm');if(it.type==='box')tags.push('box');}
+  const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='mark'&&it.type!=='sec'){if(it.type!=='dyn')tags.push(it.type==='tie'?'tie':'span');if(it.type==='harm')tags.push('harm');if(it.type==='box')tags.push('box');}
   sh.querySelectorAll('.sec').forEach(x=>x.hidden=!x.dataset.for.split(' ').some(f=>tags.includes(f)));
   sh.querySelectorAll('[data-act="mv"][data-y]').forEach(x=>x.style.display=it.k==='note'||(it.k==='lyr'&&lyrN()>1)?'':'none'); /* ↑↓は音符（と歌詞が2行以上のとき）だけ */
   $('#shT').textContent=(it.k==='mark'?MNAME[it.type]:KNAME[it.k])+(SEL.size>1?`（${SEL.size}個選択中）`:'');
@@ -676,7 +685,8 @@ function renderSheet(){
     $('#tieDir').innerHTML=[['','上に付ける ⌒'],['d','下に付ける ⌣']].map(([v,n])=>`<button data-act="tdir" data-v="${v}" ${pr((it.tdir||'')===v)}>${n}</button>`).join('');}
   if(it.k==='mark'&&it.type==='box')$('#boxKg').checked=!!it.kg;
   if(it.k==='mark'&&it.type==='harm')$('#harmStr').innerHTML=`<button data-act="hstr" data-v="" ${pr(!it.ts)}>すべての糸</button>`+[2,1,0].map(v=>`<button data-act="hstr" data-v="${v}" ${pr(!!it.ts&&it.ts.includes(v))}>${STR[v]}</button>`).join('');
-  if(it.k==='mark')$('#markChips').innerHTML=MARKS.filter(m=>m[0]!=='sec').map(([k,n])=>`<button data-act="mtype" data-v="${k}" ${pr(it.type===k)}>${n}</button>`).join('');
+  if(it.k==='mark')$('#markChips').innerHTML=isDynM(it)?[['cresc','クレッシェンド'],['dim','デクレッシェンド']].map(([k,n])=>`<button data-act="mtype" data-v="${k}" ${pr(it.type===k)}>${n}</button>`).join('')+DYNV.map(v=>`<button data-act="mtype" data-v="dyn:${v}" ${pr(it.type==='dyn'&&it.v===v)}><i style="font-family:serif;font-weight:700">${v}</i></button>`).join('')
+    :MARKS.filter(m=>m[0]!=='sec'&&!DYNT.has(m[0])).map(([k,n])=>`<button data-act="mtype" data-v="${k}" ${pr(it.type===k)}>${n}</button>`).join('');
   if(it.k==='note'){
     $('#finChips').innerHTML=FING.map((n,i)=>`<button data-act="fin" data-v="${i}" ${pr(it.fin===i)}>${n}</button>`).join('');
     $('#techChips').innerHTML=TECH.map(([k,n])=>`<button data-act="tech" data-v="${k}" ${pr(it.tech===k)}>${n}</button>`).join('');
@@ -800,6 +810,16 @@ const mkComp=x=>{const c=x.createDynamicsCompressor(),w=x.createWaveShaper();
   if(!SCLIP){const n=4096;SCLIP=new Float32Array(n);for(let i=0;i<n;i++){const v=i/(n-1)*2-1,a=Math.abs(v);SCLIP[i]=Math.sign(v)*(a<=0.85?a:0.85+0.15*Math.tanh((a-0.85)/0.15));}}
   w.curve=SCLIP;c.connect(w);w.connect(x.destination);return c;};
 const DYN_LO=0.14,DYN_HI=1.25,RED_V=0.3,KG_V=0.55; /* KG_V: 駒がけの枠の中は前撥からさらにこの割合に */ /* 音の大きさ: クレッシェンド等の幅と、前撥（赤・枠の中）の音の大きさ */
+/* パートの強弱: 強弱記号が1つも無いパートは、クレッシェンド等だけで大きさを変える（これまでどおり）。
+   強弱記号があるときは、その記号の大きさで鳴らし、クレッシェンド等は今の大きさから次の強弱記号（無ければ約2.5倍・1/2.5）までなめらかに変える */
+function mkDyn(items){
+  const hp=items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim')),lv=items.filter(m=>m.k==='mark'&&m.type==='dyn').sort((a,b)=>a.t-b.t);
+  if(!lv.length)return hp.length?t=>dynAt(t,hp):()=>1;
+  const lvAt=t=>{let v=1;for(const m of lv){if(m.t>t)break;v=DYNL[m.v]??1;}return v;};
+  return t=>{for(const m of hp){if(t<m.t||t>=m.t+m.d)continue;const a=lvAt(m.t),nx=lv.find(x=>x.t>m.t&&x.t<=m.t+m.d+TQ),
+      b=nx?DYNL[nx.v]??1:m.type==='cresc'?Math.min(DYNL.fff,a*2.5):Math.max(DYNL.ppp,a/2.5),r=(t-m.t)/m.d;return Math.exp(Math.log(a)+(Math.log(b)-Math.log(a))*r);}
+    return lvAt(t);};
+}
 function dynAt(t,L=S.items){
   /* クレッシェンドは小さい音から大きい音へ、デクレッシェンドはその逆（記号の終わりの次の音からは元の大きさ） */
   for(const m of L){if(m.k!=='mark'||(m.type!=='cresc'&&m.type!=='dim')||t<m.t||t>=m.t+m.d)continue;const r=(t-m.t)/m.d;return m.type==='cresc'?DYN_LO+(DYN_HI-DYN_LO)*r:DYN_HI-(DYN_HI-DYN_LO)*r;}
@@ -838,9 +858,9 @@ function playSched(stM,endM,at0,clicks){
     const notes=S.items.filter(n=>n.k==='note').map(n=>({...n})),skip=new Set(),byT=new Map(),E=[];
     for(const n of notes){let a=byT.get(n.t);if(!a)byT.set(n.t,a=[]);a.push(n);}
     for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie'))for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
-    const dyn=S.items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim'));
+    const dyf=mkDyn(S.items);
     const kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg),inKg=t=>kgb.some(b=>t>=b.t&&t<b.t+b.d);
-    for(const n of notes)if(!skip.has(n))all.push({n,m:midiOf(n.s,n.f,n.t),dy:(dyn.length?dynAt(n.t,dyn):1)*(inKg(n.t)?KG_V:1)});
+    for(const n of notes)if(!skip.has(n))all.push({n,m:midiOf(n.s,n.f,n.t),dy:dyf(n.t)*(inKg(n.t)?KG_V:1)});
   });});
   /* 同時に弾く音（和音・ほかのパート）が多いほど1音ずつを小さくして、重なった音が急に大きくなって割れないようにする */
   {const cnt=new Map();for(const x of all)cnt.set(x.n.t,(cnt.get(x.n.t)||0)+1);for(const x of all)x.dy/=Math.sqrt(cnt.get(x.n.t));}
@@ -906,8 +926,14 @@ async function tunForm(title,tn){
   const k=$('#fK').value;return{kind:k,base:+$('#fB').value,custom:k==='custom'?cust():tn.custom};
 }
 async function tuneSettings(){const tn=await tunForm('調律（曲の最初）',S.tun);if(tn)edit(()=>{S.tun=tn;});}
+async function newDyn(t){
+  const ok=await modal('強弱を追加',`<label class="fld">種類<select id="dyT"><option value="cresc">クレッシェンド（だんだん強く）</option><option value="dim">デクレッシェンド（だんだん弱く）</option>${DYNV.map(v=>`<option value="${v}"${v==='p'?' selected':''}>${v}</option>`).join('')}</select></label><p class="note">f がふだんの音、p が前撥、ppp が駒がけの音の大きさです。クレッシェンド・デクレッシェンドは、あとから長さを変えられます。</p>`,{ok:'追加'});
+  if(!ok)return;
+  const v=$('#dyT').value,m=measAt(t),it={id:uid(),k:'mark',type:v==='cresc'||v==='dim'?v:'dyn',t:beatStart(t),d:v==='cresc'||v==='dim'?m.len:m.beat,text:''};if(it.type==='dyn')it.v=v;
+  edit(()=>{S.items.push(it);setSel([it.id]);sheetOpen=true;});
+}
 async function newMark(t){
-  const ok=await modal('記号を追加',`<label class="fld">種類<select id="mkT">${MARKS.filter(m=>m[0]!=='sec').map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label><label class="fld" id="mkL" hidden>セクション名<input id="mkX" maxlength="20" placeholder="例：A"></label><p class="note">タイ・強弱・枠は、あとから長さを変えられます。</p>`,{oninput:()=>{$('#mkL').hidden=$('#mkT').value!=='sec';}});
+  const ok=await modal('記号を追加',`<label class="fld">種類<select id="mkT">${MARKS.filter(m=>m[0]!=='sec'&&!DYNT.has(m[0])).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label><label class="fld" id="mkL" hidden>セクション名<input id="mkX" maxlength="20" placeholder="例：A"></label><p class="note">タイ・枠・ハーモニクスは、あとから長さを変えられます。</p>`,{oninput:()=>{$('#mkL').hidden=$('#mkT').value!=='sec';}});
   if(!ok)return;
   const type=$('#mkT').value,m=measAt(t),it={id:uid(),k:'mark',type,t,d:ins.tu?tupD(ins.d,ins.tu):ins.d,text:''};
   if(type==='box'||type==='sec'){it.t=m.t;it.d=type==='box'?m.len:m.beat;}
@@ -1279,9 +1305,9 @@ function songToMidi(){
     withPart(pi,()=>{const notes=S.items.filter(n=>n.k==='note').map(n=>({...n})),skip=new Set(),byT=new Map(),E=[];
       for(const n of notes){let a=byT.get(n.t);if(!a)byT.set(n.t,a=[]);a.push(n);}
       for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie'))for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
-      const dyn=S.items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim')),kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg);
+      const dyf=mkDyn(S.items),kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg);
       for(const x of map)for(const n of notes){if(skip.has(n)||n.t<x.m.t||n.t>=x.m.t+x.m.len)continue;
-        const mi=midiOf(n.s,n.f,n.t);if(mi<0||mi>127)continue;const vel=Math.max(1,Math.min(127,Math.round(((['haji','uchi','sukui'].includes(n.tech))?70:100)*(n.red?0.7:1)*(kgb.some(b=>n.t>=b.t&&n.t<b.t+b.d)?0.7:1)*(dyn.length?dynAt(n.t,dyn):1)))), /* 前撥（赤）は弱め */t=(x.at+n.t-x.m.t)*K;
+        const mi=midiOf(n.s,n.f,n.t);if(mi<0||mi>127)continue;const vel=Math.max(1,Math.min(127,Math.round(((['haji','uchi','sukui'].includes(n.tech))?70:100)*(n.red?0.7:1)*(kgb.some(b=>n.t>=b.t&&n.t<b.t+b.d)?0.7:1)*dyf(n.t)))), /* 前撥（赤）は弱め */t=(x.at+n.t-x.m.t)*K;
         evs.push({t,o:3,b:[0x90|ch,mi,vel]},{t:t+Math.max(1,Math.round(n.d*K)-1),o:2,b:[0x80|ch,mi,0]});}});
     trs.push(trk(evs));});
   const h=[0x4D,0x54,0x68,0x64,0,0,0,6,0,1,trs.length>>8,trs.length&255,480>>8,480&255];
@@ -1372,7 +1398,7 @@ function songToXml(){
       /* 時間の流れ: 同じ時刻の音は和音。次の音の始まりで切る（重なりは作らない） */
       const ons=new Map();for(const it of its)if(it.k==='note'||it.k==='rest'){let a=ons.get(it.t);if(!a)ons.set(it.t,a=[]);a.push(it);}
       const ts=[...ons.keys()].sort((a,b)=>a-b),evs=ts.map((t,i)=>{const a=ons.get(t),ns=a.filter(x=>x.k==='note'),r=ns.length?ns:[a[0]],nx=i+1<ts.length?ts[i+1]:Infinity;return{t,its:r,d:Math.min(Math.max(...r.map(x=>x.d)),nx-t)};});
-      const dirs=its.filter(i=>(i.k==='mark'&&i.type==='sec')||i.k==='cmt').sort((a,b)=>a.t-b.t),lyr=its.filter(i=>i.k==='lyr');
+      const dirs=its.filter(i=>(i.k==='mark'&&(i.type==='sec'||i.type==='dyn'))||i.k==='cmt').sort((a,b)=>a.t-b.t),lyr=its.filter(i=>i.k==='lyr');
       let ei=0,di=0,carry=null,prevTs='';
       for(let mi=0;mi<N;mi++){const m=MS[mi],me=m.t+m.len;out+=`<measure number="${mi+1}">`;
         const k=m.num+'/'+m.den;if(mi===0||k!==prevTs){out+=`<attributes>${mi===0?'<divisions>120</divisions><key><fifths>0</fifths></key>':''}<time><beats>${m.num}</beats><beat-type>${m.den}</beat-type></time>${mi===0?'<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>':''}</attributes>`;prevTs=k;}
@@ -1393,7 +1419,7 @@ function songToXml(){
             if(k===0&&!sp)for(const l of lyr.filter(l=>l.t===t))x+=`<lyric number="${l.ln+1}"><syllabic>single</syllabic><text>${X(l.text)}</text></lyric>`;
             out+=x+'</note>';});};
         const rest=(a,b)=>{let p=a;while(p<b){const bt=m.beat,be=m.t+(Math.floor((p-m.t)/bt)+1)*bt,se=Math.min(b,be);for(const d of xsplit(se-p)){emit(p,d,[{k:'rest'}],()=>false,()=>false);p+=d;}}};
-        const dirAt=t=>{while(di<dirs.length&&dirs[di].t<=t){const x=dirs[di++];if(x.t<m.t)continue;out+=`<direction placement="above"><direction-type>${x.k==='cmt'?`<words>${X(x.text)}</words>`:`<rehearsal>${X(x.text)}</rehearsal>`}</direction-type></direction>`;}};
+        const dirAt=t=>{while(di<dirs.length&&dirs[di].t<=t){const x=dirs[di++];if(x.t<m.t)continue;out+=x.type==='dyn'?`<direction placement="below"><direction-type><dynamics><${x.v||'f'}/></dynamics></direction-type></direction>`:`<direction placement="above"><direction-type>${x.k==='cmt'?`<words>${X(x.text)}</words>`:`<rehearsal>${X(x.text)}</rehearsal>`}</direction-type></direction>`;}};
         if(carry){const d=Math.min(carry.left,me-cur);for(const[k2,dd]of xsplit(d).entries()){const fin=carry.left-dd<=0;emit(cur,dd,carry.its,ks=>!fin||carry.tieF(ks),()=>true);cur+=dd;carry.left-=dd;}if(carry.left<=0)carry=null;}
         while(ei<evs.length&&evs[ei].t<me){const e=evs[ei];if(e.t<cur){ei++;continue;}
           if(e.t>cur){dirAt(cur);rest(cur,e.t);cur=e.t;}
@@ -1472,7 +1498,7 @@ const PPAL={ink:'#111',bg:'#fff',mut:'#444',sel:'#111',red:RED,selbg:'none',harm
 function lyrLines(pi){return withPart(pi,()=>[0,1,2].filter(l=>S.items.some(i=>i.k==='lyr'&&i.ln===l&&i.text)));}
 /* 段の上の余白: 練習番号・コメント・強弱・途中の拍子などが無ければ詰める */
 function staffCut(pi,t0,t1,noSec){return withPart(pi,()=>{
-  if(S.items.some(i=>(i.k==='cmt'||(i.k==='mark'&&((!noSec&&i.type==='sec')||i.type==='cresc'||i.type==='dim'||(i.type==='box'&&i.kg))))&&i.t<t1&&i.t+Math.max(i.d,1)>t0))return 0;
+  if(S.items.some(i=>(i.k==='cmt'||(i.k==='mark'&&((!noSec&&i.type==='sec')||i.type==='cresc'||i.type==='dim'||i.type==='dyn'||(i.type==='box'&&i.kg))))&&i.t<t1&&i.t+Math.max(i.d,1)>t0))return 0;
   for(const m of MS)if(m.t>=t0&&m.t<t1&&m.t>0&&evLabel(m.t,noSec))return 0;
   return 34;});}
 /* 小節ごとに「数字が重ならないために必要な1tickあたりの幅」を求める */
@@ -1942,12 +1968,13 @@ $('#lab').addEventListener('wheel',e=>{grid.scrollTop+=e.deltaY;e.preventDefault
 const mq=document.createElement('div');mq.className='mq';mq.hidden=true;gIn.appendChild(mq);
 function gpos(e){const r=gIn.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return{x,y,ri:Math.floor(y/rh),tk:Math.max(0,x/px())};}
 /* 記号の行で時間が重なる記号に、上から何番目（l）・何段に分けるか（n）を決める */
-function markLanes(){const ms=S.items.filter(i=>i.k==='mark'&&i.type!=='sec').sort((a,b)=>a.t-b.t||b.d-a.d),r=new Map();
+function markLanes(){const r=new Map();for(const dy of[false,true])markLanes1(S.items.filter(i=>i.k==='mark'&&i.type!=='sec'&&isDynM(i)===dy).sort((a,b)=>a.t-b.t||b.d-a.d),r);return r;}
+function markLanes1(ms,r){ /* 記号の行・強弱の行それぞれで、重なる記号を段に分ける */
   let grp=[],ends=[],gEnd=-1;const flush=()=>{for(const g of grp)r.set(g.it.id,{l:g.l,n:ends.length});grp=[];ends=[];};
   for(const it of ms){const e=it.t+Math.max(it.d,1);if(it.t>=gEnd)flush();let l=ends.findIndex(x=>x<=it.t);if(l<0){l=ends.length;ends.push(e);}else ends[l]=e;grp.push({it,l});gEnd=Math.max(gEnd,e);}
-  flush();return r;}
+  flush();}
 function hitAt(p){const row=rows[p.ri];if(!row)return null;const k=rkey(row);let c=S.items.filter(i=>rkey(i)===k&&p.tk>=i.t&&p.tk<i.t+Math.max(i.d,COL/2));
-  if(k==='mark'&&c.length){const ML=markLanes(),fy=(p.y-p.ri*rh)/rh,on=c.filter(i=>{const ln=ML.get(i.id);return!ln||ln.n<2||Math.min(ln.n-1,Math.floor(fy*ln.n))===ln.l;});if(on.length)c=on;}
+  if((k==='mark'||k==='dyn')&&c.length){const ML=markLanes(),fy=(p.y-p.ri*rh)/rh,on=c.filter(i=>{const ln=ML.get(i.id);return!ln||ln.n<2||Math.min(ln.n-1,Math.floor(fy*ln.n))===ln.l;});if(on.length)c=on;}
   return c.sort((a,b)=>b.t-a.t)[0]||null;}
 function tapAt(p){
   const row=rows[p.ri];if(!row)return;const tk=Math.floor(p.tk);cursorT=Math.floor(tk/COL)*COL;
@@ -1956,6 +1983,7 @@ function tapAt(p){
   if(selBox||SEL.size>1||(sel&&!freshSel)||(sel&&sheetOpen&&narrow())){select(null);return;} /* 選択中に空いた所を押したら解除 */
   const d=ins.tu?tupD(ins.d,ins.tu):ins.d,sn=ins.tu?d:isDot(d)?COL:Math.min(d,TQ),t=Math.floor(tk/sn)*sn;
   if(row.k==='mark'){newMark(t);return;}
+  if(row.k==='dyn'){newDyn(t);return;}
   if(row.k==='sec'){const m=measAt(tk);ask('セクション名を入力（例：前弾き、A）','').then(v=>{if(v==null||!v.trim())return;const it={id:uid(),k:'mark',type:'sec',t:m.t,d:m.beat,text:v.trim().slice(0,20)};edit(()=>{S.items.push(it);setSel([it.id]);sheetOpen=!narrow();});});return;}
   const it={id:uid(),k:row.k,t,d};
   if(row.k==='note')Object.assign(it,{s:row.s,f:row.f,tech:'',fin:0,bachi:'mae'});
@@ -2136,7 +2164,7 @@ $('#sheet').addEventListener('click',e=>{
       if(v===''){delete x.ts;continue;}const n=+v,ts=new Set(it.ts||[]);ts.has(n)?ts.delete(n):ts.add(n);if(ts.size)x.ts=[...ts].sort();else delete x.ts;}});}
   else if(a==='hstr'){const L=selItems().filter(x=>x.k==='mark'&&x.type==='harm'),v=b.dataset.v;if(!L.length)return;
     edit(()=>{for(const x of L){if(v===''){delete x.ts;continue;}const n=+v,ts=new Set(it.ts||[0,1,2]);ts.has(n)?ts.delete(n):ts.add(n);if(ts.size&&ts.size<3)x.ts=[...ts].sort();else delete x.ts;}});}
-  else if(a==='mtype')edit(()=>{it.type=b.dataset.v;if(it.type==='sec'&&!it.text)it.text='A';});
+  else if(a==='mtype')edit(()=>{const v=b.dataset.v;if(v.startsWith('dyn:')){if(it.type!=='dyn'){it.d=measAt(it.t).beat;}it.type='dyn';it.v=v.slice(4);}else{if(it.type==='dyn'){delete it.v;it.d=measAt(it.t).len;}it.type=v;}if(it.type==='sec'&&!it.text)it.text='A';});
   else if(a==='mv')move(+b.dataset.x||0,+b.dataset.y||0,false);
   else if(a==='fin')edit(()=>it.fin=v);
   else if(a==='tech'){edit(()=>it.tech=b.dataset.v);audition(it);}
