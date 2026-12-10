@@ -538,6 +538,8 @@ function drawStaff(o){
   const ln=(x1,y1,x2,y2,w,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`;
   const tx=(x,y,str,sz,c,extra='')=>`<text x="${x}" y="${y}" font-size="${sz}" fill="${c}" dominant-baseline="central" ${extra}>${str}</text>`;
   for(const y of L)s+=ln(X(t0),y,X(t1),y,1,pal.ink);
+  const txW=(str,sz)=>[...str].reduce((a,c)=>a+(c.charCodeAt(0)<256?0.6:1),0)*sz; /* 字の幅のおおよそ */
+  const cmX=c=>X(c.t)+(secTs.has(c.t)?secW(c.t):2)+(o.evl&&evLabel(c.t,o.evl==='tun')?evLabel(c.t,o.evl==='tun').length*11+8:0); /* コメントの左端 */
   const secW=t=>{const x=S.items.find(i=>i.k==='mark'&&i.type==='sec'&&i.t===t);return x?Math.max(22,10+[...x.text].reduce((a,c)=>a+(c.charCodeAt(0)<256?9:15),0))+8:0;},secTs=new Set(o.secs===false?[]:S.items.filter(i=>i.k==='mark'&&i.type==='sec').map(i=>i.t));
   for(const m of MS){if(m.t<t0||m.t>t1)continue;s+=ln(X(m.t),L[2],X(m.t),L[0],m.t===t0?1.2:1,pal.ink);
     if(o.evl&&m.t<t1){const lb=evLabel(m.t,o.evl==='tun');if(lb)s+=tx(X(m.t)+(secTs.has(m.t)?secW(m.t):3),y0+11,esc(lb),11,pal.ink,'font-weight="700"');}}
@@ -564,10 +566,13 @@ function drawStaff(o){
         for(const ns of by.values()){ns.sort((p,q)=>q.s-p.s);let g=[ns[0]];for(let k=1;k<ns.length;k++){if(g[g.length-1].s-ns[k].s===1)g.push(ns[k]);else{box(g);g=[ns[k]];}}box(g);}
         if(o.edit&&!by.size)s+=`<rect x="${X(a)+2}" y="${L[2]-fs*0.68}" width="${Math.max(4,X(e)-X(a)-4)}" height="${L[0]-L[2]+fs*1.36}" rx="${fs*0.32}" fill="${pal.harm}" opacity="0.5"${hl?` stroke="${pal.sel}" stroke-width="1.2"`:''}/>`; /* 入力画面: 音がまだ無くても場所が分かるように */
       }
-      else if(it.type==='box'){const bp=Math.round(fs*1.1), /* 枠は上下の線から少しだけはみ出す。一の糸の下に手法の字があるときは、下だけその字が入るまで広げる */
+      else if(it.type==='box'){const bp=Math.round(fs*1.1), /* 枠は上下の線から少しだけはみ出す。一の糸の下に手法の字があるときは、その字が入るまで広げる（上下は同じ幅） */
           bb=S.items.some(n=>n.k==='note'&&n.s===0&&n.tech&&n.tech!=='oshi'&&n.t>=a&&n.t<e)?Math.round(Math.max(bp,fs*0.62+7*u+TS*0.55+3)):bp;
-        s+=`<rect x="${X(a)}" y="${L[2]-bp}" width="${X(e)-X(a)}" height="${L[0]-L[2]+bp+bb}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
-        if(it.kg){const ks=TS*1.2;s+=tx(X(a)+2,L[2]-bp-ks*0.62-1,'駒がけ',ks,col,'font-weight="700"');}} /* 駒がけの枠は、枠の上に「駒がけ」と書く */
+        s+=`<rect x="${X(a)}" y="${L[2]-bb}" width="${X(e)-X(a)}" height="${L[0]-L[2]+bb*2}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+        if(it.kg){const ks=TS*1.2,kx=X(a)+2,kw=txW('駒がけ',ks);let ky=L[2]-bb-ks*0.62-1;
+          /* 上のコメントと重なるときは、コメントの行に、コメントの右横に並べる */
+          let cx2=null;if(!o.noCmt&&ky-ks*0.5<y0+11+TS*0.6)for(const c of S.items){if(c.k!=='cmt'||c.t<t0||c.t>=t1)continue;const l=cmX(c),r=l+txW(c.text,TS);if(r>kx-4&&l<kx+kw+4)cx2=Math.max(cx2??-1e9,r+TS*0.8);}
+          if(cx2!=null){ky=y0+11;}s+=tx(cx2??kx,ky,'駒がけ',ks,col,'font-weight="700"');}} /* 駒がけの枠は、枠の上に「駒がけ」と書く */
       else{const H=12,w=t=>(it.type==='cresc'?(t-it.t):(end-t))/it.d*H,yc=y0+30;s+=`<path d="M${X(a)} ${yc-w(a)/2}L${X(e)} ${yc-w(e)/2}M${X(a)} ${yc+w(a)/2}L${X(e)} ${yc+w(e)/2}" stroke="${col}" stroke-width="1.2" fill="none"/>`;}
       continue;
     }
@@ -603,7 +608,7 @@ function drawStaff(o){
       /* 糸を選んだタイはその糸の音の上か下に、選ばないときは譜の上（下向きなら譜の下）に付ける */
       if(it.ts)for(const st of it.ts)s+=dn?arc(L[st]+fs*0.55+1,8):arc(L[st]-fs*0.55-1,-8);else s+=dn?arc(L[0]+fs*0.55+4,10):arc(L[2]-14,-10);}
     else if(it.k==='mark'&&it.type==='sec'){if(o.secs===false)continue;const w=Math.max(22,10+[...it.text].reduce((a,c)=>a+(c.charCodeAt(0)<256?9:15),0));s+=`<rect x="${X(it.t)}" y="${y0}" width="${w}" height="22" fill="${pal.bg}" stroke="${hl?pal.sel:pal.ink}" stroke-width="1.8"/>`+tx(X(it.t)+w/2,y0+11.5,esc(it.text),15,hl?pal.sel:pal.ink,'text-anchor="middle" font-weight="700"');}
-    else if(it.k==='cmt'){if(o.noCmt)continue;const off=(secTs.has(it.t)?secW(it.t):2)+(o.evl&&evLabel(it.t,o.evl==='tun')?evLabel(it.t,o.evl==='tun').length*11+8:0);s+=tx(X(it.t)+off,y0+11,esc(it.text),TS,hl?pal.sel:pal.ink,'font-weight="500"');} /* コメントは演奏手法の字と同じ大きさ */
+    else if(it.k==='cmt'){if(o.noCmt)continue;s+=tx(cmX(it),y0+11,esc(it.text),TS,hl?pal.sel:pal.ink,'font-weight="500"');} /* コメントは演奏手法の字と同じ大きさ */
     else if(it.k==='lyr'){const li=o.lyr.indexOf(it.ln);if(li>=0)s+=tx(cx,y0+164+li*18,esc(it.text),14,hl?pal.sel:pal.ink,'text-anchor="middle"');}
   }
   return s+fg;
