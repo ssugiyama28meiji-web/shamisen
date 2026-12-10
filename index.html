@@ -573,8 +573,10 @@ function drawStaff(o){
         for(const ns of by.values()){ns.sort((p,q)=>q.s-p.s);let g=[ns[0]];for(let k=1;k<ns.length;k++){if(g[g.length-1].s-ns[k].s===1)g.push(ns[k]);else{box(g);g=[ns[k]];}}box(g);}
         if(o.edit&&!by.size)s+=`<rect x="${X(a)+2}" y="${L[2]-fs*0.68}" width="${Math.max(4,X(e)-X(a)-4)}" height="${L[0]-L[2]+fs*1.36}" rx="${fs*0.32}" fill="${pal.harm}" opacity="0.5"${hl?` stroke="${pal.sel}" stroke-width="1.2"`:''}/>`; /* 入力画面: 音がまだ無くても場所が分かるように */
       }
-      else if(it.type==='box'){s+=`<rect x="${X(a)}" y="${L[2]-26}" width="${X(e)-X(a)}" height="${L[0]-L[2]+52}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
-        if(it.kg)s+=tx(X(a)+2,L[2]-26-TS*0.62-1,'駒がけ',TS,col,'font-weight="700"');} /* 駒がけの枠は、枠の上に「駒がけ」と書く */
+      else if(it.type==='box'){const bp=Math.round(fs*1.1), /* 枠は上下の線から少しだけはみ出す。一の糸の下に手法の字があるときは、下だけその字が入るまで広げる */
+          bb=S.items.some(n=>n.k==='note'&&n.s===0&&n.tech&&n.tech!=='oshi'&&n.t>=a&&n.t<e)?Math.round(Math.max(bp,fs*0.62+7*u+TS*0.55+3)):bp;
+        s+=`<rect x="${X(a)}" y="${L[2]-bp}" width="${X(e)-X(a)}" height="${L[0]-L[2]+bp+bb}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+        if(it.kg){const ks=TS*1.2;s+=tx(X(a)+2,L[2]-bp-ks*0.62-1,'駒がけ',ks,col,'font-weight="700"');}} /* 駒がけの枠は、枠の上に「駒がけ」と書く */
       else{const H=12,w=t=>(it.type==='cresc'?(t-it.t):(end-t))/it.d*H,yc=y0+30;s+=`<path d="M${X(a)} ${yc-w(a)/2}L${X(e)} ${yc-w(e)/2}M${X(a)} ${yc+w(a)/2}L${X(e)} ${yc+w(e)/2}" stroke="${col}" stroke-width="1.2" fill="none"/>`;}
       continue;
     }
