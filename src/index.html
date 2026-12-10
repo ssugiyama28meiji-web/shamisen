@@ -534,7 +534,7 @@ function evLabel(t,tunOnly){
 const LY=[124,94,64];
 function drawStaff(o){
   const{t0,t1,x0,y0,pt,pal}=o,u=o.u||1,MW=o.mw,seg=t=>{let g=MW[0];for(const w of MW)if(t>=w.a)g=w;return g;},
-    X=MW?t=>{const g=seg(t);return x0+g.x+(t-g.a)*g.p;}:t=>x0+(t-t0)*pt,ptAt=MW?t=>seg(t).p:()=>pt,L=LY.map(v=>y0+v),fs=o.fs||15;let s='',fg=''; /* mw: 小節ごとの幅（混む小節を広く） */
+    X=MW?t=>{const g=seg(t);return x0+g.x+(t-g.a)*g.p;}:t=>x0+(t-t0)*pt,ptAt=MW?t=>seg(t).p:()=>pt,L=LY.map(v=>y0+v),fs=o.fs||15,TS=Math.max(12.5*u,fs*0.72);let s='',fg=''; /* TS: 演奏手法・コメント・駒がけの字の大きさ */ /* mw: 小節ごとの幅（混む小節を広く） */
   const ln=(x1,y1,x2,y2,w,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`;
   const tx=(x,y,str,sz,c,extra='')=>`<text x="${x}" y="${y}" font-size="${sz}" fill="${c}" dominant-baseline="central" ${extra}>${str}</text>`;
   for(const y of L)s+=ln(X(t0),y,X(t1),y,1,pal.ink);
@@ -564,7 +564,8 @@ function drawStaff(o){
         for(const ns of by.values()){ns.sort((p,q)=>q.s-p.s);let g=[ns[0]];for(let k=1;k<ns.length;k++){if(g[g.length-1].s-ns[k].s===1)g.push(ns[k]);else{box(g);g=[ns[k]];}}box(g);}
         if(o.edit&&!by.size)s+=`<rect x="${X(a)+2}" y="${L[2]-fs*0.68}" width="${Math.max(4,X(e)-X(a)-4)}" height="${L[0]-L[2]+fs*1.36}" rx="${fs*0.32}" fill="${pal.harm}" opacity="0.5"${hl?` stroke="${pal.sel}" stroke-width="1.2"`:''}/>`; /* 入力画面: 音がまだ無くても場所が分かるように */
       }
-      else if(it.type==='box')s+=`<rect x="${X(a)}" y="${L[2]-26}" width="${X(e)-X(a)}" height="${L[0]-L[2]+52}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+      else if(it.type==='box'){s+=`<rect x="${X(a)}" y="${L[2]-26}" width="${X(e)-X(a)}" height="${L[0]-L[2]+52}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+        if(it.kg)s+=tx(X(a)+2,L[2]-26-TS*0.62-1,'駒がけ',TS,col,'font-weight="700"');} /* 駒がけの枠は、枠の上に「駒がけ」と書く */
       else{const H=12,w=t=>(it.type==='cresc'?(t-it.t):(end-t))/it.d*H,yc=y0+30;s+=`<path d="M${X(a)} ${yc-w(a)/2}L${X(e)} ${yc-w(e)/2}M${X(a)} ${yc+w(a)/2}L${X(e)} ${yc+w(e)/2}" stroke="${col}" stroke-width="1.2" fill="none"/>`;}
       continue;
     }
@@ -600,7 +601,7 @@ function drawStaff(o){
       /* 糸を選んだタイはその糸の音の上か下に、選ばないときは譜の上（下向きなら譜の下）に付ける */
       if(it.ts)for(const st of it.ts)s+=dn?arc(L[st]+fs*0.55+1,8):arc(L[st]-fs*0.55-1,-8);else s+=dn?arc(L[0]+fs*0.55+4,10):arc(L[2]-14,-10);}
     else if(it.k==='mark'&&it.type==='sec'){if(o.secs===false)continue;const w=Math.max(22,10+[...it.text].reduce((a,c)=>a+(c.charCodeAt(0)<256?9:15),0));s+=`<rect x="${X(it.t)}" y="${y0}" width="${w}" height="22" fill="${pal.bg}" stroke="${hl?pal.sel:pal.ink}" stroke-width="1.8"/>`+tx(X(it.t)+w/2,y0+11.5,esc(it.text),15,hl?pal.sel:pal.ink,'text-anchor="middle" font-weight="700"');}
-    else if(it.k==='cmt'){if(o.noCmt)continue;const off=(secTs.has(it.t)?secW(it.t):2)+(o.evl&&evLabel(it.t,o.evl==='tun')?evLabel(it.t,o.evl==='tun').length*11+8:0);s+=tx(X(it.t)+off,y0+11,esc(it.text),12,hl?pal.sel:pal.mut);}
+    else if(it.k==='cmt'){if(o.noCmt)continue;const off=(secTs.has(it.t)?secW(it.t):2)+(o.evl&&evLabel(it.t,o.evl==='tun')?evLabel(it.t,o.evl==='tun').length*11+8:0);s+=tx(X(it.t)+off,y0+11,esc(it.text),TS,hl?pal.sel:pal.ink,'font-weight="500"');} /* コメントは演奏手法の字と同じ大きさ */
     else if(it.k==='lyr'){const li=o.lyr.indexOf(it.ln);if(li>=0)s+=tx(cx,y0+164+li*18,esc(it.text),14,hl?pal.sel:pal.ink,'text-anchor="middle"');}
   }
   return s+fg;
@@ -1450,7 +1451,7 @@ const PPAL={ink:'#111',bg:'#fff',mut:'#444',sel:'#111',red:RED,selbg:'none',harm
 function lyrLines(pi){return withPart(pi,()=>[0,1,2].filter(l=>S.items.some(i=>i.k==='lyr'&&i.ln===l&&i.text)));}
 /* 段の上の余白: 練習番号・コメント・強弱・途中の拍子などが無ければ詰める */
 function staffCut(pi,t0,t1,noSec){return withPart(pi,()=>{
-  if(S.items.some(i=>(i.k==='cmt'||(i.k==='mark'&&((!noSec&&i.type==='sec')||i.type==='cresc'||i.type==='dim')))&&i.t<t1&&i.t+Math.max(i.d,1)>t0))return 0;
+  if(S.items.some(i=>(i.k==='cmt'||(i.k==='mark'&&((!noSec&&i.type==='sec')||i.type==='cresc'||i.type==='dim'||(i.type==='box'&&i.kg))))&&i.t<t1&&i.t+Math.max(i.d,1)>t0))return 0;
   for(const m of MS)if(m.t>=t0&&m.t<t1&&m.t>0&&evLabel(m.t,noSec))return 0;
   return 34;});}
 /* 小節ごとに「数字が重ならないために必要な1tickあたりの幅」を求める */
