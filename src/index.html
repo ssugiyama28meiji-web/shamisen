@@ -37,6 +37,7 @@ button{cursor:pointer}
 .part{padding:8px;background:var(--panel);border-right:1px solid var(--edge);border-bottom:1px solid var(--edge);display:flex;flex-direction:column;gap:6px;overflow:auto}
 .selbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:calc(100% - 16px);background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px #0003}
 .selbar b{font-size:13px;margin-right:4px}
+.selbar .sg{display:flex;gap:6px;justify-content:center}.selbar .sdel{color:light-dark(#c62828,#ff6b6b)}
 body:has(#menu:not([hidden]),.modal:not([hidden]),#pv:not([hidden]),#sv:not([hidden])) .selbar{display:none!important} /* メニューや設定の画面を開いているあいだは「選択中」を隠す */
 .tkpop{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:61;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 16px);background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px #0003;font-size:13px;color:var(--ink)}
 .tkpop button{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:13px;white-space:nowrap;color:var(--ink)}.tkpop button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
@@ -45,7 +46,7 @@ body:has(#menu:not([hidden]),.modal:not([hidden]),#pv:not([hidden]),#sv:not([hid
 .tkopt input{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:14px;background:var(--edge);position:relative;margin:2px 0 0;cursor:pointer;transition:background .15s}.tkopt input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}.tkopt input:checked{background:var(--acc)}.tkopt input:checked::after{left:21px}
 .tkempty{text-align:center;color:var(--mut);padding:18px 6px 6px;font-size:13px;line-height:1.6}.tkempty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
 .tkw{display:block;width:100%;height:46px;border-radius:23px;border:0;background:var(--acc);color:#fff;font-size:15px;font-weight:700;margin-top:12px;cursor:pointer}
-@media(max-width:600px){.selbar{bottom:8px;padding:6px;gap:4px}.selbar b{flex-basis:100%;text-align:center;margin:0}.selbar button{height:32px;padding:0 7px;font-size:12.5px}}.selbar button{height:34px;min-width:34px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:13px;padding:0 10px}.selbar button:disabled{opacity:.4}
+@media(max-width:600px){.selbar{bottom:8px;padding:6px;gap:4px}.selbar b,.selbar .sg{flex-basis:100%;text-align:center;margin:0}.selbar .sg{gap:4px}.selbar .sg button{min-width:52px}.selbar button{height:32px;padding:0 7px;font-size:12.5px}}.selbar button{height:34px;min-width:34px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:13px;padding:0 10px}.selbar button:disabled{opacity:.4}
 .pn b{display:none}
 .psel{width:100%;height:30px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);font-size:14px;font-weight:700;padding:0 4px;color:var(--ink);margin-bottom:2px}
 .svbody{flex:1;overflow:auto;padding:12px;position:relative}
@@ -230,7 +231,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="grid" id="grid"><div id="gIn"><svg id="gSvg"></svg><div class="ph" id="phG"></div></div></div>
 </main>
 
-<div class="selbar" id="selbar" hidden><b id="selN"></b><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button><button data-sa="del">削除</button><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button><button data-sa="clr">解除</button></div>
+<div class="selbar" id="selbar" hidden><b id="selN"></b><div class="sg"><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button></div><div class="sg"><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button></div><div class="sg"><button data-sa="del" class="sdel">削除</button><button data-sa="clr" title="選択をやめて閉じる">閉じる</button></div></div>
 <div class="tkpop" id="tkSug" hidden><span id="tkSugT"></span><button id="tkSugY" class="pri">付ける</button><button id="tkSugN">しない</button></div>
 <div class="tkpop" id="tkBar" hidden><span id="tkBarT"></span><button id="tkBarS" class="pri">保存して戻る</button><button id="tkBarQ">やめる</button></div>
 <aside class="sheet" id="sheet" hidden aria-label="選択中の項目の設定">
