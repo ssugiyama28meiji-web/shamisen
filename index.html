@@ -2332,7 +2332,7 @@ $('#midiIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openS
 $('#audIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openAudioFile(f);};
 $('#xmlIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openScoreFile(f,'xml');};
 /* スマホでは再生ボタンを左の欄（入力の下）に置く */
-const mqPh=matchMedia('(max-width:600px)'),placePlay=()=>{const b=$('#bPlay'),pt=$('.part');if(mqPh.matches){if(b.parentNode!==pt)pt.appendChild(b);}else if(b.parentNode===pt)$('.bar').insertBefore(b,$('#bScore'));};
+const mqPh=matchMedia('(max-width:600px)'),placePlay=()=>{const b=$('#bPlay'),pt=$('.part');if(mqPh.matches){if(b.nextElementSibling!==$('#gpl'))pt.insertBefore(b,$('#gpl'));} /* スマホは再生ボタンをパート一覧の上に */else if(b.parentNode===pt)$('.bar').insertBefore(b,$('#bScore'));};
 placePlay();mqPh.addEventListener?mqPh.addEventListener('change',placePlay):mqPh.addListener(placePlay);
 document.addEventListener('dragover',e=>e.preventDefault());
 /* ---------- 音声・動画から譜面を作る（AI の音符抽出：Spotify Basic Pitch） ----------

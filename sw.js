@@ -1,5 +1,5 @@
 /* 三味線譜エディタ：オフラインで使うための仕組み */
-const CACHE = 'shamifu-d6d11ba7a4';
+const CACHE = 'shamifu-faf85deee2';
 const BPC = 'shamifu-bp-1'; /* AIのモデル（大きいので、アプリを更新しても消さない） */
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/icon.svg'];
 
