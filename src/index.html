@@ -908,7 +908,7 @@ function modal(title,html,opt={}){
 }
 const closeModal=()=>mDone&&mDone(false);
 async function ask(title,val){const ok=await modal(title,`<input class="txt" id="askIn" value="${esc(val)}" maxlength="200">`);return ok?$('#askIn').value:null;}
-let tT=0;function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,2600);}
+let tT=0;function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,1000);} /* 一時的なお知らせは1秒だけ出す */
 
 const tsFields=(num,den)=>`<div style="display:flex;gap:10px"><label class="fld" style="flex:1">拍の数<select id="fNum">${[1,2,3,4,5,6,7,8,9,10,11,12].map(x=>`<option ${x===num?'selected':''}>${x}</option>`).join('')}</select></label><label class="fld" style="flex:1">拍の単位<select id="fDen"><option value="4" ${den===4?'selected':''}>4分音符</option><option value="8" ${den===8?'selected':''}>8分音符</option></select></label></div>`;
 const readTs=()=>({num:+$('#fNum').value,den:+$('#fDen').value});
