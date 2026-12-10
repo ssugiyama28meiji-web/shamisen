@@ -921,11 +921,12 @@ async function ask(title,val){const ok=await modal(title,`<input class="txt" id=
 /* アプリの設定（この端末だけ）: お知らせの表示・画面の色 */
 const PREF=Object.assign({notice:true,theme:'auto'},STOR.get('shamifu.prefs')||{});
 const prefSave=()=>STOR.set('shamifu.prefs',PREF),applyTheme=()=>{const r=document.documentElement;if(PREF.theme==='light'||PREF.theme==='dark')r.dataset.theme=PREF.theme;else delete r.dataset.theme;};applyTheme();
-/* important: 設定でお知らせをオフにしていても出す（保存場所がいっぱいのときなど） */
-let tT=0;function toast(msg,important){if(!PREF.notice&&!important)return;const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,2600);}
+/* important: 設定でお知らせをオフにしていても出す大事なお知らせ（できなかった・失敗・取り消し・中止・上限・注意など）。文面で見分け、文面が決まっていないエラーは呼ぶ側で true を渡す */
+const IMPRE=/(ません|ませんでした|いっぱい|取り消し|中止|までです|だけです|すぎます|だけにできます|すでにあります|選んでください|書いてから|はみ出し|あるときに|外してください|お試しください|開いてください|開けないため)/;
+let tT=0;function toast(msg,important){if(!PREF.notice&&!important&&!IMPRE.test(String(msg)))return;const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,2600);}
 function appSettings(){
   const th=[['auto','端末の設定に合わせる'],['light','ライト'],['dark','ダーク']];
-  const html=`<label class="tkopt"><span><b>お知らせを表示する</b><small>「〇〇を編集します」などの、画面の下に少しだけ出るお知らせです。オフにしても「端末の保存場所がいっぱい」のお知らせは出ます。</small></span><input type="checkbox" id="pfN" role="switch" ${PREF.notice?'checked':''}></label>`+
+  const html=`<label class="tkopt"><span><b>お知らせを表示する</b><small>「〇〇を編集します」などの、画面の下に少しだけ出るお知らせです。オフにしても、うまくいかなかったときや取り消し・中止などの大事なお知らせは出ます。</small></span><input type="checkbox" id="pfN" role="switch" ${PREF.notice?'checked':''}></label>`+
     `<div class="fld" style="margin-top:14px"><b style="color:var(--ink)">画面の色</b><div class="chips" id="pfT" style="margin-top:8px">${th.map(([v,n])=>`<button data-v="${v}" aria-pressed="${PREF.theme===v}">${n}</button>`).join('')}</div></div><p class="note">この端末だけの設定です。</p>`;
   modal('アプリの設定',html,{ok:'閉じる',noCancel:true,noFocus:true,
     oninput:e=>{if(e.target.id==='pfN'){PREF.notice=e.target.checked;prefSave();}},
@@ -1480,7 +1481,7 @@ async function openScoreFile(f,kind){
       else if(x){f=new File([await z.read(x,true)],x.split('/').pop());kind='xml';}
       else if(j){importText(await z.read(j),j.split('/').pop().replace(/\.json$/i,''));return;}
       else{toast('ZIPの中にMIDI・MusicXMLが見つかりません');return;}}
-    catch(e){toast((e&&e.message)||'ZIPを開けませんでした');return;}}
+    catch(e){toast((e&&e.message)||'ZIPを開けませんでした',true);return;}}
   const base=safeName(f.name.replace(/\.(mid|midi|musicxml|xml|mxl)$/i,''))||'読み込んだ曲',K=kind==='midi'?'MIDI':'MusicXML';
   const room=16-S.parts.length,mode0=STOR.get('shamifu.imode')==='part'&&room>0?'part':'song';
   const ok=await modal(K+'を開く',`<p class="note" style="margin-top:0">「${esc(f.name)}」をどう開きますか？</p><div class="imode">
@@ -1506,7 +1507,7 @@ async function openScoreFile(f,kind){
     }else{
       saveNow();loadSong(r.song);FN[curId]=base;STOR.set('shamifu.fn',FN);
       toast(`「${S.title}」を${K}から作りました（${S.parts.length}パート）`+tail+(r.over?'。パートは16個までです':''));}}
-  catch(e){toast((e&&e.message)||'読み込めませんでした');}
+  catch(e){toast((e&&e.message)||'読み込めませんでした',true);}
 }
 
 async function copyJSON(){
