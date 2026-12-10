@@ -567,7 +567,7 @@ function drawStaff(o){
   for(const it of S.items){
     const end=it.t+it.d,hl=o.sel&&o.sel.has(it.id);
     if(it.k==='mark'&&it.type!=='sec'&&it.type!=='tie'){ /* 範囲もの: 段をまたぐと分けて描く */
-      const a=Math.max(it.t,t0),e=Math.min(end,t1);if(a>=e)continue;const col=hl?pal.sel:pal.ink;
+      const a=Math.max(it.t,t0),e=Math.min(end,t1);if(a>=e)continue;const col=hl?pal.sel:it.type==='box'&&it.kg?pal.red:pal.ink; /* 駒がけの枠は赤 */
       if(it.type==='harm'){ /* ハーモニクス: 範囲の中の、選んだ糸（指定なしは全部の糸）の音の数字に薄い赤を敷く。同じ列で隣り合う糸は縦につなげる */
         const by=new Map();for(const n of S.items)if(n.k==='note'&&n.t>=a&&n.t<e&&(!it.ts||it.ts.includes(n.s))){if(!by.has(n.t))by.set(n.t,[]);by.get(n.t).push(n);}
         const box=g=>{const top=g[0],bot=g[g.length-1],w=Math.max(...g.map(n=>Math.max(twOf(n),fs*0.62)))+7,cx=g.reduce((v,n)=>v+cxOf(n),0)/g.length;
