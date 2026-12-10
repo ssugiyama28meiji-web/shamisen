@@ -223,6 +223,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="sh-h"><b id="shT">音符の設定</b><span id="shSub"></span><button class="ib" data-act="close" aria-label="閉じる">×</button></div>
   <div class="sec" data-for="mark"><div class="chips" id="markChips"></div></div>
   <div class="sec" data-for="harm"><div class="chips" id="harmStr"></div></div>
+  <div class="sec" data-for="box"><label class="fck"><input type="checkbox" id="boxKg">駒がけにする（枠の中の音を、前撥よりさらに小さく鳴らします）</label></div>
   <div class="sec" data-for="tie"><div class="chips" id="tieStr"></div><div class="chips" id="tieDir" style="margin-top:6px"></div></div>
   <div class="sec" data-for="cmt lyr sec"><input class="txt" id="shText" aria-label="テキスト" maxlength="200"></div>
   <div class="sec" data-for="note rest cmt lyr tie">
@@ -434,7 +435,7 @@ const noteSym=den=>den===8?'♪':'♩';
 function label(it){
   if(it.k==='note')return FRET[it.f]; /* 演奏手法・指番号はグリッドには書かない */
   if(it.k==='rest')return '';
-  if(it.k==='mark')return it.type==='sec'?(it.text||'?'):it.type==='cresc'?'＜':it.type==='dim'?'＞':MNAME[it.type];
+  if(it.k==='mark')return it.type==='sec'?(it.text||'?'):it.type==='cresc'?'＜':it.type==='dim'?'＞':it.type==='box'&&it.kg?'枠（駒がけ）':MNAME[it.type];
   return it.text||'';
 }
 const spanText=it=>{const m=measAt(it.t),a=Math.floor(it.d/m.len),r=it.d%m.len;return (a?a+'小節':'')+(r?(a?'と':'')+(+(r/m.beat).toFixed(2))+'拍':'')||'0';};
@@ -470,6 +471,7 @@ function normItems(src,sc){
     if(k==='note'||k==='rest'){it.red=!!i.red;if(it.red&&i.rb)it.rb=true;it.tu=[3,5,6].includes(+i.tu)?+i.tu:0;if(it.tu&&i.tg)it.tg=String(i.tg).slice(0,20);}
     if(k==='mark')it.type=MNAME[type]?type:'tie';
     if(k==='mark'&&(it.type==='tie'||it.type==='harm')){const ts=[...new Set((Array.isArray(i.ts)?i.ts:[]).map(v=>cl(v,0,2)))].sort();if(ts.length)it.ts=ts;if(i.tdir==='d')it.tdir='d';}
+    if(k==='mark'&&it.type==='box'&&i.kg)it.kg=true; /* 枠を駒がけにする */
     if(k==='cmt'||k==='lyr'||k==='mark')it.text=String(i.text??'').slice(0,200);
     if(k==='lyr')it.ln=cl(i.ln,0,2);
     out.push(it);
@@ -640,7 +642,7 @@ function renderSheet(){
   sh.hidden=false;
   /* 横長の画面: 選んだものが画面の右側1/3にあるときは、設定を左側に出す（スマホなど縦長の画面は下から出すまま） */
   if(!narrow()){const r=$('#gIn').getBoundingClientRect(),x=r.left+(it.t+Math.min(it.d,480)/2)*px();sh.classList.toggle('left',x>innerWidth*2/3);}else sh.classList.remove('left');
-  const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='mark'&&it.type!=='sec'){tags.push(it.type==='tie'?'tie':'span');if(it.type==='harm')tags.push('harm');}
+  const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='mark'&&it.type!=='sec'){tags.push(it.type==='tie'?'tie':'span');if(it.type==='harm')tags.push('harm');if(it.type==='box')tags.push('box');}
   sh.querySelectorAll('.sec').forEach(x=>x.hidden=!x.dataset.for.split(' ').some(f=>tags.includes(f)));
   sh.querySelectorAll('[data-act="mv"][data-y]').forEach(x=>x.style.display=it.k==='note'||(it.k==='lyr'&&lyrN()>1)?'':'none'); /* ↑↓は音符（と歌詞が2行以上のとき）だけ */
   $('#shT').textContent=(it.k==='mark'?MNAME[it.type]:KNAME[it.k])+(SEL.size>1?`（${SEL.size}個選択中）`:'');
@@ -650,6 +652,7 @@ function renderSheet(){
   $('#durChips').innerHTML=[[480,'全'],[240,'2分'],[120,'4分'],[60,'8分'],[30,'16分']].map(([v,n])=>`<button data-act="ds" data-v="${v}" ${pr(nom===v)}${it.tu?' disabled':''}>${n}</button>`).join('')+`<button data-act="dot" ${pr(!it.tu&&(isDot(it.d)||isDD(it.d)))}${it.tu?' disabled':''}>附点</button>`;
   if(it.k==='mark'&&it.type==='tie'){$('#tieStr').innerHTML=`<button data-act="tstr" data-v="" ${pr(!it.ts)}>糸：自動</button>`+[2,1,0].map(v=>`<button data-act="tstr" data-v="${v}" ${pr(!!it.ts&&it.ts.includes(v))}>${STR[v]}</button>`).join('');
     $('#tieDir').innerHTML=[['','上に付ける ⌒'],['d','下に付ける ⌣']].map(([v,n])=>`<button data-act="tdir" data-v="${v}" ${pr((it.tdir||'')===v)}>${n}</button>`).join('');}
+  if(it.k==='mark'&&it.type==='box')$('#boxKg').checked=!!it.kg;
   if(it.k==='mark'&&it.type==='harm')$('#harmStr').innerHTML=`<button data-act="hstr" data-v="" ${pr(!it.ts)}>すべての糸</button>`+[2,1,0].map(v=>`<button data-act="hstr" data-v="${v}" ${pr(!!it.ts&&it.ts.includes(v))}>${STR[v]}</button>`).join('');
   if(it.k==='mark')$('#markChips').innerHTML=MARKS.filter(m=>m[0]!=='sec').map(([k,n])=>`<button data-act="mtype" data-v="${k}" ${pr(it.type===k)}>${n}</button>`).join('');
   if(it.k==='note'){
@@ -774,7 +777,7 @@ const mkComp=x=>{const c=x.createDynamicsCompressor(),w=x.createWaveShaper();
   /* 最後に、0.85 を超える一瞬の山だけをなめらかに丸めて 1 を超えないようにする（音割れ防止。ふだんの音はここに届かない） */
   if(!SCLIP){const n=4096;SCLIP=new Float32Array(n);for(let i=0;i<n;i++){const v=i/(n-1)*2-1,a=Math.abs(v);SCLIP[i]=Math.sign(v)*(a<=0.85?a:0.85+0.15*Math.tanh((a-0.85)/0.15));}}
   w.curve=SCLIP;c.connect(w);w.connect(x.destination);return c;};
-const DYN_LO=0.14,DYN_HI=1.25,RED_V=0.3; /* 音の大きさ: クレッシェンド等の幅と、前撥（赤・枠の中）の音の大きさ */
+const DYN_LO=0.14,DYN_HI=1.25,RED_V=0.3,KG_V=0.55; /* KG_V: 駒がけの枠の中は前撥からさらにこの割合に */ /* 音の大きさ: クレッシェンド等の幅と、前撥（赤・枠の中）の音の大きさ */
 function dynAt(t,L=S.items){
   /* クレッシェンドは小さい音から大きい音へ、デクレッシェンドはその逆（記号の終わりの次の音からは元の大きさ） */
   for(const m of L){if(m.k!=='mark'||(m.type!=='cresc'&&m.type!=='dim')||t<m.t||t>=m.t+m.d)continue;const r=(t-m.t)/m.d;return m.type==='cresc'?DYN_LO+(DYN_HI-DYN_LO)*r:DYN_HI-(DYN_HI-DYN_LO)*r;}
@@ -814,7 +817,8 @@ function playSched(stM,endM,at0,clicks){
     for(const n of notes){let a=byT.get(n.t);if(!a)byT.set(n.t,a=[]);a.push(n);}
     for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie'))for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
     const dyn=S.items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim'));
-    for(const n of notes)if(!skip.has(n))all.push({n,m:midiOf(n.s,n.f,n.t),dy:dyn.length?dynAt(n.t,dyn):1});
+    const kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg),inKg=t=>kgb.some(b=>t>=b.t&&t<b.t+b.d);
+    for(const n of notes)if(!skip.has(n))all.push({n,m:midiOf(n.s,n.f,n.t),dy:(dyn.length?dynAt(n.t,dyn):1)*(inKg(n.t)?KG_V:1)});
   });});
   /* 同時に弾く音（和音・ほかのパート）が多いほど1音ずつを小さくして、重なった音が急に大きくなって割れないようにする */
   {const cnt=new Map();for(const x of all)cnt.set(x.n.t,(cnt.get(x.n.t)||0)+1);for(const x of all)x.dy/=Math.sqrt(cnt.get(x.n.t));}
@@ -1253,9 +1257,9 @@ function songToMidi(){
     withPart(pi,()=>{const notes=S.items.filter(n=>n.k==='note').map(n=>({...n})),skip=new Set(),byT=new Map(),E=[];
       for(const n of notes){let a=byT.get(n.t);if(!a)byT.set(n.t,a=[]);a.push(n);}
       for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie'))for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
-      const dyn=S.items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim'));
+      const dyn=S.items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim')),kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg);
       for(const x of map)for(const n of notes){if(skip.has(n)||n.t<x.m.t||n.t>=x.m.t+x.m.len)continue;
-        const mi=midiOf(n.s,n.f,n.t);if(mi<0||mi>127)continue;const vel=Math.max(1,Math.min(127,Math.round(((['haji','uchi','sukui'].includes(n.tech))?70:100)*(n.red?0.7:1)*(dyn.length?dynAt(n.t,dyn):1)))), /* 前撥（赤）は弱め */t=(x.at+n.t-x.m.t)*K;
+        const mi=midiOf(n.s,n.f,n.t);if(mi<0||mi>127)continue;const vel=Math.max(1,Math.min(127,Math.round(((['haji','uchi','sukui'].includes(n.tech))?70:100)*(n.red?0.7:1)*(kgb.some(b=>n.t>=b.t&&n.t<b.t+b.d)?0.7:1)*(dyn.length?dynAt(n.t,dyn):1)))), /* 前撥（赤）は弱め */t=(x.at+n.t-x.m.t)*K;
         evs.push({t,o:3,b:[0x90|ch,mi,vel]},{t:t+Math.max(1,Math.round(n.d*K)-1),o:2,b:[0x80|ch,mi,0]});}});
     trs.push(trk(evs));});
   const h=[0x4D,0x54,0x68,0x64,0,0,0,6,0,1,trs.length>>8,trs.length&255,480>>8,480&255];
@@ -2120,6 +2124,7 @@ $('#sheet').addEventListener('click',e=>{
     edit(()=>{for(const x of L){x.red=!!v;delete x.rb;}});}
   else if(a==='del')doDelete();
 });
+$('#boxKg').addEventListener('change',e=>{const on=e.target.checked,L=selItems().filter(x=>x.k==='mark'&&x.type==='box');if(!L.length)return;edit(()=>{for(const x of L){if(on)x.kg=true;else delete x.kg;}});e.target.blur();}); /* blur: すぐ Ctrl+Z で戻せるように */
 const shText=$('#shText');
 shText.addEventListener('focus',()=>{editSnap=JSON.stringify(S);});
 shText.addEventListener('input',()=>{const it=cur();if(!it)return;if(editSnap){undoS.push(editSnap);redoS=[];editSnap=null;}it.text=shText.value.slice(0,it.k==='mark'?20:200);if(isSec(it))shareSecs(true);renderGrid();renderStrip();renderInfo();queueSave();});
