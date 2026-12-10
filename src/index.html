@@ -115,6 +115,8 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .cm button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:32px;border:0;background:none;padding:0 12px;border-radius:5px;font-size:14px;text-align:left}
 .cm button:hover:not(:disabled),.cm button:focus-visible{background:var(--panel)}
 .cm button:disabled{color:color-mix(in srgb,var(--ink) 35%,transparent);cursor:default}
+.pm{width:230px}.pm .pmh{font-size:11.5px;color:var(--mut);padding:4px 12px 2px}
+#bPlay{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .cm kbd{border:0;background:none;color:var(--mut);font-size:12px}
 .cm hr{border:0;border-top:1px solid var(--edge);margin:4px 0}
 .subm{border-left:3px solid var(--edge);margin-left:8px}
@@ -205,7 +207,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <button class="ib wide" id="bZi" aria-label="横幅を拡大" title="横幅を拡大">＋</button>
   <button class="ib pt" id="bPU" aria-label="前のパート" title="前のパートへ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
   <button class="ib pt" id="bPD" aria-label="次のパート" title="次のパートへ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-  <button class="ib play" id="bPlay" aria-label="再生" title="再生/停止 (Space)"><svg viewBox="0 0 24 24"><path id="playIc" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+  <button class="ib play" id="bPlay" aria-label="再生" title="再生/停止 (Space)。しばらくカーソルを乗せると、最初から・セクションの初めから再生できます"><svg viewBox="0 0 24 24"><path id="playIc" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
   <button class="ib" id="bScore" aria-label="総譜（全パート）を表示・再生" title="総譜（全パート）を表示・再生"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h16M4 7h16M4 10h16M4 14h16M4 17h16M4 20h16"/><path d="M3 3.5v7M3 13.5v7" stroke-width="2.2"/></svg></button>
   <button class="ib" id="bPrev" aria-label="譜面プレビュー・PDF" title="譜面プレビュー・PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M8.5 11h8M8.5 14h8M8.5 17h8"/></svg></button>
 </header>
@@ -329,6 +331,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
 <div class="toast" id="toast" hidden role="status"></div>
 
 <div class="cm" id="cm" hidden role="menu"></div>
+<div class="cm pm" id="pm" hidden role="menu"></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -2269,7 +2272,25 @@ tIn.addEventListener('input',()=>{if(editSnap){undoS.push(editSnap);redoS=[];edi
 tIn.addEventListener('keydown',e=>{if(e.key==='Enter')tIn.blur();});
 
 /* ---------- ボタン・キー ---------- */
-$('#bPlay').onclick=()=>pb?stopPlay():startPlay();
+/* 再生ボタン: スマホは長押し、パソコンはしばらくカーソルを乗せる（右クリックでも）と「最初から／セクションの初めから」を選べる */
+const pm=$('#pm'),bP=$('#bPlay');let pmT=0,pmC=0,pmSkip=false,pmAt=0;
+function openPM(){clearTimeout(pmT);clearTimeout(pmC);if(!pm.hidden)return;
+  const secs=[];for(const m of S.items.filter(isSec).sort((a,b)=>a.t-b.t)){const mi=measAt(m.t).i;if(!secs.some(x=>x.mi===mi))secs.push({mi,name:m.text||'（名前なし）'});}
+  pm.innerHTML=`<div class="pmh">ここから再生</div><button data-pm="0"><span>最初から</span><kbd>1小節目</kbd></button>`+(secs.length?'<hr><div class="pmh">セクションの初めから</div>'+secs.map(x=>`<button data-pm="${x.mi}"><span>${esc(x.name)}</span><kbd>${x.mi+1}小節目</kbd></button>`).join(''):'<div class="pmh">セクション名を付けると、ここから選べます</div>');
+  pm.hidden=false;pmAt=Date.now();pm.style.maxHeight='';const r=bP.getBoundingClientRect(),w=pm.offsetWidth,h=pm.offsetHeight,dn=innerHeight-r.bottom-10,up=r.top-10;
+  pm.style.left=Math.max(4,Math.min(r.left,innerWidth-w-4))+'px'; /* ボタンに重ならないよう、広いほう（上か下）に出す。入りきらなければスクロール */
+  if(h<=dn||dn>=up){pm.style.top=(r.bottom+6)+'px';pm.style.maxHeight=dn+'px';}else{const hh=Math.min(h,up);pm.style.top=(r.top-6-hh)+'px';pm.style.maxHeight=up+'px';}}
+const closePM=()=>{clearTimeout(pmT);clearTimeout(pmC);pm.hidden=true;};
+bP.onclick=()=>{if(pmSkip){pmSkip=false;return;}closePM();pb?stopPlay():startPlay();};
+bP.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){clearTimeout(pmT);pmT=setTimeout(()=>{pmSkip=true;openPM();if(navigator.vibrate)navigator.vibrate(15);},500);}});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>bP.addEventListener(ev,e=>{if(e.pointerType!=='mouse')clearTimeout(pmT);}));
+bP.addEventListener('pointerenter',e=>{if(e.pointerType!=='mouse')return;clearTimeout(pmC);clearTimeout(pmT);pmT=setTimeout(openPM,800);});
+bP.addEventListener('pointerleave',e=>{if(e.pointerType!=='mouse')return;clearTimeout(pmT);if(!pm.hidden)pmC=setTimeout(closePM,350);});
+pm.addEventListener('pointerenter',()=>clearTimeout(pmC));
+pm.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')pmC=setTimeout(closePM,350);});
+bP.addEventListener('contextmenu',e=>{e.preventDefault();openPM();});
+pm.addEventListener('click',e=>{const b=e.target.closest('[data-pm]');if(!b||Date.now()-pmAt<400)return; /* 長押しを離したときの押し間違いを防ぐ */closePM();startPlay(+b.dataset.pm);});
+document.addEventListener('pointerdown',e=>{if(!pm.hidden&&!pm.contains(e.target)&&e.target!==bP&&!bP.contains(e.target))closePM();},true);
 $('#bUndo').onclick=doUndo;$('#bRedo').onclick=doRedo;
 $('#bSong').onclick=songSettings;$('#bTune').onclick=tuneSettings;
 $('#bGhost').onclick=()=>{if(S.parts.length<2){toast('パートが1つだけです（メニューの「パート追加」で増やせます）');return;}GHOST=!GHOST;STOR.set('shamifu.ghost',GHOST);render();
@@ -2482,7 +2503,7 @@ $('#pvPng').onclick=()=>exportPNG().catch(()=>toast('画像を作れませんで
 document.addEventListener('keydown',e=>{
   if(!$('#sv').hidden&&$('#modal').hidden){if(e.key==='Escape')closeScore();else if(e.key===' '){e.preventDefault();pb?stopPlay():startPlay(scStart);}return;}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'&&$('#modal').hidden){e.preventDefault();e.shiftKey?saveAs():saveOver();return;}
-  if(e.key==='Escape'){if(!cm.hidden)closeCtx();else if(!$('#modal').hidden)closeModal();else if(!menu.hidden)menu.hidden=true;else if(!$('#pv').hidden)$('#pv').hidden=true;else select(null);return;}
+  if(e.key==='Escape'){if(!pm.hidden)closePM();else if(!cm.hidden)closeCtx();else if(!$('#modal').hidden)closeModal();else if(!menu.hidden)menu.hidden=true;else if(!$('#pv').hidden)$('#pv').hidden=true;else select(null);return;}
   if(!$('#modal').hidden||!$('#pv').hidden||e.target.closest('input,textarea,select'))return;
   const mod=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
   if(mod&&k==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();return;}
