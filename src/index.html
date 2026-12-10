@@ -558,7 +558,7 @@ function drawStaff(o){
   for(const it of S.items){
     const end=it.t+it.d,hl=o.sel&&o.sel.has(it.id);
     if(it.k==='mark'&&it.type!=='sec'&&it.type!=='tie'){ /* 範囲もの: 段をまたぐと分けて描く */
-      const a=Math.max(it.t,t0),e=Math.min(end,t1);if(a>=e)continue;const col=hl?pal.sel:it.type==='box'&&it.kg?pal.red:pal.ink; /* 駒がけの枠は赤 */
+      const a=Math.max(it.t,t0),e=Math.min(end,t1);if(a>=e)continue;const col=hl?pal.sel:pal.ink;
       if(it.type==='harm'){ /* ハーモニクス: 範囲の中の、選んだ糸（指定なしは全部の糸）の音の数字に薄い赤を敷く。同じ列で隣り合う糸は縦につなげる */
         const by=new Map();for(const n of S.items)if(n.k==='note'&&n.t>=a&&n.t<e&&(!it.ts||it.ts.includes(n.s))){if(!by.has(n.t))by.set(n.t,[]);by.get(n.t).push(n);}
         const box=g=>{const top=g[0],bot=g[g.length-1],w=Math.max(...g.map(n=>Math.max(twOf(n),fs*0.62)))+7,cx=g.reduce((v,n)=>v+cxOf(n),0)/g.length;
@@ -569,10 +569,15 @@ function drawStaff(o){
       else if(it.type==='box'){const bp=Math.round(fs*1.1), /* 枠は上下の線から少しだけはみ出す。一の糸の下に手法の字があるときは、その字が入るまで広げる（上下は同じ幅） */
           bb=S.items.some(n=>n.k==='note'&&n.s===0&&n.tech&&n.tech!=='oshi'&&n.t>=a&&n.t<e)?Math.round(Math.max(bp,fs*0.62+7*u+TS*0.55+3)):bp;
         s+=`<rect x="${X(a)}" y="${L[2]-bb}" width="${X(e)-X(a)}" height="${L[0]-L[2]+bb*2}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
-        if(it.kg){const ks=TS*1.2,kx=X(a)+2,kw=txW('駒がけ',ks);let ky=L[2]-bb-ks*0.62-1;
+        if(it.kg){ /* 駒がけの枠: 始まりの上に「駒がけ開始」、終わりの上に「駒がけ終了」（となりの駒がけの枠とつながる所には書かない。段をまたぐときは始まり・終わりのある段だけ） */
+          const kgs=S.items.filter(b=>b!==it&&b.k==='mark'&&b.type==='box'&&b.kg),ks=TS*1.2,ky0=L[2]-bb-ks*0.62-1,gap=ks*0.6;
+          const st=it.t>=t0&&!kgs.some(b=>b.t+b.d===it.t),en=end<=t1&&!kgs.some(b=>b.t===end);
           /* 上のコメントと重なるときは、コメントの行に、コメントの右横に並べる */
-          let cx2=null;if(!o.noCmt&&ky-ks*0.5<y0+11+TS*0.6)for(const c of S.items){if(c.k!=='cmt'||c.t<t0||c.t>=t1)continue;const l=cmX(c),r=l+txW(c.text,TS);if(r>kx-4&&l<kx+kw+4)cx2=Math.max(cx2??-1e9,r+TS*0.8);}
-          if(cx2!=null){ky=y0+11;}s+=tx(cx2??kx,ky,'駒がけ',ks,col,'font-weight="700"');}} /* 駒がけの枠は、枠の上に「駒がけ」と書く */
+          const put=(str,x)=>{const w=txW(str,ks);let y=ky0,nx=null;
+            if(!o.noCmt&&ky0-ks*0.5<y0+11+TS*0.6)for(const c of S.items){if(c.k!=='cmt'||c.t<t0||c.t>=t1)continue;const l=cmX(c),r=l+txW(c.text,TS);if(r>x-4&&l<x+w+4)nx=Math.max(nx??-1e9,r+TS*0.8);}
+            if(nx!=null){y=y0+11;x=nx;}s+=tx(x,y,str,ks,col,'font-weight="700"');return{x,y,r:x+w};};
+          let p1=null;if(st)p1=put('駒がけ開始',X(a)+2);
+          if(en){const w=txW('駒がけ終了',ks);let x=X(e)-w-2;if(p1&&p1.y===ky0&&x<p1.r+gap)x=p1.r+gap;put('駒がけ終了',x);}}}
       else{const H=12,w=t=>(it.type==='cresc'?(t-it.t):(end-t))/it.d*H,yc=y0+30;s+=`<path d="M${X(a)} ${yc-w(a)/2}L${X(e)} ${yc-w(e)/2}M${X(a)} ${yc+w(a)/2}L${X(e)} ${yc+w(e)/2}" stroke="${col}" stroke-width="1.2" fill="none"/>`;}
       continue;
     }
