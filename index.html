@@ -739,7 +739,7 @@ function scrollToFirst(){
 /* ---------- 音 ---------- */
 let ac=null,master=null,atk=null;const bufs=new Map();
 function audio(){
-  if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;ac=new AC();master=ac.createGain();master.gain.value=0.6;const c=ac.createDynamicsCompressor();master.connect(c);c.connect(ac.destination);}
+  if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;ac=new AC();master=ac.createGain();master.gain.value=0.6;const c=mkComp(ac);master.connect(c);c.connect(ac.destination);}
   if(ac.state==='suspended')ac.resume();return ac;
 }
 function pluck(midi){
@@ -763,6 +763,7 @@ function oshiBuf(){
   return oshiB;
 }
 function playNote(midi,when,dur,it,vol=1){
+  if(it.red)vol*=RED_V; /* 前撥（赤・枠の中）は小さく */
   const src=ac.createBufferSource(),g=ac.createGain(),soft=['haji','uchi','sukui'].includes(it.tech),v=(soft?0.5:0.9)*vol,end=when+Math.max(0.06,dur);
   src.buffer=pluck(midi);g.gain.setValueAtTime(v,when);g.gain.setValueAtTime(v,end);g.gain.linearRampToValueAtTime(0.0001,end+0.1);
   const pr=src.playbackRate;
@@ -776,8 +777,12 @@ function playNote(midi,when,dur,it,vol=1){
 }
 function click(when,down){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=down?1900:1300;g.gain.setValueAtTime(0.25,when);g.gain.exponentialRampToValueAtTime(0.001,when+0.04);o.connect(g);g.connect(master);o.start(when);o.stop(when+0.05);return o;}
 function audition(it){if(curPart().mute||it.k!=='note'||!audio())return;playNote(midiOf(it.s,it.f,it.t),ac.currentTime+0.01,0.45,it);}
+/* 音割れを防ぐ圧縮（大きい音ほど縮めるので、強弱の値は聞こえる差より大きめに取ってある） */
+const mkComp=x=>x.createDynamicsCompressor();
+const DYN_LO=0.25,DYN_HI=1.2,RED_V=0.4; /* 音の大きさ: クレッシェンド等の幅と、前撥（赤・枠の中）の音の大きさ */
 function dynAt(t,L=S.items){
-  for(const m of L){if(m.k!=='mark'||(m.type!=='cresc'&&m.type!=='dim')||t<m.t||t>m.t+m.d)continue;const r=(t-m.t)/m.d;return m.type==='cresc'?0.6+0.5*r:1.1-0.5*r;}
+  /* クレッシェンドは小さい音から大きい音へ、デクレッシェンドはその逆（記号の終わりの次の音からは元の大きさ） */
+  for(const m of L){if(m.k!=='mark'||(m.type!=='cresc'&&m.type!=='dim')||t<m.t||t>=m.t+m.d)continue;const r=(t-m.t)/m.d;return m.type==='cresc'?DYN_LO+(DYN_HI-DYN_LO)*r:DYN_HI-(DYN_HI-DYN_LO)*r;}
   return 1;
 }
 /* 拍子とテンポの変化を考えた「位置→秒」 */
@@ -1253,7 +1258,7 @@ function songToMidi(){
       for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie'))for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
       const dyn=S.items.filter(m=>m.k==='mark'&&(m.type==='cresc'||m.type==='dim'));
       for(const x of map)for(const n of notes){if(skip.has(n)||n.t<x.m.t||n.t>=x.m.t+x.m.len)continue;
-        const mi=midiOf(n.s,n.f,n.t);if(mi<0||mi>127)continue;const vel=Math.max(1,Math.min(127,Math.round(((['haji','uchi','sukui'].includes(n.tech))?70:100)*(dyn.length?dynAt(n.t,dyn):1)))),t=(x.at+n.t-x.m.t)*K;
+        const mi=midiOf(n.s,n.f,n.t);if(mi<0||mi>127)continue;const vel=Math.max(1,Math.min(127,Math.round(((['haji','uchi','sukui'].includes(n.tech))?70:100)*(n.red?0.7:1)*(dyn.length?dynAt(n.t,dyn):1)))), /* 前撥（赤）は弱め */t=(x.at+n.t-x.m.t)*K;
         evs.push({t,o:3,b:[0x90|ch,mi,vel]},{t:t+Math.max(1,Math.round(n.d*K)-1),o:2,b:[0x80|ch,mi,0]});}});
     trs.push(trk(evs));});
   const h=[0x4D,0x54,0x68,0x64,0,0,0,6,0,1,trs.length>>8,trs.length&255,480>>8,480&255];
@@ -1586,7 +1591,7 @@ function tickAt(map,now){let lo=0,hi=map.length-1;while(lo<hi){const m=(lo+hi+1)
 async function renderMix(sc,len,sr){
   /* 音の部品は「鳴らす少し前」に作る（最初に全部作ると、鳴り終わった部品まで最後まで計算されて遅くなる） */
   const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc=new OAC(1,Math.ceil(len*sr),sr);
-  const O={ac:oc,master:oc.createGain(),atk:null,oshiB:null,bufs:new Map()};O.master.gain.value=0.6;const c=oc.createDynamicsCompressor();O.master.connect(c);c.connect(oc.destination);
+  const O={ac:oc,master:oc.createGain(),atk:null,oshiB:null,bufs:new Map()};O.master.gain.value=0.6;const c=mkComp(oc);O.master.connect(c);c.connect(oc.destination);
   const q=sc.q.filter(e=>e.x);let qi=0;
   const run=lim=>{const sv={ac,master,atk,oshiB,b:new Map(bufs)};
     try{ac=O.ac;master=O.master;atk=O.atk;oshiB=O.oshiB;bufs.clear();for(const[k,v]of O.bufs)bufs.set(k,v);
