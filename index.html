@@ -96,6 +96,7 @@ select.pb{text-align:center;text-align-last:center;cursor:pointer;font-size:12.5
 .fld input.trng{display:block;width:100%;margin:12px 0 4px;accent-color:var(--acc);height:28px;min-height:0;border:0;padding:0;background:none}
 .pi select{flex:1;height:34px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);font-size:16px;padding:0 4px}
 .secc{fill:#a98314;opacity:.16;pointer-events:none}.secpin{position:absolute;pointer-events:none;z-index:1;font-size:12px;font-weight:700;color:#a98314;opacity:.6;white-space:nowrap;padding:0 4px}.secpinS{position:absolute;pointer-events:none;z-index:2;box-sizing:border-box;border:1.8px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;text-align:center;padding:0 5px;white-space:nowrap;opacity:.85}
+.rcbox{display:flex;align-items:center;gap:14px;margin:6px 0 10px}.rcbox b{font-size:22px;font-variant-numeric:tabular-nums}#rcGo.on{background:var(--acc);border-color:var(--acc)}.rcmet{height:10px;border-radius:5px;background:var(--edge);overflow:hidden}#rcM{height:100%;width:0;background:var(--note);transition:width .05s}#mOk:disabled{opacity:.4}
 .strip{overflow:hidden;border-bottom:1px solid var(--edge);background:var(--bg);position:relative;cursor:pointer}
 .lab{overflow:hidden;border-right:1px solid var(--edge);background:var(--bg);touch-action:none}
 .inner{position:relative;will-change:transform}
@@ -290,6 +291,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <button data-m="xopen"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="14" height="14" rx="1.5"/><path d="M7 21h13V7"/><path d="M12 14V8l3-.7"/><circle cx="10.5" cy="14" r="1.6"/></svg><span>MusicXMLを開く</span></button>
   <button data-m="xsave"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="14" height="14" rx="1.5"/><path d="M7 21h13V7"/><path d="M12 14V8l3-.7"/><circle cx="10.5" cy="14" r="1.6"/></svg><span>MusicXMLを保存</span></button>
   <button data-m="aopen"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg><span>音声・動画から作る（AI）</span></button>
+  <button data-m="arec"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>マイクで録音して作る（AI）</span></button>
   <div class="msp"></div>
   <button data-m="song"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h7"/><path d="M19 5v10"/><circle cx="17" cy="16" r="2.2"/></svg><span>楽曲情報の設定</span></button>
   <div class="mh">曲</div>
@@ -2637,7 +2639,7 @@ document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target))
 menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;menu.hidden=true;
   if(b.dataset.m.startsWith('x:')){openX(XS.find(x=>'x:'+x.dataset.id===b.dataset.m));return;}
   if(b.dataset.m==='osave'){saveOver();return;}if(b.dataset.m==='saveas'){saveAs();return;}if(b.dataset.m==='song'){songSettings();return;}
-  const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click()}[b.dataset.m];if(fx){fx();return;}
+  const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click(),arec:recDialog}[b.dataset.m];if(fx){fx();return;}
   ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,tk:tkList,open:openFile,pref:appSettings,copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
 $('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text(),f.name);};
 $('#bSave').onclick=saveOver;
@@ -2656,6 +2658,33 @@ function loadBP(){
   if(!bpLib)bpLib=new Promise((res,rej)=>{if(window.BP)return res(window.BP);const s=document.createElement('script');s.src=bpBase()+'basic-pitch.min.js';
     s.onload=()=>window.BP?res(window.BP):rej(new Error('bp'));s.onerror=()=>rej(new Error('bp'));document.head.appendChild(s);}).catch(e=>{bpLib=null;throw e;});
   return bpLib;}
+/* マイクで録音して、そのまま「音声・動画から作る」の解析にかける（エコー消し・雑音消し・音量の自動調整は音が変わるので切る） */
+async function recDialog(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('このブラウザではマイクの録音が使えません');return;}
+  let st=null,rec=null,chunks=[],blob=null,t0=0,tm=0,raf=0,actx=null,an=null;const MAX=600;
+  const stopAll=()=>{cancelAnimationFrame(raf);clearInterval(tm);try{rec&&rec.state!=='inactive'&&rec.stop();}catch(e){}if(st)st.getTracks().forEach(t=>t.stop());st=null;try{actx&&actx.close();}catch(e){}actx=null;};
+  const ui=()=>{const go=$('#rcGo');if(!go)return;const on=rec&&rec.state==='recording';go.textContent=on?'■ 録音を止める':blob?'● 録り直す':'● 録音を始める';go.classList.toggle('on',!!on);$('#mOk').disabled=!blob||on;
+    $('#rcS').textContent=on?'録音中…（三味線の音が入るように、マイクを近づけてください）':blob?'録音できました。「この録音で譜面を作る」を押すと解析の設定に進みます。':'「録音を始める」を押すと、マイクの使用の許可を聞かれます。';};
+  const meter=()=>{if(!an)return;const d=new Float32Array(an.fftSize);an.getFloatTimeDomainData(d);let m=0;for(const v of d)m=Math.max(m,Math.abs(v));const b=$('#rcM');if(b){b.style.width=Math.min(100,Math.round(Math.sqrt(m)*100))+'%';b.style.background=m>0.95?'var(--acc)':'var(--note)';}raf=requestAnimationFrame(meter);};
+  const start=async()=>{
+    try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}
+    catch(e){toast(e&&e.name==='NotAllowedError'?'マイクの使用が許可されませんでした（ブラウザや端末の設定で許可してください）':'マイクが使えませんでした');return;}
+    const AC=window.AudioContext||window.webkitAudioContext;actx=new AC();an=actx.createAnalyser();an.fftSize=1024;actx.createMediaStreamSource(st).connect(an);meter();
+    const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
+    rec=new MediaRecorder(st,mt?{mimeType:mt}:undefined);chunks=[];blob=null;
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    rec.onstop=()=>{blob=chunks.length?new Blob(chunks,{type:rec.mimeType||mt||'audio/webm'}):null;if(st){st.getTracks().forEach(t=>t.stop());st=null;}cancelAnimationFrame(raf);an=null;const b=$('#rcM');if(b)b.style.width='0';ui();};
+    rec.start(1000);t0=Date.now();tm=setInterval(()=>{const s=(Date.now()-t0)/1000,e=$('#rcT');if(e)e.textContent=fmtSec(s);if(s>=MAX){rec.stop();clearInterval(tm);toast('10分になったので録音を止めました');}},250);ui();};
+  const html=`<p class="note" style="margin-top:0">マイクで三味線の演奏を録音して、AIで譜面の下書きを作ります。静かな所で、三味線だけを弾くといちばん正確です（10分まで）。</p>
+    <div class="rcbox"><button type="button" class="btn pri" id="rcGo">● 録音を始める</button><b id="rcT">0:00</b></div>
+    <div class="rcmet"><div id="rcM"></div></div><p class="note" id="rcS"></p>`;
+  const p=modal('マイクで録音して作る',html,{ok:'この録音で譜面を作る',noFocus:true,onclick:e=>{if(!e.target.closest('#rcGo'))return;if(rec&&rec.state==='recording'){rec.stop();clearInterval(tm);}else start();}});
+  ui();const ok=await p;$('#mOk').disabled=false;
+  if(rec&&rec.state==='recording'){await new Promise(r=>{rec.addEventListener('stop',r,{once:true});rec.stop();});}
+  stopAll();if(!ok||!blob)return;
+  const ext=/mp4/.test(blob.type)?'m4a':/ogg/.test(blob.type)?'ogg':'webm',d=new Date(),z=n=>String(n).padStart(2,'0');
+  openAudioFile(new File([blob],`録音 ${d.getMonth()+1}-${d.getDate()} ${z(d.getHours())}${z(d.getMinutes())}.${ext}`,{type:blob.type}));
+}
 async function decodeAudio(f){
   const ab=await f.arrayBuffer(),AC=window.AudioContext||window.webkitAudioContext,ac=new AC();
   try{return await new Promise((res,rej)=>{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej);});}
