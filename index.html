@@ -359,7 +359,7 @@ const TUN={hon:{n:'本調子',o:[0,5,12]},niage:{n:'二上り',o:[0,7,12]},sansa
 const HON=['一本(二尺三寸、A)','二本(二尺二寸、A#)','三本(二尺一寸、B)','四本(二尺、C)','五本(一尺九寸、C#)','六本(一尺八寸、D)','七本(一尺七寸、D#)','八本(一尺六寸、E)','九本(一尺五寸、F)','十本(一尺四寸、F#)','十一本(一尺三寸、G)','十二本(一尺二寸、G#)'];
 const STR=['一の糸','二の糸','三の糸'];
 const TECH=[['','無し'],['haji','ハジキ'],['sukui','スクイ'],['suri','スリ'],['uchi','ウチ'],['koki','コキ'],['oshi','オシ（前の音に「）']];
-const SURI_R=1.35,SURI_O=0.3; /* スリの字：リの幅をスの何倍にするか・リの左の余白（幅の割合）の分だけスに重ねる */
+const SURI_R=1.35,SURI_O=0.22; /* スリの字：リの幅をスの何倍にするか・リの左の余白（幅の割合）の分だけスに重ねる */
 const TMARK={haji:'ハ',uchi:'ウ',suri:'スリ',koki:'コキ',sukui:'ス',oshi:'オシ'};
 const FING=['無し','I','II','III','IV'];
 const MARKS=[['tie','タイ'],['cresc','クレッシェンド'],['dim','デクレッシェンド'],['box','枠'],['harm','ハーモニクス'],['sec','セクション名'],['dyn','強弱']];
@@ -699,7 +699,8 @@ function drawStaff(o){
           const ty=(n?y+fs*0.62+(n-1)*3.4*u+u:y+fs*0.48)+7*u,ta=`font-weight="700" stroke="${col}" stroke-width="${(ts*0.015).toFixed(2)}" stroke-linejoin="round" paint-order="stroke"`;
           if(tm==='スリ'){ /* スリ：リはスより詰め方を弱くして2本の棒の間をあけ、リの左の余白の分だけスに寄せる */
             const wa=tl2/(1+SURI_R*(1-SURI_O)),wb=wa*SURI_R,x0=cx-tl2/2,LA=w=>`textLength="${w.toFixed(1)}" lengthAdjust="spacingAndGlyphs" text-anchor="start" `;
-            fg+=tx(x0.toFixed(1),ty,'ス',ts,col,LA(wa)+ta)+tx((x0+wa-wb*SURI_O).toFixed(1),ty,'リ',ts,col,LA(wb)+ta);}
+            const tb='font-weight="700"'; /* スリだけは縁取りをせず、ほかの字より少し細く */
+            fg+=tx(x0.toFixed(1),ty,'ス',ts,col,LA(wa)+tb)+tx((x0+wa-wb*SURI_O).toFixed(1),ty,'リ',ts,col,LA(wb)+tb);}
           else fg+=tx(cx,ty,tm,ts,col,`${tl2?`textLength="${tl2.toFixed(1)}" lengthAdjust="spacingAndGlyphs" `:''}text-anchor="middle" `+ta);}
         if(it.fin){const FS2=14,fw=([0,3.6,7.4,11,10.5][it.fin]||8)*9.6/9,fl=Math.max(3,sl-2.5); /* 運指：縦に長く（字の高さ14、横幅は9.6の字の幅：縦長）、細い縁取りでほんの少し太く。詰まった所では幅を縮めて隣と重ねない */
           fg+=tx(cx,y-fs*0.5-8.5,FING[it.fin],FS2,col,`textLength="${Math.min(fw,fl).toFixed(1)}" lengthAdjust="spacingAndGlyphs" `+'text-anchor="middle" '+`font-family="Times New Roman, serif" font-weight="700" stroke="${col}" stroke-width="0.35" stroke-linejoin="round" paint-order="stroke"`);}
