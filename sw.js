@@ -1,5 +1,5 @@
 /* 三味線譜エディタ：オフラインで使うための仕組み */
-const CACHE = 'shamifu-aeaa266889';
+const CACHE = 'shamifu-03b753b26b';
 const BPC = 'shamifu-bp-1'; /* AIのモデル（大きいので、アプリを更新しても消さない） */
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/icon.svg'];
 
@@ -14,7 +14,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   /* ページ本体：ネットにつながっていれば最新、なければ保存しておいたもの */
-  if (req.mode === 'navigate') {
+  /* （説明書の PDF などページ以外のファイルを開いたときは、下の「同じサイトのファイル」として扱う） */
+  if (req.mode === 'navigate' && url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname)) {
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', cp)); return r; })
       .catch(() => caches.match('./index.html')));
     return;

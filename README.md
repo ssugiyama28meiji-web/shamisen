@@ -36,6 +36,7 @@
 |---|---|
 | `index.html` | アプリ本体 |
 | `manifest.webmanifest` | アプリとして入れるための情報（名前・アイコンなど） |
+| `manual.pdf` | 説明書（アプリのメニュー「説明書（PDF）を開く」で開きます） |
 | `sw.js` | オフラインで使うための仕組み |
 | `icons/` | アイコン |
 | `bp/` | 音声から譜面を作る AI（Basic Pitch とそのモデル。`bp/LICENSE` を参照） |

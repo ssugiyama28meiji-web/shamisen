@@ -315,6 +315,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <button data-m="copy"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span>データ（JSON）をコピー</span></button>
   <button data-m="paste"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/></svg><span>データ（JSON）を貼り付けて読み込む</span></button>
   <button data-m="pref"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>アプリの設定</span></button>
+  <button data-m="manual"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg><span>説明書（PDF）を開く</span></button>
   <button data-m="help"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span>使い方・ショートカット</span></button>
 </div>
 <div class="mbk"></div>
@@ -1206,8 +1207,14 @@ function songList(){
       songList();}
   }});
 }
+function openManual(){
+  const u=new URL('manual.pdf',location.href).href;let w=null;
+  try{w=window.open(u,'_blank');}catch(e){}
+  if(!w)modal('説明書（PDF）',`<p>下のボタンを押すと、説明書（PDF）が開きます。</p><p style="text-align:center;margin:14px 0"><a class="btn pri" href="${u}" target="_blank" rel="noopener">説明書を開く</a></p>`,{noCancel:true,ok:'閉じる'});
+}
 function help(){
   modal('使い方',`<ul class="keys">
+  <li>くわしい説明は、メニューの<b>「説明書（PDF）を開く」</b>で見られます。</li>
   <li>グリッドの空いたマスをタップ／クリックすると、左上の「入力」の長さで音符を置きます。</li>
   <li>置いた音符をタップすると設定が開き、長さ・位置・演奏手法・撥（前撥は赤）・指記号を変えられます。パソコンでは設定が音符の左（入らないときは右）に4分音符1つ分あけて出て、スマホでは画面の左半分に出ます。</li>
   <li><b>パソコン</b>：音符をドラッグすると位置と音程、両端をドラッグすると長さが変わります。空いた所を横にドラッグすると、その長さで置けます。空いた所を左クリックで長押ししてからドラッグ（または<kbd>Shift</kbd>を押しながらドラッグ）すると範囲選択、<kbd>Ctrl</kbd>+クリックで追加選択。</li>
@@ -2640,7 +2647,7 @@ document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target))
 menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;menu.hidden=true;
   if(b.dataset.m.startsWith('x:')){openX(XS.find(x=>'x:'+x.dataset.id===b.dataset.m));return;}
   if(b.dataset.m==='osave'){saveOver();return;}if(b.dataset.m==='saveas'){saveAs();return;}if(b.dataset.m==='song'){songSettings();return;}
-  const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click(),arec:recDialog}[b.dataset.m];if(fx){fx();return;}
+  const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click(),arec:recDialog,manual:openManual}[b.dataset.m];if(fx){fx();return;}
   ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,tk:tkList,open:openFile,pref:appSettings,copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
 $('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text(),f.name);};
 $('#bSave').onclick=saveOver;
