@@ -35,7 +35,7 @@ button{cursor:pointer}
 .play{background:var(--acc)!important;width:44px;height:44px;border-radius:50%;margin:0 4px}.part .play{width:100%;height:42px;border-radius:21px;margin:2px 0 0;color:#fff;flex:none}.part .play svg{width:24px;height:24px}
 .ed{flex:1;min-height:0;display:grid;grid-template-columns:var(--lw) minmax(0,1fr);grid-template-rows:var(--top) minmax(0,1fr)}
 .part{padding:8px;background:var(--panel);border-right:1px solid var(--edge);border-bottom:1px solid var(--edge);display:flex;flex-direction:column;gap:6px;overflow:auto}
-.selbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:calc(100% - 16px);background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px #0003}
+.selbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;z-index:60;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:calc(100% - 16px);background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px #0003}
 .selbar b{font-size:13px;margin-right:4px}
 .selbar .sg{display:flex;gap:6px;justify-content:center}.selbar .sdel{color:light-dark(#c62828,#ff6b6b)}
 body:has(#menu:not([hidden]),.modal:not([hidden]),#pv:not([hidden]),#sv:not([hidden])) .selbar{display:none!important} /* メニューや設定の画面を開いているあいだは「選択中」を隠す */
@@ -46,7 +46,7 @@ body:has(#menu:not([hidden]),.modal:not([hidden]),#pv:not([hidden]),#sv:not([hid
 .tkopt input{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:14px;background:var(--edge);position:relative;margin:2px 0 0;cursor:pointer;transition:background .15s}.tkopt input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}.tkopt input:checked{background:var(--acc)}.tkopt input:checked::after{left:21px}
 .tkempty{text-align:center;color:var(--mut);padding:18px 6px 6px;font-size:13px;line-height:1.6}.tkempty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
 .tkw{display:block;width:100%;height:46px;border-radius:23px;border:0;background:var(--acc);color:#fff;font-size:15px;font-weight:700;margin-top:12px;cursor:pointer}
-@media(max-width:600px){.selbar{bottom:8px;padding:6px;gap:4px}.selbar b,.selbar .sg{flex-basis:100%;text-align:center;margin:0}.selbar .sg{gap:4px}.selbar .sg button{min-width:52px}.selbar button{height:32px;padding:0 7px;font-size:12.5px}}.selbar button{height:34px;min-width:34px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:13px;padding:0 10px}.selbar button:disabled{opacity:.4}
+@media(max-width:600px){.selbar{bottom:8px;padding:6px;gap:4px}.selbar b,.selbar .sg{flex-basis:100%;text-align:center;margin:0}.selbar .sg{gap:4px}.selbar .sg button{min-width:52px}.selbar button{height:32px;padding:0 7px;font-size:12.5px}}.selbar button{white-space:nowrap;height:34px;min-width:34px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:13px;padding:0 10px}.selbar button:disabled{opacity:.4}
 .pn b{display:none}
 .psel{width:100%;height:30px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);font-size:14px;font-weight:700;padding:0 4px;color:var(--ink);margin-bottom:2px}
 .svbody{flex:1;overflow:auto;padding:12px;position:relative}
@@ -2241,7 +2241,7 @@ async function exportPNG(){
 /* ---------- グリッド操作（タップ・ドラッグ・右クリック） ---------- */
 const grid=$('#grid'),gIn=$('#gIn');
 let vwRaf=0;
-grid.addEventListener('scroll',()=>{placeSheet();$('#sIn').style.transform=`translateX(${-grid.scrollLeft}px)`;$('#lIn').style.transform=`translateY(${-grid.scrollTop}px)`;
+grid.addEventListener('scroll',()=>{placeSheet();placeSelbar();$('#sIn').style.transform=`translateX(${-grid.scrollLeft}px)`;$('#lIn').style.transform=`translateY(${-grid.scrollTop}px)`;
   const p=px(),sl=grid.scrollLeft,cw=grid.clientWidth,E=endT();
   if(!vwRaf&&((VW.a>0&&sl<VW.a*p+cw*0.4)||(VW.b<E&&sl+cw>VW.b*p-cw*0.4)))vwRaf=requestAnimationFrame(()=>{vwRaf=0;renderView();});},{passive:true});
 $('#strip').addEventListener('wheel',e=>{const st=$('#strip');if(st.classList.contains('multi')&&st.scrollHeight>st.clientHeight+2&&!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX))return;grid.scrollLeft+=e.deltaX||e.deltaY;e.preventDefault();},{passive:false});
@@ -2289,13 +2289,25 @@ let drag=null,skipClick=false,tch=null,lastTouch=0,freshSel=false; /* freshSel: 
 const rq=document.createElement('div');rq.className='rq';rq.hidden=true;$('#sIn').appendChild(rq);
 function applySelBox(){const b=selBox;if(!b){setSel([]);return;}
   setSel(S.items.filter(i=>{if(b.col)return i.t>=b.a&&i.t<b.b;const ri=rmap.get(rkey(i));if(ri==null)return false;return i.t<b.b&&i.t+Math.max(i.d,1)>b.a&&ri+1>b.r0&&ri<b.r1;}).map(i=>i.id));SEL=expandGrp(SEL);}
+/* 「選択中」の操作: 範囲選択は選んだ枠の下の線から2行下、列選択は列の上（グリッドの上端）から3行下に出す（横は選んだ所の真ん中）。
+   下に入りきらないとき・枠が見えていないときは、これまでどおり画面の下に出す */
+function placeSelbar(){
+  const bar=$('#selbar'),b=selBox;if(bar.hidden)return;
+  const reset=()=>{bar.style.top=bar.style.left=bar.style.transform=bar.style.bottom='';};
+  if(!b)return reset();
+  const r=$('#gIn').getBoundingClientRect(),G=$('#grid').getBoundingClientRect(),h=bar.offsetHeight,w=bar.offsetWidth,p=px();
+  const top=b.col?G.top+3*rh:r.top+b.r1*rh+2*rh,lo=Math.min(innerHeight,G.bottom)-8;
+  if(top<G.top||top+h>lo||(!b.col&&r.top+b.r1*rh<G.top))return reset();
+  const cx=r.left+(b.a+b.b)/2*p,x=Math.max(8,Math.min(innerWidth-w-8,cx-w/2));
+  Object.assign(bar.style,{top:Math.round(top)+'px',bottom:'auto',left:Math.round(x)+'px',transform:'none'});
+}
 function drawSelBox(live){const b=selBox;mq.hidden=rq.hidden=!b;mq.classList.toggle('live',!!live);rq.classList.toggle('live',!!live);
   if(b){Object.assign(mq.style,{left:b.a*px()+'px',width:(b.b-b.a)*px()+'px',top:(b.col?0:b.r0*rh)+'px',height:((b.col?rows.length:b.r1)-(b.col?0:b.r0))*rh+'px'});
     rq.hidden=!b.col;Object.assign(rq.style,{left:b.a*px()+'px',width:(b.b-b.a)*px()+'px'});}
   const bar=$('#selbar'),show=!live&&(!!b||selUnits()>1);bar.hidden=!show;if(!show)return;
   const col=!!(b&&b.col);$('#selT').hidden=!col;
   $('#selN').textContent=col?`${selUnits()}個を選択中（${rangeLen(b.a,b.b)}）`:`${selUnits()}個を選択中`;
-  bar.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.sa==='paste'?(!clip||!clip.length):x.dataset.sa==='tk'||x.dataset.sa==='harm'?!selItems().some(i=>i.k==='note'):x.dataset.sa==='chd'?false:x.dataset.sa==='tins'||x.dataset.sa==='tdel'?!col:x.dataset.sa!=='clr'&&!SEL.size);}
+  bar.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.sa==='paste'?(!clip||!clip.length):x.dataset.sa==='tk'||x.dataset.sa==='harm'?!selItems().some(i=>i.k==='note'):x.dataset.sa==='chd'?false:x.dataset.sa==='tins'||x.dataset.sa==='tdel'?!col:x.dataset.sa!=='clr'&&!SEL.size);placeSelbar();}
 /* 列の範囲の長さを言葉で（小節の頭から頭までなら「〇小節」、ほかは拍・16分） */
 function rangeLen(a,b){const ma=measAt(a);if(ma.t===a){let k=0,t=a;while(t<b){const m=measAt(t);if(m.t!==t)break;t+=m.len;k++;}if(t===b)return `${k}小節分`;}
   const n=b-a;return n%TQ===0?`${n/TQ}拍分`:`16分音符${Math.round(n/30)}個分`;}
@@ -2783,7 +2795,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='.')toggleDot(it);
   else if(k==='t')toggleTrip(it);
 });
-let rzT=0;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{document.body.classList.toggle('narrow',narrow());renderLabels();renderView();placeSheet();},120);});
+let rzT=0;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{document.body.classList.toggle('narrow',narrow());renderLabels();renderView();placeSheet();placeSelbar();},120);});
 addEventListener('pagehide',saveNow);
 
 /* 見本「六段（一段）」（PDF「一段.pdf」を譜面に起こしたもの。tools/rokudan.py で作る）。一度開いたあとは、曲の一覧に保存された版（編集した内容）を開く */
