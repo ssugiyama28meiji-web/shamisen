@@ -963,10 +963,14 @@ function playOrder(a,b){
   while(i<b&&g++<20000){out.push(i);if(re.has(i)&&!done.has(i)){done.add(i);let j=i;while(j>0&&!rs.has(j))j--;i=j;continue;}i++;}
   return out;
 }
+/* 再生を始める小節：画面に見えている小節のうち、見えている割合がいちばん多い小節（差がわずか＝5%未満なら左の小節） */
+function viewMeas(){const g=$('#grid'),p=px(),L=g.scrollLeft/p,R=(g.scrollLeft+g.clientWidth)/p;let best=measAt(L+2).i,br=-1;
+  const cm=contentMeas();for(const m of MS){if(m.t+m.len<=L)continue;if(m.t>=R||(cm>0&&m.i>=cm))break; /* 音のない後ろの小節は選ばない */const r=(Math.min(R,m.t+m.len)-Math.max(L,m.t))/m.len;if(r>br+0.05){br=r;best=m.i;}}
+  return best;}
 function startPlay(fromM,toM){
   if(!audio()){toast('このブラウザでは音を再生できません');return;}
   if(pb)stopPlay();
-  const g=$('#grid'),stM=fromM!=null?fromM:measAt(g.scrollLeft/px()+2).i,endM=toM!=null?Math.max(toM,stM+1):Math.max(contentMeas(),stM+1);
+  const g=$('#grid'),stM=fromM!=null?fromM:viewMeas(),endM=toM!=null?Math.max(toM,stM+1):Math.max(contentMeas(),stM+1);
   const sc=playSched(stM,endM,ac.currentTime+0.15,metro);
   pb={map:sc.map,end:sc.end,srcs:[],raf:0,q:sc.q,qi:0,timer:0,mi:0};
   const pump=()=>{if(!pb)return;const lim=ac.currentTime+0.8;
