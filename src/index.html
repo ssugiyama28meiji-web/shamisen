@@ -153,6 +153,9 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .danger{color:var(--acc)}
 @media(min-width:900px){.sheet{right:16px;bottom:16px;width:350px;max-height:calc(100% - 96px);border-radius:16px}.sheet.left{right:auto;left:16px}}
 @media(max-width:899px){.sheet{left:0;right:0;bottom:0;max-height:46vh;border-radius:16px 16px 0 0}}
+.hmk .lb{font-size:13px;font-weight:700;margin:10px 0 6px}.hmk .lb small{font-weight:400;color:var(--mut);margin-left:4px}.hmk .hrel button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.hinfo{font-size:12.5px;line-height:1.6;background:var(--panel,#f3f5fa);border-radius:10px;padding:8px 10px;margin:8px 0;min-height:3em}.hwarn{color:#c8382b}
+.hmk .chk{display:flex;align-items:center;gap:6px;font-size:13px;margin:4px 0}.hsub{margin:2px 0 6px 24px}.hsub select{font-size:13px;padding:4px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:var(--ink);margin-bottom:2px}
 .modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:50;padding:16px}
 .mbox{background:var(--bg);border-radius:16px;width:min(460px,100%);max-height:90%;overflow:auto;padding:20px}
 .mbox h2{font-size:18px;margin:0 0 8px}
@@ -233,7 +236,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="grid" id="grid"><div id="gIn"><svg id="gSvg"></svg><div class="ph" id="phG"></div></div></div>
 </main>
 
-<div class="selbar" id="selbar" hidden><b id="selN"></b><div class="sg"><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button></div><div class="sg"><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button></div><div class="sg" id="selT" hidden><button data-sa="tins" title="選んだ列の長さだけ、空の時間を挿入（うしろの音符はうしろにずれます）">時間挿入</button><button data-sa="tdel" title="選んだ列の時間を削除（うしろの音符は前に詰まります）">時間削除</button></div><div class="sg"><button data-sa="tk" title="選んだ音を手付として保存">手付に追加</button><button data-sa="del" class="sdel">削除</button><button data-sa="clr" title="選択をやめて閉じる">閉じる</button></div></div>
+<div class="selbar" id="selbar" hidden><b id="selN"></b><div class="sg"><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button></div><div class="sg"><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button></div><div class="sg" id="selT" hidden><button data-sa="tins" title="選んだ列の長さだけ、空の時間を挿入（うしろの音符はうしろにずれます）">時間挿入</button><button data-sa="tdel" title="選んだ列の時間を削除（うしろの音符は前に詰まります）">時間削除</button></div><div class="sg"><button data-sa="harm" title="選んだ音にハモる音を作って、コピーするかパートに入れる">ハモリ作成</button><button data-sa="tk" title="選んだ音を手付として保存">手付に追加</button><button data-sa="del" class="sdel">削除</button><button data-sa="clr" title="選択をやめて閉じる">閉じる</button></div></div>
 <div class="tkpop" id="tkSug" hidden><span id="tkSugT"></span><button id="tkSugY" class="pri">付ける</button><button id="tkSugN">しない</button></div>
 <div class="tkpop" id="tkBar" hidden><span id="tkBarT"></span><button id="tkBarS" class="pri">保存して戻る</button><button id="tkBarQ">やめる</button></div>
 <aside class="sheet" id="sheet" hidden aria-label="選択中の項目の設定">
@@ -1189,6 +1192,7 @@ function help(){
   <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符を<b>ダブルクリック</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、間に休符があれば休符の手前まで。重なりは縮めます）。休符をダブルクリックすると、次の音（どの糸でも）か次の休符まで長さを合わせます。</li>
   <li>一・二・三の糸の音を<b>同じ位置・同じ長さ</b>で入れると（000 や 030 など）、自動で<b>和音</b>になり、縦の線でつながります。和音はまとめて選ばれ、まとめて動き、1つの長さを変えるとほかの音も同じ長さになります（上下に動かすと、糸はそのままで3音とも同じだけ高く・低くなります）。設定の「和音を解除」で1音ずつに戻せます。</li>
   <li>「他パート」で複数のパートを表示しているとき、左の<b>「ハモリ度数」</b>を押すと、編集中のパートの譜の下に、比べるパートの音との度数（3度・5度など）を書きます。<span style="color:#2f6db5">青</span>＝同度・4度・5度・8度（澄んだ響き）、<span style="color:#24894a">緑</span>＝3度・6度（豊かな響き）、<span style="color:#c8382b">赤</span>＝2度・7度など（ぶつかる響き）。パートが3つ以上なら、比べるパートを選べます。</li>
+  <li>範囲を選んで<b>「ハモリ作成」</b>（下の選択中のバー、または右クリックのメニュー）を押すと、選んだ音にハモる音（3度上・6度下・5度上など）を作れます。作った音はコピーするか、好きなパートの同じ列にそのまま入れられます。関係のボタンを長押しすると、どんな関係かの説明と、できる音の例が出ます。</li>
   <li><b>ユニゾン編集</b>：「他パート」で並べたとき、左の一覧の「ユニゾン編集」を押すと、編集中のパートに入れた音・演奏技法・記号がパート一覧に出る「編集」で選んだパートにも同じように入ります。変える・消すのは、相手に同じ音がある所だけです。元に戻すは両方いっしょに戻ります。</li>
   <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
@@ -1287,7 +1291,7 @@ function openCtx(cx,cy,t,row){
   ctx={t,row,range};cursorT=t;
   const I=(a,l,k,en=true)=>`<button data-c="${a}" ${en?'':'disabled'}><span>${l}</span><kbd>${k||''}</kbd></button>`;
   cm.innerHTML=I('cut','切り取り(T)','Ctrl+X',has)+I('copy','コピー(C)','Ctrl+C',has)+I('paste','貼り付け(P)','Ctrl+V',!!(clip&&clip.length))+I('del','削除(D)','Del',has)+'<hr>'+
-    I('tks','手付として保存…','',has&&selItems().some(i=>i.k==='note'))+`<div class="sub"><button data-c="tkm" aria-haspopup="true"><span>手付を呼び出す</span><kbd>›</kbd></button><div class="subm" hidden>${TK.length?TK.slice(0,15).map((k,i)=>`<button data-c="tk${i}"><span>${esc(k.name)}</span><kbd></kbd></button>`).join(''):'<button disabled><span>保存した手付はありません</span><kbd></kbd></button>'}<button data-c="tkl"><span>自分の手付の一覧…</span><kbd></kbd></button></div></div><hr>`+
+    I('hmk','ハモリ作成…','',has&&selItems().some(i=>i.k==='note'))+I('tks','手付として保存…','',has&&selItems().some(i=>i.k==='note'))+`<div class="sub"><button data-c="tkm" aria-haspopup="true"><span>手付を呼び出す</span><kbd>›</kbd></button><div class="subm" hidden>${TK.length?TK.slice(0,15).map((k,i)=>`<button data-c="tk${i}"><span>${esc(k.name)}</span><kbd></kbd></button>`).join(''):'<button disabled><span>保存した手付はありません</span><kbd></kbd></button>'}<button data-c="tkl"><span>自分の手付の一覧…</span><kbd></kbd></button></div></div><hr>`+
     I('tins','時間挿入(N)','',!!range)+I('tdel','時間削除(L)','',!!range)+'<hr>'+
     I('tsi','拍子挿入','',empty&&m.i>0&&!evAt('ts',m.t))+I('tsm','拍子修正','',empty)+I('tsd','拍子削除','',empty&&!!evAt('ts',m.t))+
     I('tpi','テンポ挿入','',empty&&p>0&&!evAt('tempo',p))+I('tpm','テンポ修正','',empty)+I('tpd','テンポ削除','',empty&&inM)+'<hr>'+
@@ -1303,6 +1307,7 @@ cm.addEventListener('click',e=>{
   const b=e.target.closest('[data-c]');if(!b||b.disabled)return;const c=b.dataset.c,{t,row,range}=ctx||{t:cursorT,row:null,range:null};
   if(c==='tup'||c==='tkm'){const sb=b.closest('.sub');showSub(sb);sb.querySelector('.subm button:not([disabled])').focus();return;}
   closeCtx();
+  if(c==='hmk'){harmDialog();return;}
   if(c==='tks'){tkFromSel();return;}if(c==='tkl'){tkList();return;}if(/^tk\d+$/.test(c)){const k=TK[+c.slice(2)];if(k)tkInsert(k,t);return;}
   if(c.startsWith('tu')){const[,tu,nom]=TUPS[+c.slice(2)];insertTuplet(t,row,tu,nom);return;}
   if(range&&(c==='tins'||c==='tdel'||c==='rpi')){rangeOp(c,range);return;}
@@ -1310,6 +1315,70 @@ cm.addEventListener('click',e=>{
     tsi:()=>tsDialog('ins',t),tsm:()=>tsDialog('mod',t),tsd:()=>tsDialog('del',t),tpi:()=>tempoDialog('ins',t),tpm:()=>tempoDialog('mod',t),tpd:()=>tempoDialog('del',t),
     tni:()=>tunDialog('ins',t),tnm:()=>tunDialog('mod',t),tnd:()=>tunDialog('del',t),rpi:()=>repDialog(t),rpd:()=>repDelete(t)})[c]();
 });
+/* ---------- ハモリ作成：選んだ音にハモる音を作って、コピーするか、パートの同じ列に入れる ---------- */
+/* [キー, 名前, 半音の候補（曲の音階に合う方を選ぶ。合わせないときは先頭）, 説明] */
+const HREL=[
+  ['u3','3度上',[4,3],'選んだ音より3度高い音（ドならミ）。明るく溶け合う、いちばん定番の上ハモです。長3度（半音4つ）と短3度（半音3つ）を、曲の音階に合う方で選びます。'],
+  ['d3','3度下',[-3,-4],'選んだ音より3度低い音（ミならド）。主旋律を下から支える、やわらかい下ハモです。長3度・短3度を曲の音階に合う方で選びます。'],
+  ['u6','6度上',[9,8],'選んだ音より6度高い音（ドならラ）。3度下の音を1オクターブ上げたのと同じ音で、広がりのある明るい響きです。'],
+  ['d6','6度下',[-8,-9],'選んだ音より6度低い音（ドなら下のミ）。3度上の音を1オクターブ下げたのと同じ音で、下ハモの定番です。'],
+  ['u5','5度上',[7],'選んだ音より完全5度高い音（ドならソ）。力強く、すっきりした響き。続けると昔の音楽のような素朴な響きになります。'],
+  ['d5','5度下',[-7],'選んだ音より完全5度低い音（ソならド）。土台がしっかりした、力強い下ハモです。'],
+  ['u4','4度上',[5],'選んだ音より完全4度高い音（ドならファ）。澄んで安定した響き。三味線の調子（本調子・三下り）にも出てくる間隔です。'],
+  ['d4','4度下',[-5],'選んだ音より完全4度低い音（ファならド）。澄んだ響きで、民謡風の重ね方によく合います。'],
+  ['u8','オクターブ上',[12],'選んだ音の1オクターブ上（同じ名前の高い音）。ほぼ1つの音に聞こえ、音に厚みと輝きが出ます。'],
+  ['d8','オクターブ下',[-12],'選んだ音の1オクターブ下（同じ名前の低い音）。ほぼ1つの音に聞こえ、音に厚みと重さが出ます。'],
+  ['u0','同じ音（ユニゾン）',[0],'選んだ音とまったく同じ高さ。音が重なって大きく、力強くなります（糸は同じ所に置きます）。']];
+/* 曲の音階：曲の中でよく使われている音（長さで重みを付けた音名ごとの量） */
+function songPc(){const w=new Array(12).fill(0);S.parts.forEach((pt,pi)=>withPart(pi,()=>{for(const n of S.items)if(n.k==='note')w[((midiOf(n.s,n.f,n.t)%12)+12)%12]+=n.d;}));return w;}
+/* 音の高さ m を、パート pi の糸と勘所に置く。元の糸を優先し、だめなら元の勘所に近い糸。busy(s) の糸は使わない */
+function placeM(pi,m,t,o,busy){return withPart(pi,()=>{let best=null;for(const s of[0,1,2]){if(busy(s))continue;const f=m-midiOf(s,0,t);if(f<0||f>24)continue;const sc=(s===o.s?0:1)+Math.abs(f-o.f)/30;if(!best||sc<best.sc)best={s,f,sc};}return best;});}
+/* 選んだ音からハモリの音を作る。mode: 'rep'=範囲の音を消して入れる / 'add'=今ある音に足す / 'clip'=コピー */
+function harmMake(key,fit,pi,mode){
+  const R=HREL.find(r=>r[0]===key),its=selItems(),src=its.filter(i=>i.k==='note'),w=fit?songPc():null,out=[],used=new Set(),tgm=new Map(),nmap=new Map();let skip=0;
+  const tgOf=g=>{if(!g)return g;if(!tgm.has(g))tgm.set(g,uid());return tgm.get(g);};
+  const occ=mode==='add'?withPart(pi,()=>S.items.filter(n=>n.k==='note')):[];
+  for(const n of src.slice().sort((a,b)=>a.t-b.t||b.s-a.s)){const m0=midiOf(n.s,n.f,n.t);
+    const iv=R[2].length>1&&fit?R[2].reduce((a,v)=>w[((m0+v)%12+12)%12]>w[((m0+a)%12+12)%12]?v:a,R[2][0]):R[2][0];
+    const busy=s=>used.has(n.t+'_'+s)||occ.some(x=>x.s===s&&x.t<n.t+n.d&&x.t+x.d>n.t);
+    const pl=placeM(pi,m0+iv,n.t,n,busy);if(!pl){skip++;continue;}used.add(n.t+'_'+pl.s);
+    const o={id:uid(),k:'note',t:n.t,d:n.d,s:pl.s,f:pl.f,tech:n.tech||'',fin:0,bachi:'mae',red:!!n.red,tu:n.tu||0};if(n.tg)o.tg=tgOf(n.tg);out.push(o);nmap.set(n.id,o);}
+  if(mode!=='add')for(const r of its.filter(i=>i.k==='rest')){const o={...r,id:uid()};if(o.tg)o.tg=tgOf(o.tg);out.push(o);} /* 休符も同じ所に（足すときは入れない） */
+  for(const m of its.filter(isTieM)){ /* タイは、両はしの音が同じ糸・同じ勘所になったものだけつなぐ */
+    const ts=[];for(const a of src)if(a.t===m.t&&tieHits(m,a)){const na=nmap.get(a.id),b=src.find(x=>x.t===m.t+m.d&&x.s===a.s&&x.f===a.f),nb=b&&nmap.get(b.id);if(na&&nb&&na.s===nb.s&&na.f===nb.f)ts.push(na.s);}
+    if(ts.length)out.push({id:uid(),k:'mark',type:'tie',t:m.t,d:m.d,ts:[...new Set(ts)].sort(),...(m.tdir?{tdir:m.tdir}:{})});}
+  return{out,skip,n:out.filter(i=>i.k==='note').length,R};}
+async function harmDialog(){
+  const src=selItems().filter(i=>i.k==='note');if(!src.length){toast('ハモリを作る音符を選んでください');return;}
+  const ps=S.parts,def=ps.length>1?(S.pi===0?1:0):S.pi;let key='u3';
+  const relB=HREL.map(r=>`<button type="button" data-hr="${r[0]}" aria-pressed="${r[0]===key}">${r[1]}</button>`).join('');
+  const html=`<div class="hmk"><div class="lb">ハモリになる関係<small>（長押しで、どんな関係か見られます）</small></div><div class="chips hrel">${relB}</div>
+    <div class="hinfo" id="hInfo"></div>
+    <label class="chk"><input type="checkbox" id="hFit" checked> 曲の音階に合わせる（3度・6度の長・短を自動で選ぶ）</label>
+    <div class="lb">作った音を</div>
+    <label class="chk"><input type="radio" name="hOut" value="part" checked> パートに入れる（同じ列に）</label>
+    <div class="hsub"><select id="hPart">${ps.map((p,i)=>`<option value="${i}"${i===def?' selected':''}>${esc(p.name)}${i===S.pi?'（編集中）':''}</option>`).join('')}</select>
+      <label class="chk"><input type="radio" name="hMode" value="rep"${def!==S.pi?' checked':''}> 選んだ範囲の今ある音を消して入れる</label>
+      <label class="chk"><input type="radio" name="hMode" value="add"${def===S.pi?' checked':''}> 今ある音に足す（和音にする）</label></div>
+    <label class="chk"><input type="radio" name="hOut" value="clip"> コピーする（あとで好きな所に貼り付け）</label></div>`;
+  const prev=k0=>{const fit=$('#hFit').checked,pi=+$('#hPart').value,r=harmMake(k0,fit,pi,'clip'),k=r.out.filter(i=>i.k==='note').sort((a,b)=>a.t-b.t||b.s-a.s),sn=src.slice().sort((a,b)=>a.t-b.t||b.s-a.s),N=6;
+    const f=n=>'一二三'[n.s]+FRET[n.f];return `選んだ音：${sn.slice(0,N).map(f).join(' ')}${sn.length>N?' …':''}<br>ハモリ：${k.slice(0,N).map(f).join(' ')}${k.length>N?' …':''}${r.skip?`<br><span class="hwarn">糸に置けない音が${r.skip}つあります（入れません）</span>`:''}`;};
+  const show=(k,full)=>{const r=HREL.find(x=>x[0]===k);$('#hInfo').innerHTML=(full?`<b>${r[1]}</b>　${r[3]}<br>`:`<b>${r[1]}</b>　`)+prev(k);};
+  let lp=null,lpDone=false;
+  const p=modal('ハモリ作成',html,{ok:'作成',noFocus:true,onclick:e=>{const b=e.target.closest('[data-hr]');if(!b)return;if(lpDone){lpDone=false;return;}key=b.dataset.hr;$('#mB').querySelectorAll('[data-hr]').forEach(x=>x.setAttribute('aria-pressed',x===b));show(key,false);},
+    oninput:e=>{if(e.target.id==='hPart'){const same=+e.target.value===S.pi;$('#mB').querySelector(`[name=hMode][value=${same?'add':'rep'}]`).checked=true;}show(key,false);}});
+  const B=$('#mB');B.onpointerdown=e=>{const b=e.target.closest('[data-hr]');if(!b)return;clearTimeout(lp);lpDone=false;lp=setTimeout(()=>{lpDone=true;show(b.dataset.hr,true);try{navigator.vibrate&&navigator.vibrate(10);}catch(_){}},450);};
+  B.onpointerup=B.onpointerleave=B.onpointercancel=()=>clearTimeout(lp);B.oncontextmenu=e=>{if(e.target.closest('[data-hr]'))e.preventDefault();};
+  show(key,false);
+  const ok=await p;B.onpointerdown=B.onpointerup=B.onpointerleave=B.onpointercancel=B.oncontextmenu=null;if(!ok)return;
+  const fit=$('#hFit').checked,out=B.querySelector('[name=hOut]:checked').value,pi=+$('#hPart').value,mode=out==='clip'?'clip':B.querySelector('[name=hMode]:checked').value;
+  const r=harmMake(key,fit,pi,mode),notes=r.out.filter(i=>i.k==='note');if(!notes.length){toast('糸に置ける音がなかったので、作りませんでした');return;}
+  const sk=r.skip?`（糸に置けない${r.skip}音は入れませんでした）`:'';
+  if(out==='clip'){const t0=Math.min(...r.out.map(i=>i.t));clip=r.out.map(i=>({...i,t:i.t-t0}));STOR.set('shamifu.clip',clip);toast(`${r.R[1]}のハモリ${notes.length}音をコピーしました。貼り付けたい所で貼り付けてください${sk}`);return;}
+  const its=selItems(),a=selBox?selBox.a:Math.min(...its.map(i=>i.t)),b=selBox?selBox.b:Math.max(...its.map(i=>i.t+i.d));
+  edit(()=>withPart(pi,()=>{if(mode==='rep')S.items=S.items.filter(i=>!((i.k==='note'||i.k==='rest'||isTieM(i))&&i.t>=a&&i.t<b));S.items.push(...r.out);}));
+  if(pi===S.pi){selBox=null;setSel(r.out.map(i=>i.id));render();}
+  toast(`${ps[pi].name}に${r.R[1]}のハモリを${notes.length}音入れました${sk}`);}
 /* 範囲選択中の時間挿入・時間削除・繰り返し記号 */
 function rangeOp(c,r){
   const len=r.b-r.a,ma=measAt(r.a),mb=measAt(r.b-1),lt=m=>`${m.i+1}小節目`;
@@ -2240,6 +2309,7 @@ function clearSel(){selBox=null;select(null);}
 $('#selbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.sa,its=selItems();
   if(a==='clr'){clearSel();return;}
   if(a==='tk'){tkFromSel();return;}
+  if(a==='harm'){harmDialog();return;}
   if((a==='tins'||a==='tdel')&&selBox&&selBox.col){rangeOp(a,selBox);return;}
   if(a==='copy'||a==='cut'){doCopy(a==='cut');if(a==='cut')selBox=null;render();return;}
   if(a==='del'){doDelete();selBox=null;render();return;}
