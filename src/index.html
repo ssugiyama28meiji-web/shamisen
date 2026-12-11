@@ -1096,7 +1096,7 @@ function help(){
   <li><b>パソコン</b>：音符をドラッグすると位置と音程、両端をドラッグすると長さが変わります。空いた所を横にドラッグすると、その長さで置けます。空いた所を左クリックで長押ししてからドラッグ（または<kbd>Shift</kbd>を押しながらドラッグ）すると範囲選択、<kbd>Ctrl</kbd>+クリックで追加選択。</li>
   <li><b>スマホ</b>：音符を長押しすると赤くなり、そのまま指を動かすと上下（音程）・左右（位置）に移動します。音符の左右の端を長押しして動かすと長さが変わります。何もない所を長押ししてから指を動かすと、緑の四角で範囲選択します。</li>
   <li><b>縦列の範囲選択</b>：グリッドの上の小節番号の帯を左右にドラッグすると、その時間の範囲を全部の行まとめて選びます（帯が黒くなります）。下に出るボタンでコピー・切り取り・移動・削除ができます。</li>
-  <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。</li>
+  <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符の上で<b>右クリックを続けて2回</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、重なりは縮めます）。</li>
   <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
   <li><b>歌詞</b>：メニューの「歌詞の行を追加」で、グリッドのいちばん下に歌詞の行が出ます（3行まで）。</li>
@@ -2269,7 +2269,22 @@ gIn.addEventListener('touchend',e=>{
 });
 gIn.addEventListener('touchcancel',()=>{if(tch){clearTimeout(tch.tm);tch=null;}if(drag)cancelDrag();});
 gIn.addEventListener('click',e=>{if(skipClick){skipClick=false;return;}if(!cm.hidden)return;tapAt(gpos(e));});
-gIn.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-lastTouch<1500)return;const p=gpos(e),h=hitAt(p);if(h&&!SEL.has(h.id)){SEL=new Set(h.k==='note'?tieIds(h):[h.id]);sel=h.id;selBox=null;render();}else if(!h&&!selBox&&SEL.size){SEL.clear();sel=null;sheetOpen=false;render();}openCtx(e.clientX,e.clientY,Math.floor(p.tk),rows[p.ri]);});
+/* 音符の上で右クリックを続けて2回：同じ糸の次の音まで長さを合わせる。すき間があれば伸ばし（次の音が同じ小節か隣の小節にあるときだけ）、重なっていれば縮める。
+   タイでつながった音は、最後の音の長さを変える */
+function fitToNext(h){
+  const g=tieGroup(h).notes,gs=new Set(g),last=g[g.length-1],end=last.t+last.d;
+  const nx=S.items.filter(i=>i.k==='note'&&i.s===h.s&&!gs.has(i)&&i.t>g[0].t).sort((a,b)=>a.t-b.t)[0];
+  if(!nx){toast('同じ糸で、このあとに音がありません');return;}
+  if(nx.t<=last.t){toast('タイでつながった音の途中に、同じ糸の音が重なっています');return;}
+  if(nx.t===end){toast('もう同じ糸の次の音までの長さです');return;}
+  if(last.tu){toast('連符の長さは変えられません');return;}
+  if(nx.t>end&&measAt(nx.t).i-measAt(last.t).i>1){toast('同じ糸の次の音が離れているので伸ばしませんでした（同じ小節か隣の小節まで）');return;}
+  setDur(last,nx.t-last.t);toast(nx.t>end?'同じ糸の次の音まで伸ばしました':'同じ糸の次の音と重ならないように縮めました');}
+let rc2=null;
+gIn.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-lastTouch<1500)return;const p=gpos(e),h=hitAt(p);
+  if(h&&h.k==='note'){const now=Date.now();if(rc2&&rc2.id===h.id&&now-rc2.at<500){rc2=null;closeCtx();fitToNext(h);return;}rc2={id:h.id,at:now};}else rc2=null;
+  /* 2回目は、1回目で開いたメニューの上に当たることが多い */
+  if(!cm.__rc2){cm.__rc2=true;cm.addEventListener('contextmenu',ev=>{ev.preventDefault();if(rc2&&Date.now()-rc2.at<500){const n=S.items.find(i=>i.id===rc2.id);rc2=null;closeCtx();if(n)fitToNext(n);}});}if(h&&!SEL.has(h.id)){SEL=new Set(h.k==='note'?tieIds(h):[h.id]);sel=h.id;selBox=null;render();}else if(!h&&!selBox&&SEL.size){SEL.clear();sel=null;sheetOpen=false;render();}openCtx(e.clientX,e.clientY,Math.floor(p.tk),rows[p.ri]);});
 
 /* 上の小節番号の帯（ルーラー）をドラッグ → その間の縦列をすべて選ぶ */
 const strip=$('#strip');let rdrag=null,skipSClick=false;
