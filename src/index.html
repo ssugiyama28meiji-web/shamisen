@@ -2289,8 +2289,9 @@ strip.addEventListener('click',e=>{
   const y=(yr-yo)/k-4;
   for(const it of S.items){if(tk<it.t||tk>=it.t+Math.max(it.d,60))continue;
     const iy=it.k==='note'?LY[it.s]:it.k==='rest'?LY[1]:it.k==='lyr'?(it.ln===0?164:999):it.k==='cmt'?11:it.k==='mark'?(it.type==='box'?999:it.type==='tie'?(it.ts?LY[it.ts[0]]+(it.tdir==='d'?12:-12):it.tdir==='d'?140:44):it.type==='sec'?11:30):999;
-    const dd=Math.abs(iy-y);if(dd<bd){bd=dd;best=it;}}
-  if(best&&bd<24){selBox=null;select(best.id,true,e.ctrlKey||e.metaKey);}else if(SEL.size||selBox)clearSel();
+    const dy=Math.abs(iy-y),dx=Math.abs(x-(it.t+Math.min(it.d,60)/2)*px())/k,sc=dy+dx; /* 同じ糸で隣り合う音は、押した所に字の中心が近い方 */
+    if(dy<24&&sc<bd){bd=sc;best=it;}}
+  if(best){selBox=null;select(best.id,true,e.ctrlKey||e.metaKey);}else if(SEL.size||selBox)clearSel();
 });
 
 /* ---------- 設定シート ---------- */
