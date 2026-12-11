@@ -95,6 +95,7 @@ select.pb{text-align:center;text-align-last:center;cursor:pointer;font-size:12.5
 .pi{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
 .fld input.trng{display:block;width:100%;margin:12px 0 4px;accent-color:var(--acc);height:28px;min-height:0;border:0;padding:0;background:none}
 .pi select{flex:1;height:34px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);font-size:16px;padding:0 4px}
+.secc{fill:#a98314;opacity:.16;pointer-events:none}.secpin{position:absolute;pointer-events:none;z-index:1;font-size:12px;font-weight:700;color:#a98314;opacity:.6;white-space:nowrap;padding:0 4px}.secpinS{position:absolute;pointer-events:none;z-index:2;box-sizing:border-box;border:1.8px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;text-align:center;padding:0 5px;white-space:nowrap;opacity:.85}
 .strip{overflow:hidden;border-bottom:1px solid var(--edge);background:var(--bg);position:relative;cursor:pointer}
 .lab{overflow:hidden;border-right:1px solid var(--edge);background:var(--bg);touch-action:none}
 .inner{position:relative;will-change:transform}
@@ -605,7 +606,23 @@ const rowCls=r=>r.k==='note'?(r.p%2?'ra':'rb'):r.k==='rest'?'rr':r.k==='lyr'?'rl
 let VW={a:0,b:0};
 function viewWin(){const g=$('#grid'),p=px(),cw=Math.max(400,g.clientWidth||1200),sl=g.scrollLeft,E=endT();
   const a=measAt(Math.max(0,(sl-cw)/p)).t,mb=measAt(Math.min(E,(sl+2*cw)/p));return{a,b:Math.min(E,mb.t+mb.len)};}
-function renderView(){renderGpl();VW=viewWin();renderGrid();renderStrip();}
+function renderView(){renderGpl();VW=viewWin();renderGrid();renderStrip();pinSec();}
+/* セクション名を右へスクロールしても見えるように: 名前が画面の左へ出たら、上の譜面は左端に枠つきで、グリッドのセクション名の行は左端に薄く出す（次のセクションが来たら押し出す） */
+function pinSec(){
+  const g=$('#grid'),sl=g.scrollLeft,p=px(),L=S.items.filter(isSec).sort((a,b)=>a.t-b.t),ri=rmap.get('sec');
+  let gp=$('#secPinG'),sp=$('#secPinS');
+  if(!gp){gp=document.createElement('div');gp.id='secPinG';gp.className='secpin';$('#gIn').appendChild(gp);}
+  if(!sp){sp=document.createElement('div');sp.id='secPinS';sp.className='secpinS';$('#strip').appendChild(sp);}
+  let ci=-1;for(let i=0;i<L.length;i++)if(L[i].t*p<sl)ci=i;
+  const c=L[ci],nx=L[ci+1];
+  /* 上の譜面 */
+  const multi=GHOST&&S.parts.length>1,cb=multi?SB.find(b=>b.pi===S.pi):null,k=cb?cb.k:1,lab=multi?$('#sLab .stl.cur'):null;
+  if(!c||(multi&&!cb))sp.hidden=true;else{sp.hidden=false;sp.textContent=c.text;Object.assign(sp.style,{fontSize:15*k+'px',height:22*k+'px',lineHeight:(22*k-3.6)+'px',minWidth:22*k+'px',top:(cb?cb.y+4*k+(lab?lab.offsetHeight+2:0):4)+'px'});
+    const x0=4,w=sp.offsetWidth,x=nx?Math.min(x0,nx.t*p-sl-w-6):x0;sp.style.left=x+'px';sp.hidden=x+w<0;}
+  /* グリッドのセクション名の行 */
+  if(!c||ri==null||(c.t+c.d)*p>sl+4)gp.hidden=true;else{gp.hidden=false;gp.textContent=c.text;Object.assign(gp.style,{top:ri*rh+'px',height:rh+'px',lineHeight:rh+'px'});
+    const w=gp.offsetWidth,x=nx?Math.min(sl+4,nx.t*p-w-6):sl+4;gp.style.left=x+'px';gp.hidden=x+w<(c.t+c.d)*p;}
+}
 function renderGrid(){
   const p=px(),W=endT()*p,H=rows.length*rh,A=VW.a,B=VW.b,xa=A*p,xw=(B-A)*p;
   let bg='',hp='',hg='',v1='',v2='',v3='',its='';
@@ -616,6 +633,8 @@ function renderGrid(){
   {let cl='';for(const c of new Set(chordComp().ch.values())){const t=c[0].t;if(t>=B||t+c[0].d<=A)continue;const ys=c.map(n=>rmap.get(rkey(n))).filter(v=>v!=null);if(ys.length<2)continue;
     const x=t*p+7;cl+=`M${x} ${Math.min(...ys)*rh+rh/2}V${Math.max(...ys)*rh+rh/2}`;}
     its+=`<path class="chl" d="${cl}"/>`;} /* 和音：3つの音を縦の線でつなぐ */
+  {const ri=rmap.get('sec'),L=S.items.filter(isSec).sort((a,b)=>a.t-b.t),E=endT();if(ri!=null)L.forEach((c,i)=>{const a=c.t+c.d,b=i+1<L.length?L[i+1].t:E;if(b<=a||b<=A||a>=B)return;
+    its+=`<rect class="secc" x="${a*p+1}" y="${ri*rh+3}" width="${Math.max(0,(b-a)*p-2)}" height="${Math.max(2,rh-6)}" rx="4"/>`;});} /* セクションの続き: 次のセクション名まで薄い帯 */
   for(const it of S.items){if(it.t>=B||it.t+Math.max(it.d,1)<=A)continue;const ri=rmap.get(rkey(it));if(ri==null)continue;const x=it.t*p,y=ri*rh,w=it.d*p;
     if(it.k==='cmt'){const r=Math.max(4,Math.min(COL*p/2,rh/2)-2);its+=`<g class="it cmt${SEL.has(it.id)?' sel':''}"><circle cx="${x+COL*p/2}" cy="${y+rh/2}" r="${r}"/><title>${esc(it.text||'')}</title></g>`;continue;} /* コメントは16分の大きさの丸（長さは変えられない） */
     const ln=ML.get(it.id);if(ln&&ln.n>1){ /* 重なった記号は、記号の行の高さを等分して並べる */
@@ -2250,7 +2269,7 @@ async function exportPNG(){
 /* ---------- グリッド操作（タップ・ドラッグ・右クリック） ---------- */
 const grid=$('#grid'),gIn=$('#gIn');
 let vwRaf=0;
-grid.addEventListener('scroll',()=>{placeSheet();placeSelbar();$('#sIn').style.transform=`translateX(${-grid.scrollLeft}px)`;$('#lIn').style.transform=`translateY(${-grid.scrollTop}px)`;
+grid.addEventListener('scroll',()=>{placeSheet();placeSelbar();pinSec();$('#sIn').style.transform=`translateX(${-grid.scrollLeft}px)`;$('#lIn').style.transform=`translateY(${-grid.scrollTop}px)`;
   const p=px(),sl=grid.scrollLeft,cw=grid.clientWidth,E=endT();
   if(!vwRaf&&((VW.a>0&&sl<VW.a*p+cw*0.4)||(VW.b<E&&sl+cw>VW.b*p-cw*0.4)))vwRaf=requestAnimationFrame(()=>{vwRaf=0;renderView();});},{passive:true});
 $('#strip').addEventListener('wheel',e=>{const st=$('#strip');if(st.classList.contains('multi')&&st.scrollHeight>st.clientHeight+2&&!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX))return;grid.scrollLeft+=e.deltaX||e.deltaY;e.preventDefault();},{passive:false});
