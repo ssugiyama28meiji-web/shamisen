@@ -163,6 +163,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 @media(min-width:900px){.sheet{right:16px;bottom:16px;width:350px;max-height:calc(100% - 96px);border-radius:16px}.sheet.left{right:auto;left:16px}}
 @media(max-width:899px){.sheet{left:0;right:0;bottom:0;max-height:46vh;border-radius:16px 16px 0 0}}
 .hmk .lb{font-size:13px;font-weight:700;margin:10px 0 6px}.hmk .lb small{font-weight:400;color:var(--mut);margin-left:4px}.hmk .hrel button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.cdk textarea{width:100%;font-size:14px;font-family:inherit;resize:vertical}.cdrow{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;flex-wrap:wrap}.cdrow select{font-size:13px;padding:4px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:var(--ink)}.cdhi{margin-top:6px}.cdtab{margin-bottom:6px}.cdkey{color:var(--mut)}
 .hinfo{font-size:12.5px;line-height:1.6;background:var(--panel,#f3f5fa);border-radius:10px;padding:8px 10px;margin:8px 0;min-height:3em}.hwarn{color:#c8382b}
 .hmk .chk{display:flex;align-items:center;gap:6px;font-size:13px;margin:4px 0}.hsub{margin:2px 0 6px 24px}.hsub select{font-size:13px;padding:4px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:var(--ink);margin-bottom:2px}
 .modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:50;padding:16px}
@@ -245,7 +246,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="grid" id="grid"><div id="gIn"><svg id="gSvg"></svg><div class="ph" id="phG"></div></div></div>
 </main>
 
-<div class="selbar" id="selbar" hidden><b id="selN"></b><div class="sg"><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button></div><div class="sg"><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button></div><div class="sg" id="selT" hidden><button data-sa="tins" title="選んだ列の長さだけ、空の時間を挿入（うしろの音符はうしろにずれます）">時間挿入</button><button data-sa="tdel" title="選んだ列の時間を削除（うしろの音符は前に詰まります）">時間削除</button></div><div class="sg"><button data-sa="harm" title="選んだ音にハモる音を作って、コピーするかパートに入れる">ハモリ作成</button><button data-sa="tk" title="選んだ音を手付として保存">手付に追加</button><button data-sa="del" class="sdel">削除</button><button data-sa="clr" title="選択をやめて閉じる">閉じる</button></div></div>
+<div class="selbar" id="selbar" hidden><b id="selN"></b><div class="sg"><button data-sa="copy">コピー</button><button data-sa="cut">切り取り</button><button data-sa="paste">貼り付け</button></div><div class="sg"><button data-sa="l" aria-label="左へ">←</button><button data-sa="r" aria-label="右へ">→</button><button data-sa="u" aria-label="上へ（音を高く）">↑</button><button data-sa="d" aria-label="下へ（音を低く）">↓</button></div><div class="sg" id="selT" hidden><button data-sa="tins" title="選んだ列の長さだけ、空の時間を挿入（うしろの音符はうしろにずれます）">時間挿入</button><button data-sa="tdel" title="選んだ列の時間を削除（うしろの音符は前に詰まります）">時間削除</button></div><div class="sg"><button data-sa="harm" title="選んだ音にハモる音を作って、コピーするかパートに入れる">ハモリ作成</button><button data-sa="chd" title="コード進行を貼り付けて、三味線で弾ける音にして入れる（選んだ範囲の頭から）">コード入力</button><button data-sa="tk" title="選んだ音を手付として保存">手付に追加</button><button data-sa="del" class="sdel">削除</button><button data-sa="clr" title="選択をやめて閉じる">閉じる</button></div></div>
 <div class="tkpop" id="tkSug" hidden><span id="tkSugT"></span><button id="tkSugY" class="pri">付ける</button><button id="tkSugN">しない</button></div>
 <div class="tkpop" id="tkBar" hidden><span id="tkBarT"></span><button id="tkBarS" class="pri">保存して戻る</button><button id="tkBarQ">やめる</button></div>
 <aside class="sheet" id="sheet" hidden aria-label="選択中の項目の設定">
@@ -1180,6 +1181,7 @@ function help(){
   <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符を<b>ダブルクリック</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、間に休符があれば休符の手前まで。重なりは縮めます）。休符をダブルクリックすると、次の音（どの糸でも）か次の休符まで長さを合わせます。</li>
   <li>一・二・三の糸の音を<b>同じ位置・同じ長さ</b>で入れると（000 や 030 など）、自動で<b>和音</b>になり、縦の線でつながります。和音はまとめて選ばれ、まとめて動き、1つの長さを変えるとほかの音も同じ長さになります（上下に動かすと、糸はそのままで3音とも同じだけ高く・低くなります）。設定の「和音を解除」で1音ずつに戻せます。</li>
     <li>範囲を選んで<b>「ハモリ作成」</b>（下の選択中のバー、または右クリックのメニュー）を押すと、選んだ音にハモる音（3度上・6度下・5度上など）を作れます。作った音はコピーするか、好きなパートの同じ列にそのまま入れられます。関係のボタンを長押しすると、どんな関係かの説明と、できる音の例が出ます。</li>
+    <li><b>「コード入力」</b>（選択中のバー、または右クリックのメニュー）で、コード譜のサイトなどからコピーしたコード進行（例：<code>| C G | Am F |</code>）を貼り付けると、三味線で弾ける形（3音・2音・根音だけ）に直して、コピーしたりパートに入れたりできます。<code>|</code>で小節を区切ると、1小節に書いたコードの数で長さを分けます。「開放弦を多く使う」を選ぶと、0のツボを優先します。曲の調からおすすめの調律も出ます。</li>
   <li><b>ユニゾン編集</b>：「他パート」で並べたとき、左の一覧の「ユニゾン編集」を押すと、編集中のパートに入れた音・演奏技法・記号がパート一覧に出る「編集」で選んだパートにも同じように入ります。変える・消すのは、相手に同じ音がある所だけです。元に戻すは両方いっしょに戻ります。</li>
   <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
@@ -1278,7 +1280,7 @@ function openCtx(cx,cy,t,row){
   ctx={t,row,range};cursorT=t;
   const I=(a,l,k,en=true)=>`<button data-c="${a}" ${en?'':'disabled'}><span>${l}</span><kbd>${k||''}</kbd></button>`;
   cm.innerHTML=I('cut','切り取り(T)','Ctrl+X',has)+I('copy','コピー(C)','Ctrl+C',has)+I('paste','貼り付け(P)','Ctrl+V',!!(clip&&clip.length))+I('del','削除(D)','Del',has)+'<hr>'+
-    I('hmk','ハモリ作成…','',has&&selItems().some(i=>i.k==='note'))+I('tks','手付として保存…','',has&&selItems().some(i=>i.k==='note'))+`<div class="sub"><button data-c="tkm" aria-haspopup="true"><span>手付を呼び出す</span><kbd>›</kbd></button><div class="subm" hidden>${TK.length?TK.slice(0,15).map((k,i)=>`<button data-c="tk${i}"><span>${esc(k.name)}</span><kbd></kbd></button>`).join(''):'<button disabled><span>保存した手付はありません</span><kbd></kbd></button>'}<button data-c="tkl"><span>自分の手付の一覧…</span><kbd></kbd></button></div></div><hr>`+
+    I('hmk','ハモリ作成…','',has&&selItems().some(i=>i.k==='note'))+I('chd','コード入力…','')+I('tks','手付として保存…','',has&&selItems().some(i=>i.k==='note'))+`<div class="sub"><button data-c="tkm" aria-haspopup="true"><span>手付を呼び出す</span><kbd>›</kbd></button><div class="subm" hidden>${TK.length?TK.slice(0,15).map((k,i)=>`<button data-c="tk${i}"><span>${esc(k.name)}</span><kbd></kbd></button>`).join(''):'<button disabled><span>保存した手付はありません</span><kbd></kbd></button>'}<button data-c="tkl"><span>自分の手付の一覧…</span><kbd></kbd></button></div></div><hr>`+
     I('tins','時間挿入(N)','',!!range)+I('tdel','時間削除(L)','',!!range)+'<hr>'+
     I('tsi','拍子挿入','',empty&&m.i>0&&!evAt('ts',m.t))+I('tsm','拍子修正','',empty)+I('tsd','拍子削除','',empty&&!!evAt('ts',m.t))+
     I('tpi','テンポ挿入','',empty&&p>0&&!evAt('tempo',p))+I('tpm','テンポ修正','',empty)+I('tpd','テンポ削除','',empty&&inM)+'<hr>'+
@@ -1295,6 +1297,7 @@ cm.addEventListener('click',e=>{
   if(c==='tup'||c==='tkm'){const sb=b.closest('.sub');showSub(sb);sb.querySelector('.subm button:not([disabled])').focus();return;}
   closeCtx();
   if(c==='hmk'){harmDialog();return;}
+  if(c==='chd'){chordDialog(range?range.a:t);return;}
   if(c==='tks'){tkFromSel();return;}if(c==='tkl'){tkList();return;}if(/^tk\d+$/.test(c)){const k=TK[+c.slice(2)];if(k)tkInsert(k,t);return;}
   if(c.startsWith('tu')){const[,tu,nom]=TUPS[+c.slice(2)];insertTuplet(t,row,tu,nom);return;}
   if(range&&(c==='tins'||c==='tdel'||c==='rpi')){rangeOp(c,range);return;}
@@ -1366,6 +1369,115 @@ async function harmDialog(){
   edit(()=>withPart(pi,()=>{if(mode==='rep')S.items=S.items.filter(i=>!((i.k==='note'||i.k==='rest'||isTieM(i))&&i.t>=a&&i.t<b));S.items.push(...r.out);}));
   if(pi===S.pi){selBox=null;setSel(r.out.map(i=>i.id));render();}
   toast(`${ps[pi].name}に${r.R[1]}のハモリを${notes.length}音入れました${sk}`);}
+/* ---------- コード入力：コード進行（C G Am F …）を貼り付けると、三味線で弾ける音に直してパートに入れる ---------- */
+const NPC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+/* コード名 → 根音・3度・5度・色の音（7度・6度・9度）・ベース（分数コード）。読めなければ null */
+function parseChord(tok){
+  const t=tok.normalize('NFKC').replace(/♯/g,'#').replace(/♭/g,'b').replace(/[()]/g,'').replace(/on([A-G])/,'/$1');
+  const m=t.match(/^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/);if(!m)return null;
+  const pc=(l,a)=>(NPC[l]+(a==='#'?1:a==='b'?-1:0)+12)%12,r=pc(m[1],m[2]),q=m[3],bass=m[4]?pc(m[4],m[5]):null;
+  if(q&&!/^(m|min|maj|M|dim|aug|sus|add|\+|-|°|ø|△|[0-9#b])/.test(q))return null;
+  let th=4,fi=7;const qa=q.replace(/add\d+/g,'');
+  if(/^(m(?!aj)|min|-(?!5))/.test(q))th=3;
+  if(/sus2/.test(q))th=2;else if(/sus/.test(q))th=5;
+  if(/^5$/.test(q))th=null;
+  if(/dim|°/.test(q)){th=3;fi=6;}
+  if(/ø|m7-5|m7b5/.test(q)){th=3;fi=6;}
+  if(/aug|^\+|#5|\+5/.test(q))fi=8;
+  if(/(^|[^m])-5|b5/.test(q)&&!/m7-5|m7b5/.test(q))fi=6;
+  const col=[];
+  if(/maj7|M7|△|maj9|M9|maj13|M13/.test(q))col.push(11);else if(/dim7|°7/.test(q))col.push(9);else if(/7|9|11|13/.test(qa.replace(/6/g,'')))col.push(10);
+  if(/6/.test(qa))col.push(9);
+  if(/b9/.test(q))col.push(1);else if(/#9/.test(q))col.push(3);else if(/9|add2/.test(q))col.push(2);
+  const P=x=>(r+x)%12;
+  return{name:tok,root:r,third:th==null?null:P(th),fifth:P(fi),cols:col.map(P),bass};}
+/* コード1つの押さえ方を選ぶ（パート pi の、位置 t の調律で）。o.n: 3=3音 2=根音と5度 1=根音だけ / o.open: 開放弦を多く使う / o.hi: 根音だけのとき高めの音 / prev: 前のコードの押さえ方 */
+function voiceChord(c,o,pi,t,prev){return withPart(pi,()=>{
+  const op=[0,1,2].map(s=>midiOf(s,0,t)),FM=15,bs=c.bass??c.root,low=o.n===1?bs:c.root;
+  const want=o.n===1?new Set([low]):o.n===2?new Set([c.root,c.fifth]):new Set([c.root,c.third,c.fifth,...c.cols].filter(x=>x!=null));
+  const cand=s=>{const a=[];for(let f=0;f<=FM;f++){const m=op[s]+f;if(want.has(m%12))a.push({s,f,m,pc:m%12});}return a;};
+  const C=[0,1,2].map(cand);
+  const sc=v=>{let x=0;const P=new Set(v.map(n=>n.pc));
+    if(P.has(o.n===1?low:c.root))x+=100;
+    if(o.n===3){if(c.third!=null&&P.has(c.third))x+=40;if(c.cols.length&&P.has(c.cols[0]))x+=30;if(P.has(c.fifth))x+=15;x-=25*(v.length-P.size);}
+    if(o.n===2&&!(P.has(c.root)&&P.has(c.fifth)))x-=200;
+    const lo=v.reduce((a,n)=>n.m<a.m?n:a);if(o.n>1&&lo.pc===bs)x+=c.bass!=null?30:12;
+    const fr=v.filter(n=>n.f>0).map(n=>n.f);
+    if(fr.length){const sp=Math.max(...fr)-Math.min(...fr);x-=2*sp+6*Math.max(0,sp-4);x-=fr.reduce((a,f)=>a+(f<=7?0.8*f:5.6+(f-7)*2.5),0);} /* 押さえる勘所が高いほど・離れているほど弾きにくい */
+    x+=(v.length-fr.length)*(o.open?9:2); /* 開放弦 */
+    if(o.n===1)x-=o.hi?Math.abs(v[0].m-(op[2]+5))*2:(v[0].m-op[0])*1.5;
+    if(prev&&prev.length)for(const n of v){const q=prev.find(p=>p.s===n.s);x-=(o.open?0.4:1)*(q?Math.abs(q.f-n.f):3);}
+    return x;};
+  let best=null,bs2=-1e9;const tryV=v=>{const x=sc(v);if(x>bs2){bs2=x;best=v;}};
+  if(o.n===1)for(const s of[0,1,2])for(const a of C[s])tryV([a]);
+  else if(o.n===2){for(const[s1,s2]of[[0,1],[0,2],[1,2]])for(const a of C[s1])for(const b of C[s2])if(a.pc!==b.pc)tryV([a,b]);}
+  else for(const a of C[0])for(const b of C[1])for(const d of C[2])tryV([a,b,d]);
+  return best;});}
+/* 貼り付けた文字 → [{t,d,c(コード or null=休み)}]。| があれば小節ごと（1小節に複数あれば等分）、無ければ1つのコードを len の長さで */
+function parseProg(txt,t0,len){
+  const out=[],bad=[],norm=txt.normalize('NFKC').replace(/｜/g,'|'),bars=norm.includes('|');let t=t0,last=null;
+  const one=tok=>{if(/^(N\.?C\.?|-|休)$/i.test(tok))return'nc';if(tok==='%')return last;const c=parseChord(tok);if(!c)bad.push(tok);return c;};
+  if(bars){let segs=norm.split('|').map(x=>x.trim());while(segs.length&&!segs[0])segs.shift();while(segs.length&&!segs[segs.length-1])segs.pop();
+    let m=measAt(t0);t=m.t;
+    for(const sg of segs){const toks=sg.split(/\s+/).filter(Boolean).map(one).filter(x=>x!==null&&x!==undefined);const L=measAt(t).len;
+      const list=toks.length?toks:[last??'nc'];const k=list.length,step=Math.max(COL,Math.floor(L/k/COL)*COL);
+      list.forEach((c,i)=>{const a=t+i*step,b=i===k-1?t+L:a+step;out.push({t:a,d:b-a,c:c==='nc'?null:c});if(c!=='nc')last=c;});t+=L;}}
+  else for(const tok of norm.split(/\s+/).filter(Boolean)){const c=one(tok);if(c===null||c===undefined)continue;const d=len==='m'?measAt(t).len:+len;out.push({t,d,c:c==='nc'?null:c});if(c!=='nc')last=c;t+=d;}
+  return{out,bad};}
+/* 曲の中心の音（主音）の見当：根音の長さ＋最初と最後のコード */
+/* 曲の中心の音（主音）の見当：コードの音の長さを、長調・短調の音階の重み（Krumhansl）と比べる。最初と最後のコードの根音も少し重く */
+const KMAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],KMIN=[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+function progKey(pr){const w=new Array(12).fill(0),cs=pr.filter(x=>x.c);
+  for(const x of cs){w[x.c.root]+=x.d*1.5;for(const q of[x.c.third,x.c.fifth,...x.c.cols])if(q!=null)w[q]+=x.d;}
+  if(cs.length){w[cs[0].c.root]+=240;w[cs[cs.length-1].c.root]+=240;}
+  let best=0,bv=-1e9;for(let k=0;k<12;k++)for(const P of[KMAJ,KMIN]){let v=0;for(let i=0;i<12;i++)v+=w[i]*P[(i-k+12)%12];if(v>bv){bv=v;best=k;}}return best;}
+function chordMake(pr,o,pi,rhythm,mode){
+  const out=[];let prev=null;const vs=[];
+  for(const x of pr){if(!x.c){if(mode==='rep'||mode==='clip')out.push({id:uid(),k:'rest',t:x.t,d:x.d,red:false,tu:0});vs.push(null);continue;}
+    const v=voiceChord(x.c,o,pi,x.t,prev);vs.push(v);if(!v)continue;prev=v;
+    const u=rhythm==='full'?x.d:+rhythm;for(let a=x.t;a<x.t+x.d;a+=u){const d=Math.min(u,x.t+x.d-a);for(const n of v)out.push({id:uid(),k:'note',t:a,d,s:n.s,f:n.f,tech:'',fin:0,bachi:'mae',red:false,tu:0});}}
+  return{out,vs};}
+async function chordDialog(t0){
+  t0=Math.max(0,Math.round((t0||0)/COL)*COL);const ps=S.parts;
+  const html=`<div class="hmk cdk"><div class="lb">コード進行<small>（コード譜からコピーして貼り付け。｜で小節を区切ると小節ごとに入ります）</small></div>
+    <textarea class="txt" id="cdIn" rows="4" placeholder="例）| C | G | Am | F |&#10;| Dm7 G7 | C |"></textarea>
+    <div class="cdrow"><span>小節線がないとき 1つのコード</span><select id="cdLen"><option value="m">1小節</option><option value="240">2拍</option><option value="120">1拍</option></select></div>
+    <div class="lb">音の数</div><div class="chips" id="cdN"><button type="button" data-v="3" aria-pressed="true">3音</button><button type="button" data-v="2" aria-pressed="false">2音（根音＋5度）</button><button type="button" data-v="1" aria-pressed="false">根音だけ</button></div>
+    <div class="chips cdhi" id="cdHi" hidden><button type="button" data-v="0" aria-pressed="true">根音を低めの音で</button><button type="button" data-v="1" aria-pressed="false">根音を高めの音で</button></div>
+    <div class="lb">押さえ方</div><div class="chips" id="cdOp"><button type="button" data-v="0" aria-pressed="true">押さえやすさ優先（指の移動が少ない）</button><button type="button" data-v="1" aria-pressed="false">開放弦を多く使う</button></div>
+    <div class="cdrow"><span>リズム</span><select id="cdRh"><option value="full">コードの長さいっぱい</option><option value="240">2分音符ずつ</option><option value="120">4分音符ずつ</option><option value="60">8分音符ずつ</option></select></div>
+    <div class="hinfo" id="cdInfo">コード進行を貼り付けると、ここに三味線での押さえ方が出ます。</div>
+    <div class="lb">作った音を<small>（${measAt(t0).i+1}小節目から）</small></div>
+    <label class="chk"><input type="radio" name="hOut" value="part" checked> パートに入れる</label>
+    <div class="hsub"><select id="hPart">${ps.map((p,i)=>`<option value="${i}"${i===S.pi?' selected':''}>${esc(p.name)}${i===S.pi?'（編集中）':''}</option>`).join('')}</select>
+      <label class="chk"><input type="radio" name="hMode" value="rep" checked> 入れる範囲の今ある音を消して入れる</label>
+      <label class="chk"><input type="radio" name="hMode" value="add"> 今ある音に足す</label>
+      <label class="chk" id="cdTunL" hidden><input type="checkbox" id="cdTun"> <span id="cdTunT"></span></label></div>
+    <label class="chk"><input type="radio" name="hOut" value="clip"> コピーする（あとで好きな所に貼り付け）</label></div>`;
+  const B=$('#mB'),pv=id=>+B.querySelector(`#${id} [aria-pressed=true]`).dataset.v;
+  const opts=()=>({n:pv('cdN'),open:!!pv('cdOp'),hi:!!pv('cdHi')});
+  const sugg=pr=>{const pi=+$("#hPart").value,tn=ps[pi].tun,key=progKey(pr.out),o0=offsOf(tn)[0];const b=((key-45-o0)%12+12)%12;return{key,b,cur:tn.base,tn};};
+  const upd=()=>{$('#cdHi').hidden=pv('cdN')!==1;const pr=parseProg($('#cdIn').value,t0,$('#cdLen').value),info=$('#cdInfo');
+    if(!pr.out.length){info.innerHTML=pr.bad.length?`<span class="hwarn">コード名として読めませんでした：${esc(pr.bad.slice(0,5).join(' '))}</span>`:'コード進行を貼り付けると、ここに三味線での押さえ方が出ます。';$('#cdTunL').hidden=true;return;}
+    const pi=+$('#hPart').value,g=sugg(pr),chk=$('#cdTun').checked&&g.b!==g.cur&&B.querySelector('[name=hOut]:checked').value==='part',keep=ps[pi].tun.base;
+    if(chk)ps[pi].tun.base=g.b;let r;try{r=chordMake(pr.out,opts(),pi,'full','clip');}finally{ps[pi].tun.base=keep;} /* 調律を変える場合は、変えたあとの押さえ方を見せる */
+    const seen=new Set(),rows=[];
+    pr.out.forEach((x,i)=>{if(!x.c||seen.has(x.c.name)||rows.length>=12)return;seen.add(x.c.name);const v=r.vs[i];rows.push(`<b>${esc(x.c.name)}</b>：${v?v.slice().sort((a,b)=>a.s-b.s).map(n=>'一二三'[n.s]+FRET[n.f]).join(' '):'<span class="hwarn">置けません</span>'}`);});
+    const tt=withPart(pi,()=>tunText(g.tn)),nt=withPart(pi,()=>tunText({...g.tn,base:g.b}));
+    info.innerHTML=`<div class="cdtab">${chk?`<small>（${esc(nt.split('（')[0])}で弾く場合）</small><br>`:''}${rows.join('<br>')}</div>`+`<div class="cdkey">この進行の中心の音は <b>${NN[g.key]}</b> のようです。${g.b===g.cur?`今の調律（${esc(tt)}）は一の糸の開放がちょうど ${NN[g.key]} です。`:`一の糸の開放を ${NN[g.key]} にするなら <b>${esc(nt)}</b> がおすすめです（今：${esc(tt)}）。`}</div>`+(pr.bad.length?`<span class="hwarn">読めなかったもの（入れません）：${esc(pr.bad.slice(0,5).join(' '))}</span>`:'');
+    $('#cdTunL').hidden=g.b===g.cur||B.querySelector('[name=hOut]:checked').value!=='part';$('#cdTunT').textContent=`${ps[pi].name}の調律を ${nt.split('（')[0]} に変えてから入れる`;};
+  const p=modal('コード入力',html,{ok:'入れる',onclick:e=>{const b=e.target.closest('.chips [data-v]');if(!b)return;b.parentElement.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));upd();},oninput:()=>upd()});
+  B.onchange=()=>upd();upd();
+  const ok=await p;B.onchange=null;if(!ok)return;
+  const pr=parseProg($('#cdIn').value,t0,$('#cdLen').value);if(!pr.out.some(x=>x.c)){toast('コード名を読み取れませんでした（例：C　Am　F　G7　Dm7　C/G）');return;}
+  const o=opts(),rh=$('#cdRh').value,out=B.querySelector('[name=hOut]:checked').value,pi=+$('#hPart').value,mode=out==='clip'?'clip':B.querySelector('[name=hMode]:checked').value;
+  const chT=out==='part'&&$('#cdTun').checked&&!$('#cdTunL').hidden,g=sugg(pr);
+  if(out==='clip'){const r=chordMake(pr.out,o,pi,rh,'clip');if(!r.out.length)return;const a=Math.min(...r.out.map(i=>i.t));clip=r.out.map(i=>({...i,t:i.t-a}));STOR.set('shamifu.clip',clip);toast(`コード${pr.out.filter(x=>x.c).length}個分の音をコピーしました。貼り付けたい所で貼り付けてください`);return;}
+  const a=pr.out[0].t,b=pr.out[pr.out.length-1].t+pr.out[pr.out.length-1].d;let n=0;
+  edit(()=>{if(chT)ps[pi].tun.base=g.b;const r=chordMake(pr.out,o,pi,rh,mode);n=r.out.filter(i=>i.k==='note').length;
+    withPart(pi,()=>{if(mode==='rep')S.items=S.items.filter(i=>!((i.k==='note'||i.k==='rest'||isTieM(i))&&i.t>=a&&i.t<b));S.items.push(...r.out);});});
+  if(pi===S.pi){selBox=null;select(null);}
+  toast(`${ps[pi].name}の${measAt(a).i+1}小節目から、コード${pr.out.filter(x=>x.c).length}個分（${n}音）を入れました${chT?'（調律も変えました）':''}${pr.bad.length?`。読めなかったもの：${pr.bad.slice(0,3).join(' ')}`:''}`);}
 /* 範囲選択中の時間挿入・時間削除・繰り返し記号 */
 function rangeOp(c,r){
   const len=r.b-r.a,ma=measAt(r.a),mb=measAt(r.b-1),lt=m=>`${m.i+1}小節目`;
@@ -2288,7 +2400,7 @@ function drawSelBox(live){const b=selBox;mq.hidden=rq.hidden=!b;mq.classList.tog
   const bar=$('#selbar'),show=!live&&(!!b||selUnits()>1);bar.hidden=!show;if(!show)return;
   const col=!!(b&&b.col);$('#selT').hidden=!col;
   $('#selN').textContent=col?`${selUnits()}個を選択中（${rangeLen(b.a,b.b)}）`:`${selUnits()}個を選択中`;
-  bar.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.sa==='paste'?(!clip||!clip.length):x.dataset.sa==='tk'?!selItems().some(i=>i.k==='note'):x.dataset.sa==='tins'||x.dataset.sa==='tdel'?!col:x.dataset.sa!=='clr'&&!SEL.size);}
+  bar.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.sa==='paste'?(!clip||!clip.length):x.dataset.sa==='tk'||x.dataset.sa==='harm'?!selItems().some(i=>i.k==='note'):x.dataset.sa==='chd'?false:x.dataset.sa==='tins'||x.dataset.sa==='tdel'?!col:x.dataset.sa!=='clr'&&!SEL.size);}
 /* 列の範囲の長さを言葉で（小節の頭から頭までなら「〇小節」、ほかは拍・16分） */
 function rangeLen(a,b){const ma=measAt(a);if(ma.t===a){let k=0,t=a;while(t<b){const m=measAt(t);if(m.t!==t)break;t+=m.len;k++;}if(t===b)return `${k}小節分`;}
   const n=b-a;return n%TQ===0?`${n/TQ}拍分`:`16分音符${Math.round(n/30)}個分`;}
@@ -2297,6 +2409,7 @@ $('#selbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a
   if(a==='clr'){clearSel();return;}
   if(a==='tk'){tkFromSel();return;}
   if(a==='harm'){harmDialog();return;}
+  if(a==='chd'){chordDialog(selBox?selBox.a:its.length?Math.min(...its.map(i=>i.t)):cursorT);return;}
   if((a==='tins'||a==='tdel')&&selBox&&selBox.col){rangeOp(a,selBox);return;}
   if(a==='copy'||a==='cut'){doCopy(a==='cut');if(a==='cut')selBox=null;render();return;}
   if(a==='del'){doDelete();selBox=null;render();return;}
