@@ -128,7 +128,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .cm button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:32px;border:0;background:none;padding:0 12px;border-radius:5px;font-size:14px;text-align:left}
 .cm button:hover:not(:disabled),.cm button:focus-visible{background:var(--panel)}
 .cm button:disabled{color:color-mix(in srgb,var(--ink) 35%,transparent);cursor:default}
-.pm{width:230px}.pm .pmh{font-size:11.5px;color:var(--mut);padding:4px 12px 2px}
+.pm{width:230px}.pm .pmck{margin:4px 0;padding:4px 12px;font-size:13px;cursor:pointer}.pm .pmh{font-size:11.5px;color:var(--mut);padding:4px 12px 2px}
 #bPlay{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .cm kbd{border:0;background:none;color:var(--mut);font-size:12px}
 .cm hr{border:0;border-top:1px solid var(--edge);margin:4px 0}
@@ -334,6 +334,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
     <div class="rsrow"><label class="fld">開始の小節<select id="rsA"></select></label><span class="rsto">〜</span><label class="fld">終了の小節<select id="rsB"></select></label></div>
     <div class="rsrow"><label class="fld">再生速度<select id="rsSpd"></select></label><label class="fld">解像度<select id="rsRes"><option value="1080">1920×1080（標準）</option><option value="720">1280×720（容量が小さい）</option></select></label></div>
     <div class="fld">音を入れるパート<div class="chips" id="rsAud" role="group" aria-label="音を入れるパート"></div></div>
+    <label class="fck"><input type="checkbox" id="rsDyn">音の強弱を譜面に合わせる（前撥・駒がけ・強弱記号で大きさを変える）</label>
     <label class="fld">動画の名前（ファイル名）<input id="rsName" maxlength="100" autocomplete="off" enterkeyhint="done"></label>
     <p class="recnote" id="rsInfo"></p>
   </div>
@@ -880,7 +881,7 @@ function oshiBuf(){
   return oshiB;
 }
 function playNote(midi,when,dur,it,vol=1){
-  if(it.red&&!it.dynFix)vol*=RED_V; /* 前撥（赤・枠の中）は小さく（強弱記号が効いている所は記号の大きさのまま） */
+  if(DYN&&it.red&&!it.dynFix)vol*=RED_V; /* 前撥（赤・枠の中）は小さく（強弱記号が効いている所は記号の大きさのまま） */
   const src=ac.createBufferSource(),g=ac.createGain(),soft=['haji','uchi','sukui'].includes(it.tech),v=(soft?0.5:0.9)*vol,end=when+Math.max(0.06,dur);
   src.buffer=pluck(midi);g.gain.setValueAtTime(v,when);g.gain.setValueAtTime(v,end);g.gain.linearRampToValueAtTime(0.0001,end+0.1);
   const pr=src.playbackRate;
@@ -953,7 +954,7 @@ function playSched(stM,endM,at0,clicks){
     for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie').sort((x,y)=>y.t-x.t)) /* 後ろのタイから: 3つ以上つながるタイも1つの音にまとめる */for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
     const dyf=mkDyn(S.items);
     const kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg),inKg=t=>kgb.some(b=>t>=b.t&&t<b.t+b.d);
-    for(const n of notes)if(!skip.has(n)){const g=dyf.gov(n.t);if(g)n.dynFix=true;all.push({n,m:midiOf(n.s,n.f,n.t),dy:dyf(n.t)*(!g&&inKg(n.t)?KG_V:1)});}
+    for(const n of notes)if(!skip.has(n)){const g=dyf.gov(n.t);if(g||!DYN)n.dynFix=true;all.push({n,m:midiOf(n.s,n.f,n.t),dy:DYN?dyf(n.t)*(!g&&inKg(n.t)?KG_V:1):1});}
   });});
   /* 同時に弾く音（和音・ほかのパート）が多いほど1音ずつを小さくして、重なった音が急に大きくなって割れないようにする */
   {const cnt=new Map();for(const x of all)cnt.set(x.n.t,(cnt.get(x.n.t)||0)+1);for(const x of all)x.dy/=Math.sqrt(cnt.get(x.n.t));}
@@ -999,7 +1000,9 @@ async function ask(title,val){const ok=await modal(title,`<input class="txt" id=
 /* 他パートの表示: 並べて表示するパート（編集中のパートはいつも出す）と、パートごとの消音。左の空いた所で切り替える */
 const ghostVis=()=>S.parts.map((p,i)=>i).filter(i=>i===S.pi||!S.parts[i].ghide);
 /* アプリの設定（この端末だけ）: お知らせの表示・画面の色 */
-const PREF=Object.assign({notice:true,theme:'auto'},STOR.get('shamifu.prefs')||{});
+const PREF=Object.assign({notice:true,theme:'auto',dyn:false},STOR.get('shamifu.prefs')||{});
+/* 音の強弱を譜面に合わせるか（前撥・駒がけ・強弱記号）。ふだんの再生は設定、動画を作るあいだは動画の設定で選んだもの。標準は合わせない（どの音も同じ大きさ） */
+let DYN=!!PREF.dyn;
 const prefSave=()=>STOR.set('shamifu.prefs',PREF),applyTheme=()=>{const r=document.documentElement;if(PREF.theme==='light'||PREF.theme==='dark')r.dataset.theme=PREF.theme;else delete r.dataset.theme;};applyTheme();
 /* important: 設定でお知らせをオフにしていても出す大事なお知らせ（できなかった・失敗・取り消し・中止・上限・注意など）。文面で見分け、文面が決まっていないエラーは呼ぶ側で true を渡す */
 const IMPRE=/(ません|ませんでした|いっぱい|取り消し|中止|までです|だけです|すぎます|だけにできます|すでにあります|選んでください|書いてから|はみ出し|あるときに|外してください|お試しください|開いてください|開けないため)/;
@@ -1007,9 +1010,10 @@ let tT=0;function toast(msg,important){if(!PREF.notice&&!important&&!IMPRE.test(
 function appSettings(){
   const th=[['auto','端末の設定に合わせる'],['light','ライト'],['dark','ダーク']];
   const html=`<label class="tkopt"><span><b>お知らせを表示する</b><small>「〇〇を編集します」などの、画面の下に少しだけ出るお知らせです。オフにしても、うまくいかなかったときや取り消し・中止などの大事なお知らせは出ます。</small></span><input type="checkbox" id="pfN" role="switch" ${PREF.notice?'checked':''}></label>`+
+    `<label class="fck" style="margin:4px 0 2px"><input type="checkbox" id="pfD" ${PREF.dyn?'checked':''}>再生の音の強弱を譜面に合わせる</label><p class="note" style="margin:0 0 6px 30px">オンにすると、前撥（赤）・駒がけ・強弱記号（クレッシェンドやpなど）で音の大きさが変わります。オフはどの音も同じ大きさです。</p>`+
     `<div class="fld" style="margin-top:14px"><b style="color:var(--ink)">画面の色</b><div class="chips" id="pfT" style="margin-top:8px">${th.map(([v,n])=>`<button data-v="${v}" aria-pressed="${PREF.theme===v}">${n}</button>`).join('')}</div></div><p class="note">この端末だけの設定です。</p>`;
   modal('アプリの設定',html,{ok:'閉じる',noCancel:true,noFocus:true,
-    oninput:e=>{if(e.target.id==='pfN'){PREF.notice=e.target.checked;prefSave();}},
+    oninput:e=>{if(e.target.id==='pfN'){PREF.notice=e.target.checked;prefSave();}if(e.target.id==='pfD'){PREF.dyn=DYN=e.target.checked;prefSave();if(pb){const t=playTick();startPlay(measAt(t).i);}}},
     onclick:e=>{const b=e.target.closest('#pfT [data-v]');if(!b)return;PREF.theme=b.dataset.v;prefSave();applyTheme();$('#pfT').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}});
 }
 
@@ -1857,7 +1861,7 @@ async function recordVideo(cfg){
   const plan=await wcPlan(),mime=plan?'video/mp4':recMime();
   if(!plan&&(!mime||!HTMLCanvasElement.prototype.captureStream)){toast('このブラウザでは動画を作れません（パソコンのChromeやSafariでお試しください）');return;}
   if(!audio()){toast('このブラウザでは音を再生できません');return;}
-  const orig=S.parts.map(p=>p.mute),spd0=SPD,restore=()=>{S.parts.forEach((p,i)=>p.mute=orig[i]);SPD=spd0;};SPD=cfg.spd||1;S.parts.forEach((p,i)=>p.mute=!cfg.aud.has(i)); /* 録画のあいだだけ、選んだパートを鳴らす */
+  const orig=S.parts.map(p=>p.mute),spd0=SPD,dyn0=DYN,restore=()=>{S.parts.forEach((p,i)=>p.mute=orig[i]);SPD=spd0;DYN=dyn0;};SPD=cfg.spd||1;DYN=!!cfg.dyn;S.parts.forEach((p,i)=>p.mute=!cfg.aud.has(i)); /* 録画のあいだだけ、選んだパートを鳴らす */
   stopPlay();if(!plan&&ac.state==='suspended')try{await ac.resume();}catch(e){}
   /* 譜面の配置は 1280×720 のまま決め、1920×1080 のときは 1.5 倍で描く（文字が細かくくっきりする） */
   const K=plan&&plan.vcH&&cfg.res===1080?1.5:1;
@@ -1932,11 +1936,11 @@ function rangeSec(a,b){const sec=timeMap();let t=0;for(const i of playOrder(a,b+
 function openRecSet(){
   if(REC)return;stopPlay();buildMeas();
   const N=Math.max(1,Math.min(contentMeas(),MS.length)),sec=timeMap(),opt=(i,e)=>`<option value="${i}">${i+1}（${e?'〜':''}${mmss(sec(MS[i].t+(e?MS[i].len:0))/SPD)}${e?'':'〜'}）</option>`;
-  RS=RS&&RS.n===N&&RS.np===S.parts.length&&RS.id===curId?RS:{n:N,np:S.parts.length,id:curId,view:'all',a:0,b:N-1,aud:null,mpl:scM,name:'',nameEd:false,spd:1,res:RS?RS.res:1080}; /* 解像度は 1920×1080 が標準（使えないブラウザでは 1280×720） */
+  RS=RS&&RS.n===N&&RS.np===S.parts.length&&RS.id===curId?RS:{n:N,np:S.parts.length,id:curId,view:'all',a:0,b:N-1,aud:null,mpl:scM,name:'',nameEd:false,spd:1,res:RS?RS.res:1080,dyn:RS?RS.dyn:false}; /* 解像度は 1920×1080 が標準（使えないブラウザでは 1280×720） */
   wcPlan().then(p=>{WCP=p;WCPk=true;if(!$('#recSet').hidden&&RS)recSetUI();});
   if(!RS.aud)RS.aud=new Set(S.parts.map((p,i)=>p.mute?-1:i).filter(i=>i>=0));
   $('#rsView').innerHTML=`<option value="all">総譜（全パート）</option>`+(S.parts.length>1?S.parts.map((p,i)=>`<option value="${i}">${esc(p.name)}だけ</option>`).join(''):'');
-  $('#rsView').value=String(RS.view);$('#rsSpd').innerHTML=[0.5,0.6,0.7,0.75,0.8,0.9,1,1.1,1.2,1.25,1.5].map(v=>`<option value="${v}">${Math.round(v*100)}%${v===1?'（楽譜どおり）':''}</option>`).join('');$('#rsSpd').value=String(RS.spd);$('#rsM').innerHTML=[[0,'自動'],[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[8,8]].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#rsM').value=String(RS.mpl);
+  $('#rsView').value=String(RS.view);$('#rsDyn').checked=!!RS.dyn;$('#rsSpd').innerHTML=[0.5,0.6,0.7,0.75,0.8,0.9,1,1.1,1.2,1.25,1.5].map(v=>`<option value="${v}">${Math.round(v*100)}%${v===1?'（楽譜どおり）':''}</option>`).join('');$('#rsSpd').value=String(RS.spd);$('#rsM').innerHTML=[[0,'自動'],[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[8,8]].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#rsM').value=String(RS.mpl);
   /* セクション（全パートのセクション名）: 始まりの小節ごとにまとめ、次のセクションの前の小節までを範囲にする */
   const sm=new Map();for(const p of S.parts)for(const it of p.items)if(it.k==='mark'&&it.type==='sec'&&it.text){const i=MS.findIndex(m=>it.t>=m.t&&it.t<m.t+m.len);if(i<0||i>=N)continue;const a=sm.get(i)||[];if(!a.includes(it.text))a.push(it.text);sm.set(i,a);}
   const ss=[...sm.keys()].sort((x,y)=>x-y);RSEC=ss.map((i,k)=>({a:i,b:k+1<ss.length?ss[k+1]-1:N-1,name:sm.get(i).join('・')}));
@@ -1965,6 +1969,7 @@ $('#rsView').onchange=e=>{const v=e.target.value;RS.view=v==='all'?'all':+v;
 $('#rsM').onchange=e=>{RS.mpl=+e.target.value;};
 $('#rsName').oninput=e=>{const v=e.target.value.trim();RS.nameEd=!!v;RS.name=v||recDefName(RS.view,RS.a,RS.b,RS.spd);};
 $('#rsSpd').onchange=e=>{RS.spd=+e.target.value||1;recSetUI();};
+$('#rsDyn').onchange=e=>{RS.dyn=e.target.checked;};
 $('#rsRes').onchange=e=>{RS.res=+e.target.value===1080?1080:720;recSetUI();};
 $('#rsName').onchange=e=>{if(!e.target.value.trim())e.target.value=RS.name;};
 $('#rsA').onchange=e=>{const v=e.target.value;RS.a=rsVal(v,false);
@@ -1973,7 +1978,7 @@ $('#rsA').onchange=e=>{const v=e.target.value;RS.a=rsVal(v,false);
 $('#rsB').onchange=e=>{const v=e.target.value;RS.b=rsVal(v,true);
   if(RS.a>RS.b){RS.a=v[0]==='S'?RSEC[+v.slice(1)].a:RS.b;rsPick('#rsA',RS.a,false);}recSetUI();};
 $('#rsAud').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;RS.aud.has(i)?RS.aud.delete(i):RS.aud.add(i);recSetUI();};
-$('#recGo').onclick=()=>{if(!RS||!RS.aud.size)return;recordVideo({pis:RS.view==='all'?S.parts.map((_,i)=>i):[RS.view],aud:new Set(RS.aud),a:RS.a,b:RS.b,mpl:RS.mpl,name:RS.name,spd:RS.spd,res:RS.res});};
+$('#recGo').onclick=()=>{if(!RS||!RS.aud.size)return;recordVideo({pis:RS.view==='all'?S.parts.map((_,i)=>i):[RS.view],aud:new Set(RS.aud),a:RS.a,b:RS.b,mpl:RS.mpl,name:RS.name,spd:RS.spd,res:RS.res,dyn:RS.dyn});};
 $('#svRec').onclick=openRecSet;
 $('#recStop').onclick=()=>{const R=REC;if(!R){$('#rec').hidden=true;return;}
   if(R.blob){REC=null;$('#rec').hidden=true;return;}
@@ -2302,7 +2307,7 @@ tIn.addEventListener('keydown',e=>{if(e.key==='Enter')tIn.blur();});
 const pm=$('#pm'),bP=$('#bPlay');let pmT=0,pmC=0,pmSkip=false,pmAt=0;
 function openPM(){clearTimeout(pmT);clearTimeout(pmC);if(!pm.hidden)return;
   const secs=[];for(const m of S.items.filter(isSec).sort((a,b)=>a.t-b.t)){const mi=measAt(m.t).i;if(!secs.some(x=>x.mi===mi))secs.push({mi,name:m.text||'（名前なし）'});}
-  pm.innerHTML=`<div class="pmh">ここから再生</div><button data-pm="0"><span>最初から</span><kbd>1小節目</kbd></button>`+(secs.length?'<hr><div class="pmh">セクションの初めから</div>'+secs.map(x=>`<button data-pm="${x.mi}"><span>${esc(x.name)}</span><kbd>${x.mi+1}小節目</kbd></button>`).join(''):'<div class="pmh">セクション名を付けると、ここから選べます</div>');
+  pm.innerHTML=`<div class="pmh">ここから再生</div><button data-pm="0"><span>最初から</span><kbd>1小節目</kbd></button>`+(secs.length?'<hr><div class="pmh">セクションの初めから</div>'+secs.map(x=>`<button data-pm="${x.mi}"><span>${esc(x.name)}</span><kbd>${x.mi+1}小節目</kbd></button>`).join(''):'<div class="pmh">セクション名を付けると、ここから選べます</div>')+`<hr><label class="fck pmck"><input type="checkbox" id="pmDyn" ${PREF.dyn?'checked':''}>音の強弱を譜面に合わせる</label>`;
   pm.hidden=false;pmAt=Date.now();pm.style.maxHeight='';const r=bP.getBoundingClientRect(),w=pm.offsetWidth,h=pm.offsetHeight,dn=innerHeight-r.bottom-10,up=r.top-10;
   pm.style.left=Math.max(4,Math.min(r.left,innerWidth-w-4))+'px'; /* ボタンに重ならないよう、広いほう（上か下）に出す。入りきらなければスクロール */
   if(h<=dn||dn>=up){pm.style.top=(r.bottom+6)+'px';pm.style.maxHeight=dn+'px';}else{const hh=Math.min(h,up);pm.style.top=(r.top-6-hh)+'px';pm.style.maxHeight=up+'px';}}
@@ -2315,6 +2320,7 @@ bP.addEventListener('pointerleave',e=>{if(e.pointerType!=='mouse')return;clearTi
 pm.addEventListener('pointerenter',()=>clearTimeout(pmC));
 pm.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')pmC=setTimeout(closePM,350);});
 bP.addEventListener('contextmenu',e=>{e.preventDefault();openPM();});
+pm.addEventListener('change',e=>{if(e.target.id!=='pmDyn')return;PREF.dyn=DYN=e.target.checked;prefSave();if(pb){const t=playTick();startPlay(measAt(t).i);}});
 pm.addEventListener('click',e=>{const b=e.target.closest('[data-pm]');if(!b||Date.now()-pmAt<400)return; /* 長押しを離したときの押し間違いを防ぐ */closePM();startPlay(+b.dataset.pm);});
 document.addEventListener('pointerdown',e=>{if(!pm.hidden&&!pm.contains(e.target)&&e.target!==bP&&!bP.contains(e.target))closePM();},true);
 $('#bUndo').onclick=doUndo;$('#bRedo').onclick=doRedo;
