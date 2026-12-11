@@ -527,6 +527,10 @@ function normalize(d){
     else if(e?.type==='tun')o.ev.push({type:'tun',t,tun:normTun(e.tun),pid:ids.has(e.pid)?e.pid:o.parts[0].id});
     else if(e?.type==='rep')o.ev.push({type:'rep',t,kind:e.kind==='e'?'e':'s'});
   }
+  /* テンポはいつも4分音符基準（tq）。以前の形式では8分の拍子のところのテンポが8分音符基準だったので、同じ速さになるよう半分にする */
+  if(!d?.tq){const ts=o.ev.filter(e=>e.type==='ts').sort((a,b)=>a.t-b.t),den=t=>{let x=o.den;for(const e of ts)if(e.t<=t)x=e.den;return x;};
+    if(den(0)===8)o.tempo=cl(o.tempo/2,20,300);for(const e of o.ev)if(e.type==='tempo'&&den(e.t)===8)e.bpm=cl(e.bpm/2,20,300);}
+  o.tq=true;
   {const sm=new Map();for(const p of o.parts)for(const i of p.items)if(i.k==='mark'&&i.type==='sec'&&!sm.has(i.t))sm.set(i.t,i);
     for(const p of o.parts)p.items=p.items.filter(i=>!(i.k==='mark'&&i.type==='sec')).concat([...sm.values()].map(i=>({...i})));}
   for(const p of o.parts)syncBoxRed(p.items);
@@ -597,7 +601,7 @@ function renderLabels(){
 /* tunOnly: 総譜の2段目以降のパート。拍子・テンポは一番上のパートだけに書き、パートごとに違う調律の変化だけ書く */
 function evLabel(t,tunOnly){
   const a=[],ts=!tunOnly&&evAt('ts',t),tp=!tunOnly&&evAt('tempo',t),tn=evAt('tun',t);
-  if(ts)a.push(`${ts.num}/${ts.den}拍子`);if(tp)a.push(`${noteSym(beatAt(t)===60?8:4)}=${tp.bpm}`);if(tn)a.push(tunText(tn.tun));
+  if(ts)a.push(`${ts.num}/${ts.den}拍子`);if(tp)a.push(`${noteSym(4)}=${tp.bpm}`);if(tn)a.push(tunText(tn.tun));
   return a.join('　');
 }
 /* 文化譜1段分（参考譜の書式）。y0 からの位置:
@@ -724,7 +728,7 @@ function renderStrip(){
      const red=(r&&r.o)||ov; /* はみ出しと音の重なりは赤 */s+=`<rect class="${red?'lbO':'lbS'}" x="${m.t*p+1}" y="${RY}" width="${m.len*p-1}" height="22"><title>${esc(tt)}</title></rect><text class="lbT ${red?'o':'s'}" x="${(m.t+m.len)*p-4}" y="${RY+11}" text-anchor="end" dominant-baseline="central">${lab}</text>`;}}
   for(const m of MS){if(m.t<A||m.t>=B)continue;for(let t=m.t;t<m.t+m.len;t+=m.beat)s+=`<line class="${t===m.t?'v3':'v2'}" x1="${t*p}" x2="${t*p}" y1="${t===m.t?RY:RY+14}" y2="${RY+22}"/>`;
     const lb=evLabel(m.t);s+=`<text class="mn" x="${m.t*p+5}" y="${RY+11}" dominant-baseline="central">${m.i+1}${lb?'　'+esc(lb):''}</text>`;}
-  for(const e of S.ev)if(e.type==='tempo'&&e.t>=A&&e.t<B&&!MS.some(m=>m.t===e.t))s+=`<text class="mn" x="${e.t*p+3}" y="${RY+11}" dominant-baseline="central">${noteSym(beatAt(e.t)===60?8:4)}=${e.bpm}</text>`;
+  for(const e of S.ev)if(e.type==='tempo'&&e.t>=A&&e.t<B&&!MS.some(m=>m.t===e.t))s+=`<text class="mn" x="${e.t*p+3}" y="${RY+11}" dominant-baseline="central">${noteSym(4)}=${e.bpm}</text>`;
   sv.setAttribute('width',W);sv.setAttribute('height',SH);if(!sv.querySelector('#sCur'))sv.innerHTML='<g id="sOth"></g><g id="sCur"></g>';
   const go=sv.querySelector('#sOth');if(go.__s!==o){go.innerHTML=o;go.__s=o;}sv.querySelector('#sCur').innerHTML=s; /* 他パートは変わったときだけ描き直す */$('#sIn').style.width=W+'px';
 }
@@ -758,7 +762,7 @@ function renderSheet(){
 }
 function renderInfo(){
   $('#tunTxt').textContent=tunText();
-  $('#metaTxt').textContent=`${S.num}/${S.den}拍子・${noteSym(S.den)}=${S.tempo}`;
+  $('#metaTxt').textContent=`${S.num}/${S.den}拍子・${noteSym(4)}=${S.tempo}`;
   {const lb=$('#lenBad'),n=LB.size,nw=narrow();lb.hidden=!n;const ob=$('#ovBad'),on=OVL.length;ob.hidden=!on;if(on){ob.textContent=nw?`⚠ 重なり${on}`:`⚠ 同じ糸で音が重なっている所：${on}`;ob.title='押すと次の重なっている所へ移動します';}$('#tunTxt').style.display=(n||on)&&nw?'none':''; /* スマホは調律の行の代わりに出す（高さを変えない） */if(n){lb.textContent=narrow()?(on?`⚠ 長さ${n}`:`⚠ ${n}小節`):`⚠ 長さが合わない小節：${n}`;lb.title='押すと次の小節へ移動します';}}
   const ti=$('#title');if(document.activeElement!==ti)ti.value=S.title;
   $('#bUndo').disabled=!undoS.length;$('#bRedo').disabled=!redoS.length;
@@ -913,7 +917,7 @@ function dynAt(t,L=S.items){
 /* 拍子とテンポの変化を考えた「位置→秒」 */
 function timeMap(){
   const tps=S.ev.filter(e=>e.type==='tempo').map(e=>e.t),pts=[...new Set([0,...tps,...MS.map(m=>m.t)])].sort((a,b)=>a-b);
-  const seg=pts.map(t=>({t,spt:60/(tempoAt(t)*beatAt(t))}));let acc=0;seg.forEach((s,i)=>{s.sec=acc;const nx=seg[i+1];if(nx)acc+=(nx.t-s.t)*s.spt;});
+  const seg=pts.map(t=>({t,spt:60/(tempoAt(t)*TQ)}));let acc=0;seg.forEach((s,i)=>{s.sec=acc;const nx=seg[i+1];if(nx)acc+=(nx.t-s.t)*s.spt;});
   return t=>{let lo=0,hi=seg.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(seg[m].t<=t)lo=m;else hi=m-1;}return seg[lo].sec+(t-seg[lo].t)*seg[lo].spt;};
 }
 /* 繰り返し記号を展開した小節の順番 */
@@ -1012,7 +1016,7 @@ const tsFields=(num,den)=>`<div style="display:flex;gap:10px"><label class="fld"
 const readTs=()=>({num:+$('#fNum').value,den:+$('#fDen').value});
 async function songSettings(){
   const ok=await modal('曲設定',`<label class="fld">曲名<input id="fTitle" value="${esc(S.title)}" maxlength="80"></label><label class="fld">著者（作曲・編曲など。楽譜の右上に出ます）<input id="fAuthor" value="${esc(S.author||'')}" maxlength="80" placeholder="例：作曲 ○○　編曲 △△"></label>${tsFields(S.num,S.den)}
-  <label class="fld">テンポ（1分間の拍数）<input id="fTempo" type="number" inputmode="numeric" min="20" max="300" value="${S.tempo}"><input id="fTempoR" class="trng" type="range" min="20" max="300" step="1" value="${S.tempo}" aria-label="テンポのバー"></label><p class="note">ここでは曲の最初の拍子・テンポを決めます。途中で変えるときはグリッドを右クリック（スマホは長押し）してください。</p>`);
+  <label class="fld">テンポ（1分間の4分音符の数・♩=）<input id="fTempo" type="number" inputmode="numeric" min="20" max="300" value="${S.tempo}"><input id="fTempoR" class="trng" type="range" min="20" max="300" step="1" value="${S.tempo}" aria-label="テンポのバー"></label><p class="note">ここでは曲の最初の拍子・テンポを決めます。途中で変えるときはグリッドを右クリック（スマホは長押し）してください。</p>`);
   if(!ok)return;
   const ts=readTs(),tp=Math.min(300,Math.max(20,Math.round(+$('#fTempo').value)||S.tempo)),ti=$('#fTitle').value.trim()||'無題の曲',au=$('#fAuthor').value.trim().slice(0,80);
   edit(()=>{S.num=ts.num;S.den=ts.den;S.tempo=tp;S.title=ti;S.author=au;});
@@ -1124,7 +1128,7 @@ async function tempoDialog(mode,t){
   const p=beatStart(t),m=measAt(t),inM=S.ev.filter(e=>e.type==='tempo'&&e.t>=m.t&&e.t<m.t+m.len);
   if(mode==='del'){const x=evAt('tempo',p)||inM[0];if(x)edit(()=>{S.ev=S.ev.filter(v=>v!==x);});return;}
   const e=mode==='ins'?null:lastEv('tempo',p),now=tempoAt(p);
-  const ok=await modal(mode==='ins'?`テンポ挿入（${m.i+1}小節目 ${(p-m.t)/m.beat+1}拍目から）`:`テンポ修正（${e?measAt(e.t).i+1+'小節目からのテンポ':'曲の最初のテンポ'}）`,`<label class="fld">テンポ（1分間の拍数）<input id="fTempo" type="number" inputmode="numeric" min="20" max="300" value="${now}"><input id="fTempoR" class="trng" type="range" min="20" max="300" step="1" value="${now}" aria-label="テンポのバー"></label>`);
+  const ok=await modal(mode==='ins'?`テンポ挿入（${m.i+1}小節目 ${(p-m.t)/m.beat+1}拍目から）`:`テンポ修正（${e?measAt(e.t).i+1+'小節目からのテンポ':'曲の最初のテンポ'}）`,`<label class="fld">テンポ（1分間の4分音符の数・♩=）<input id="fTempo" type="number" inputmode="numeric" min="20" max="300" value="${now}"><input id="fTempoR" class="trng" type="range" min="20" max="300" step="1" value="${now}" aria-label="テンポのバー"></label>`);
   if(!ok)return;const v=Math.min(300,Math.max(20,Math.round(+$('#fTempo').value)||now));
   edit(()=>{if(mode==='ins')S.ev.push({type:'tempo',t:p,bpm:v});else if(e)e.bpm=v;else S.tempo=v;});
 }
@@ -1331,7 +1335,7 @@ function buildItems(notes,tun){
 /* 骨組み（題名・拍子・テンポ）とパートごとの音から曲を作って開く */
 function songFromNotes(title,num,den,tempoQ,tsEv,tempoEv,parts,extra){
   const fit=(n,d)=>{if(d===2)return[n*2,4];if(d===1)return[n*4,4];if(d===16)return n%2?[Math.min(12,n),8]:[n/2,8];if(d===4||d===8)return[n,d];return[4,4];};
-  const into=extra&&extra.into,[n0,d0]=fit(num,den),base={v:4,title,author:extra&&extra.author||'',num:Math.min(12,n0),den:d0,tempo:120,ev:[],parts:parts.map(p=>({id:p.id||uid(),name:p.name,tun:p.tun||(into&&into.tun)||{kind:'niage',base:4},items:[]}))};
+  const into=extra&&extra.into,[n0,d0]=fit(num,den),base={v:4,tq:true,title,author:extra&&extra.author||'',num:Math.min(12,n0),den:d0,tempo:120,ev:[],parts:parts.map(p=>({id:p.id||uid(),name:p.name,tun:p.tun||(into&&into.tun)||{kind:'niage',base:4},items:[]}))};
   /* 拍子の変わり目は小節線にそろえる */
   let ms=0,len=base.num*480/base.den;const ts=[];
   for(const x of tsEv.filter(x=>x.t>0).sort((a,b)=>a.t-b.t)){const[nn,dd]=fit(x.num,x.den),k=Math.max(1,Math.round((x.t-ms)/len));ms+=k*len;len=Math.min(12,nn)*480/dd;ts.push({type:'ts',t:ms,num:Math.min(12,nn),den:dd});}
@@ -1340,9 +1344,9 @@ function songFromNotes(title,num,den,tempoQ,tsEv,tempoEv,parts,extra){
   if(into){base.num=into.num;base.den=into.den;base.ev=into.ev.filter(e=>e.type==='ts').map(e=>({...e}));}
   const keep=S;S=normalize(base);
   try{buildMeas();
-    const qb=t=>{const m=measAt(t);return Math.max(20,Math.min(300,Math.round(tempoQ(t)*120/m.beat)));};
+    const qb=t=>{const m=measAt(t);return Math.max(20,Math.min(300,Math.round(tempoQ(t))));};
     S.tempo=qb(0);const tev=[];let last=S.tempo;
-    if(!into)for(const x of tempoEv.filter(x=>x.t>0).sort((a,b)=>a.t-b.t)){const t=Math.round(x.t/15)*15,b=Math.max(20,Math.min(300,Math.round(x.bpm*120/measAt(t).beat)));if(b!==last){const o=tev.find(e=>e.t===t);if(o)o.bpm=b;else tev.push({type:'tempo',t,bpm:b});last=b;}}
+    if(!into)for(const x of tempoEv.filter(x=>x.t>0).sort((a,b)=>a.t-b.t)){const t=Math.round(x.t/15)*15,b=Math.max(20,Math.min(300,Math.round(x.bpm)));if(b!==last){const o=tev.find(e=>e.t===t);if(o)o.bpm=b;else tev.push({type:'tempo',t,bpm:b});last=b;}}
     S.ev.push(...tev);
     let shifted=0;
     parts.forEach((p,pi)=>{const r=withPart(pi,()=>buildItems(p.notes,S.parts[pi].tun));S.parts[pi].items=r.items;if(r.shift)shifted++;
@@ -1401,7 +1405,7 @@ function songToMidi(){
   for(const i of order){const m=MS[i]||measAt(endT()+(i-MS.length)*MS[MS.length-1].len);map.push({i,m,at});
     const k=m.num+'/'+m.den;if(k!==lts){lts=k;ev0.push({t:at*K,o:1,b:[0xFF,0x58,4,m.num,Math.log2(m.den),24,8]});}
     const pts=[m.t,...S.ev.filter(e=>e.type==='tempo'&&e.t>m.t&&e.t<m.t+m.len).map(e=>e.t)];
-    for(const t of pts){const q=tempoAt(t)*m.beat/120;if(Math.abs(q-lq)>1e-6){lq=q;const us=Math.round(6e7/q);ev0.push({t:(at+t-m.t)*K,o:2,b:[0xFF,0x51,3,us>>16&255,us>>8&255,us&255]});}}
+    for(const t of pts){const q=tempoAt(t);if(Math.abs(q-lq)>1e-6){lq=q;const us=Math.round(6e7/q);ev0.push({t:(at+t-m.t)*K,o:2,b:[0xFF,0x51,3,us>>16&255,us>>8&255,us&255]});}}
     at+=m.len;}
   const trs=[trk(ev0)];
   S.parts.forEach((pt,pi)=>{const ch=pi<9?pi:pi+1;if(ch>15)return;const evs=[{t:0,o:0,b:[0xFF,0x03,...txt(pt.name)]},{t:0,o:1,b:[0xC0|ch,106]}];
@@ -1506,8 +1510,8 @@ function songToXml(){
       for(let mi=0;mi<N;mi++){const m=MS[mi],me=m.t+m.len;out+=`<measure number="${mi+1}">`;
         const k=m.num+'/'+m.den;if(mi===0||k!==prevTs){out+=`<attributes>${mi===0?'<divisions>120</divisions><key><fifths>0</fifths></key>':''}<time><beats>${m.num}</beats><beat-type>${m.den}</beat-type></time>${mi===0?'<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>':''}</attributes>`;prevTs=k;}
         if(rs.has(m.t))out+='<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>';
-        if(pi===0){for(const t of[m.t,...S.ev.filter(e=>e.type==='tempo'&&e.t>m.t&&e.t<me).map(e=>e.t)])if(t===0||S.ev.some(e=>e.type==='tempo'&&e.t===t)){const bpm=tempoAt(t),q=bpm*m.beat/120;
-          out+=`<direction placement="above"><direction-type><metronome><beat-unit>${m.den===8?'eighth':'quarter'}</beat-unit><per-minute>${bpm}</per-minute></metronome></direction-type>${t>m.t?`<offset>${t-m.t}</offset>`:''}<sound tempo="${+q.toFixed(2)}"/></direction>`;}}
+        if(pi===0){for(const t of[m.t,...S.ev.filter(e=>e.type==='tempo'&&e.t>m.t&&e.t<me).map(e=>e.t)])if(t===0||S.ev.some(e=>e.type==='tempo'&&e.t===t)){const bpm=tempoAt(t),q=bpm;
+          out+=`<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${bpm}</per-minute></metronome></direction-type>${t>m.t?`<offset>${t-m.t}</offset>`:''}<sound tempo="${+q.toFixed(2)}"/></direction>`;}}
         let cur=m.t;
         const emit=(t,d,list,tieS,tieE,tup)=>{const ti=tinfo(d,tup&&tup.tu);
           list.forEach((it,k)=>{const nt=it.k==='note',ks=nt?it.t+'|'+it.s+'|'+it.f:'';
@@ -1664,7 +1668,7 @@ function headRight(pis){if(pis.length>1){const t=S.parts.map((_,i)=>withPart(i,(
 /* 1つの楽譜（総譜または1パート）のページ本文を作る */
 function docBodies(pis,sub){
   const PW=794,PH=1123,SC=0.8,FS=20,MX=pis.length>1?58:50,W=PW-MX-50,PART=pis.length===1,MP=pvMpl(PART),pl=sysPlan(pis,MP,'first',{W:W/SC,fs:FS,keep:true,part:PART}),BOT=PH-48; /* 1段の小節数は曲ごと（総譜とパート譜で別々） */
-  const head=`<text x="${PW/2}" y="64" text-anchor="middle" font-size="26" font-weight="700" fill="#111">${esc(S.title)}</text>`+(sub?`<text x="${PW/2}" y="90" text-anchor="middle" font-size="14" fill="#333">${esc(sub)}</text>`:'')+(S.author?`<text x="${PW-50}" y="${sub?92:90}" text-anchor="end" font-size="14" fill="#222">${esc(S.author)}</text>`:'')+`<text x="${MX}" y="112" font-size="13" fill="#333">${S.num}/${S.den}拍子　${noteSym(S.den)}=${S.tempo}</text><text x="${PW-50}" y="112" text-anchor="end" font-size="13" fill="#333">${esc(headRight(pis))}</text>`;
+  const head=`<text x="${PW/2}" y="64" text-anchor="middle" font-size="26" font-weight="700" fill="#111">${esc(S.title)}</text>`+(sub?`<text x="${PW/2}" y="90" text-anchor="middle" font-size="14" fill="#333">${esc(sub)}</text>`:'')+(S.author?`<text x="${PW-50}" y="${sub?92:90}" text-anchor="end" font-size="14" fill="#222">${esc(S.author)}</text>`:'')+`<text x="${MX}" y="112" font-size="13" fill="#333">${S.num}/${S.den}拍子　${noteSym(4)}=${S.tempo}</text><text x="${PW-50}" y="112" text-anchor="end" font-size="13" fill="#333">${esc(headRight(pis))}</text>`;
   /* 1ページは最大8段（パートの譜表8本）。収まるだけ入れて、余りは段の間に均等に配る */
   /* 3パートの総譜は1ページに3段（譜表9本）。入りきらないときは、そのページだけ少し縮めて入れる */
   if(PART){ /* パート譜：表紙（タイトルのあるページ）は6段、それ以降は7段。入りきらないときはそのページを縮め、余りは段の間に均等に配る */
@@ -1696,7 +1700,7 @@ function scFill(el,on){const c=scCh[+el.dataset.i];if(!c)return;if(on){if(!el.fi
 function renderScore(){
   const pis=S.parts.map((_,i)=>i),body=$('#svBody'),PW=Math.max(360,Math.min(1400,body.clientWidth-24)),MX=pis.length>1?40:16,W=PW-MX-16;
   buildMeas();const mplX=scM||Math.max(1,Math.min(8,Math.floor(W/(S.num*480/S.den*0.36)))),pl=sysPlan(pis,mplX,'first',{W,fs:18,keep:true}); /* パート名と調律は最初の段だけ。小節の幅はどの段も同じ */
-  let y=20,svg=`<text x="${PW/2}" y="${y+18}" text-anchor="middle" font-size="20" font-weight="700" fill="#111">${esc(S.title)}</text><text x="${MX}" y="${y+44}" font-size="12" fill="#444">${S.num}/${S.den}拍子　${noteSym(S.den)}=${S.tempo}</text>`+(S.author?`<text x="${PW-16}" y="${y+44}" text-anchor="end" font-size="13" fill="#222">${esc(S.author)}</text>`:'');y+=56;scGeo=[];const ch=[],hy=y;
+  let y=20,svg=`<text x="${PW/2}" y="${y+18}" text-anchor="middle" font-size="20" font-weight="700" fill="#111">${esc(S.title)}</text><text x="${MX}" y="${y+44}" font-size="12" fill="#444">${S.num}/${S.den}拍子　${noteSym(4)}=${S.tempo}</text>`+(S.author?`<text x="${PW-16}" y="${y+44}" text-anchor="end" font-size="13" fill="#222">${esc(S.author)}</text>`:'');y+=56;scGeo=[];const ch=[],hy=y;
   for(const sy of pl.sys){const y0=y;y+=(pl.brk&&pl.secAt.has(sy.a)&&sy.a>0?14:0)+(pis.length>1?10:0);const r=drawSystem(pl,sy,MX,y,W,mplX);scGeo.push({a:sy.a,b:sy.b,t0:r.t0,t1:r.t1,xa:r.xa,ta:r.ta,x0:MX,y0:r.top-24,y1:r.bot+16});y+=sy.h;ch.push({y0,y1:y,svg:r.svg});}
   y+=20;scCh=ch;scW=PW;scWT=-1;scLastG=null;
   const box=$('#svSvg');box.innerHTML=`<div style="position:relative;width:${PW}px;height:${y}px"><div style="position:absolute;left:0;top:0">${scSvg(0,hy,svg)}</div>${ch.map((c,i)=>`<div class="scc" data-i="${i}" style="position:absolute;left:0;top:${c.y0}px;width:${PW}px;height:${c.y1-c.y0}px"></div>`).join('')}</div>`;
@@ -2594,7 +2598,7 @@ function tkList(){
 }
 /* 手付を書く・編集する: 一時的な曲（保存しない）で書いて、「保存して戻る」で手付に入れ、元の曲に戻る */
 function tkEdit(k){const prev=TKE?TKE.prev:(saveNow(),curId),pt=curPart(),ml=S.num*480/S.den,ofs=k?(k.ofs||0)%ml:0;
-  loadSong({v:4,title:k?'手付：'+k.name:'手付：新しい手付',num:S.num,den:S.den,tempo:S.tempo,parts:[{id:'tk',name:'手付',tun:pt.tun,items:k?k.items.map(i=>({...i,id:uid(),t:i.t+ofs})):[]}]},'__tke');
+  loadSong({v:4,tq:true,title:k?'手付：'+k.name:'手付：新しい手付',num:S.num,den:S.den,tempo:S.tempo,parts:[{id:'tk',name:'手付',tun:pt.tun,items:k?k.items.map(i=>({...i,id:uid(),t:i.t+ofs})):[]}]},'__tke');
   TKE={prev,k};tkBarShow();toast(k?'手付を編集します。終わったら「保存して戻る」を押してください':'ここに手付を書いてください。書き終えたら「保存して戻る」を押します');}
 function tkBarShow(){$('#tkBar').hidden=!TKE;if(TKE)$('#tkBarT').textContent=TKE.k?`手付「${TKE.k.name}」を編集中`:'新しい手付を書いています';}
 async function tkFinish(save){if(!TKE)return;const T=TKE;
