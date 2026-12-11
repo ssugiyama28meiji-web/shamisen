@@ -782,7 +782,16 @@ function render(){document.documentElement.style.setProperty('--itf',rh<20?'12px
 function renderLive(){buildMeas();renderView();}
 
 /* ---------- 編集・保存 ---------- */
-function snap(){undoS.push(JSON.stringify(S));if(undoS.length>200)undoS.shift();redoS=[];}
+/* 元に戻すの記録：曲全体の文字列を毎回持つと大きな曲でメモリを食うので、音符ごとの文字列に分けて、
+   前の記録と同じ音符は同じ文字列を使い回す（変わった音符の分だけ増える） */
+let snapPool=new Map();
+function poolOf(sn){const m=new Map();for(const a of sn.p)for(const x of a)m.set(x,x);return m;}
+function mkSnap(){const old=snapPool,pool=new Map();
+  const p=S.parts.map(pt=>pt.items.map(it=>{let x=JSON.stringify(it);const o=old.get(x);if(o!==undefined)x=o;pool.set(x,x);return x;}));
+  snapPool=pool;return {h:JSON.stringify({...S,parts:S.parts.map(({items,...r})=>r)}),p};}
+function useSnap(sn){const o=JSON.parse(sn.h);o.parts.forEach((pt,i)=>{pt.items=(sn.p[i]||[]).map(x=>JSON.parse(x));});snapPool=poolOf(sn);return attach(o);}
+function pushUndo(sn){undoS.push(sn);if(undoS.length>200)undoS.shift();redoS=[];}
+function snap(){pushUndo(mkSnap());}
 function edit(fn){snap();fn();changed();}
 /* 枠（四角）の中で始まる音は前撥（赤）。枠が外れた音は、枠で赤になっていたものだけ後撥に戻す（rb=枠で赤になった印） */
 /* 枠の境目や小節線をまたぐ音は、境目で2つに分けてタイでつなぐ（前からまたいでいた音も。鳴り方は変わらない。分けた後ろの音には手法・指記号を付けない） */
@@ -812,9 +821,26 @@ function shareSecs(force){const cp=S.parts[S.pi];if(!cp)return;const m=secMemo.g
   for(const p of S.parts){if(fromCur&&p===cp)continue;p.items=p.items.filter(i=>!isSec(i)).concat(src.map(i=>({...i})));}
   const secs=S.parts[S.pi].items.filter(isSec).map(i=>({...i}));secMemo.set(S,{sig:secSig(secs),secs,ids:new Set(S.parts.map(p=>p.id))});}
 function changed(){shareSecs();buildMeas();for(const p of S.parts){splitBox(p.items);syncBoxRed(p.items);}stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(SEL.size)SEL=expandTie(SEL); /* 分け直してできた音も選んだまま */if(sel&&!ids.has(sel)){const h=S.items.filter(i=>SEL.has(i.id)&&i.k==='note').sort((a,b)=>a.t-b.t)[0];sel=h?h.id:null;}render();queueSave();tkQueue();}
-function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(S));S=attach(JSON.parse(undoS.pop()));changed();}
-function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(S));S=attach(JSON.parse(redoS.pop()));changed();}
-function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};if(!STOR.set('shamifu.lib',lib)&&!saveNow.warned){saveNow.warned=true;toast('端末の保存場所がいっぱいで、曲の一覧に保存できませんでした。使わない曲を削除するか、ファイルに保存してください',true);}STOR.set('shamifu.cur',curId);}
+function doUndo(){if(!undoS.length)return;redoS.push(mkSnap());S=useSnap(undoS.pop());changed();}
+function doRedo(){if(!redoS.length)return;undoS.push(mkSnap());S=useSnap(redoS.pop());changed();}
+/* 曲の保存：一覧（題名・更新日）は shamifu.idx、曲の中身は曲ごとに shamifu.s.<id>。編集のたびに書き直すのは開いている曲だけ。
+   前の形（全曲を shamifu.lib にまとめて保存）は、開いたときに1曲ずつ移す */
+const LIB={key:id=>'shamifu.s.'+id,old:null,lazy:new WeakSet(),
+  entry(id,title,updated){const e={title,updated};LIB.lazy.add(e);Object.defineProperty(e,'data',{get:()=>STOR.get(LIB.key(id)),enumerable:true,configurable:true});return e;},
+  idx(){return STOR.set('shamifu.idx',Object.fromEntries(Object.entries(lib).map(([id,e])=>[id,{title:e.title,updated:e.updated}])));},
+  migrate(){const old=LIB.old;if(!old)return true;
+    for(const id of Object.keys(old)){const l=lib[id];
+      if(l&&!LIB.lazy.has(l)&&l.data){if(!STOR.set(LIB.key(id),l.data))return false;if(id!==curId)lib[id]=LIB.entry(id,l.title,l.updated);} /* 手元にある一番新しい中身を書く */
+      delete old[id];LIB.idx(); /* 一覧から消した曲・もう移してある曲は、古い方を捨てるだけ */
+      if(Object.keys(old).length)STOR.set('shamifu.lib',old);}
+    try{localStorage.removeItem('shamifu.lib');}catch(e){}LIB.old=null;return true;},
+  load(){const out={},idx=STOR.get('shamifu.idx')||{},old=STOR.get('shamifu.lib');
+    for(const id of Object.keys(idx))out[id]=LIB.entry(id,idx[id].title,idx[id].updated);
+    if(old&&typeof old==='object'&&Object.keys(old).length){LIB.old=old;for(const id of Object.keys(old))if(old[id]&&old[id].data&&localStorage.getItem(LIB.key(id))===null)out[id]=old[id];}
+    lib=out;LIB.migrate();return lib;},
+  put(id,data){return STOR.set(LIB.key(id),data)&&LIB.idx();},
+  del(id){try{localStorage.removeItem(LIB.key(id));}catch(e){}if(LIB.old&&LIB.old[id]){delete LIB.old[id];STOR.set('shamifu.lib',LIB.old);}LIB.idx();}};
+function saveNow(){if(curId==='__tke')return; /* 手付を書いているあいだは曲として保存しない */if(!curId)curId=uid();lib[curId]={title:S.title,updated:Date.now(),data:S};LIB.migrate();if(!LIB.put(curId,S)&&!saveNow.warned){saveNow.warned=true;toast('端末の保存場所がいっぱいで、曲の一覧に保存できませんでした。使わない曲を削除するか、ファイルに保存してください',true);}STOR.set('shamifu.cur',curId);}
 let svT=0;function queueSave(){clearTimeout(svT);svT=setTimeout(saveNow,400);}
 function loadSong(data,id){if(pb)stopPlay();if(id!=='__tke'&&TKE){TKE=null;tkBarShow();}S=normalize(data);curId=id||uid();sel=null;SEL.clear();sheetOpen=false;undoS=[];redoS=[];changed();saveNow();requestAnimationFrame(scrollToFirst);}
 
@@ -1065,9 +1091,9 @@ function songList(){
   modal('曲の一覧',html,{ok:'閉じる',noCancel:true,onclick:e=>{
     const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('li').dataset.id,a=b.dataset.a;
     if(a==='open'){closeModal();if(id!==curId)loadSong(lib[id].data,id);}
-    else if(a==='dup'){const nid=uid(),t=(lib[id].title+' のコピー').slice(0,80);lib[nid]={title:t,updated:Date.now(),data:{...JSON.parse(JSON.stringify(lib[id].data)),title:t}};STOR.set('shamifu.lib',lib);closeModal();songList();}
+    else if(a==='dup'){const nid=uid(),t=(lib[id].title+' のコピー').slice(0,80);lib[nid]={title:t,updated:Date.now(),data:{...JSON.parse(JSON.stringify(lib[id].data)),title:t}};LIB.put(nid,lib[nid].data);closeModal();songList();}
     else if(a==='del'){if(!b.dataset.armed){b.dataset.armed='1';b.textContent='本当に削除';return;}
-      delete lib[id];STOR.set('shamifu.lib',lib);closeModal();
+      delete lib[id];LIB.del(id);closeModal();
       if(id===curId){const r=Object.keys(lib).sort((x,y)=>lib[y].updated-lib[x].updated)[0];r?loadSong(lib[r].data,r):loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});}
       songList();}
   }});
@@ -2146,7 +2172,7 @@ function startItemDrag(hit,p,touch){
   const grp=isTup(hit)&&SEL.size===1?tupGroup(hit):null; /* 連符: 上下はその音だけ、左右と長さはまとまりごと */
   const ed=hit.k==='mark'&&hit.type==='sec'?'':edgeOf(hit,p,touch),orig=new Map([...new Set([...selItems(),...(grp||[])])].map(i=>[i.id,{t:i.t,d:i.d,s:i.s,f:i.f,ln:i.ln,ts:i.ts}]));
   const tg=hit.k==='note'?tieGroup(hit):null;if(tg&&tg.notes.length<2)tg.notes=[];else if(tg)for(const m of [...tg.notes,...tg.ties])if(!orig.has(m.id))orig.set(m.id,{t:m.t,d:m.d,s:m.s,f:m.f,ts:m.ts});
-  drag={tg,mode:ed==='R'?'resize':ed==='L'?'resizeL':'move',hit,p0:p,orig,moved:false,snapS:JSON.stringify(S),touch,dt:0,dr:0,grp,g0:grp?grp[0].t:0};
+  drag={tg,mode:ed==='R'?'resize':ed==='L'?'resizeL':'move',hit,p0:p,orig,moved:false,snapS:mkSnap(),touch,dt:0,dr:0,grp,g0:grp?grp[0].t:0};
 }
 function dragStep(p){
   if(!drag.moved&&Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<5)return;
@@ -2190,14 +2216,14 @@ function endDrag(){
   if(d.mode==='idle'){skipClick=true;if(!d.moved&&!d.clr)tapAt(d.p0);drawSelBox();return;} /* 記号・セクション名・コメント・歌詞の行はクリックで入力 */
   if(!d.moved){if(d.mode==='marq'){selBox=null;select(null);}else if(!d.touch)tapAt(d.p0);skipClick=true;drawSelBox();return;}
   skipClick=true;
-  if(d.snapS){undoS.push(d.snapS);if(undoS.length>200)undoS.shift();redoS=[];}
+  if(d.snapS)pushUndo(d.snapS);
   if(d.mode==='move'&&selBox){selBox.a+=d.dt;selBox.b+=d.dt;if(!selBox.col){selBox.r0+=d.dr;selBox.r1+=d.dr;}}
   if(d.mode==='marq'&&!SEL.size)selBox=null;
   if(d.mode==='create')freshSel=true;
   if(d.tg&&d.tg.notes.length&&d.mode!=='move'){const o=d.orig.get(d.hit.id);if(o&&o.t+o.d!==d.hit.t+d.hit.d)mergeTail(d.tg,d.tg.notes.indexOf(d.hit));}
   if(d.mode!=='marq'){sheetOpen=!narrow()&&selUnits()===1;changed();}else render();
 }
-function cancelDrag(){tip.hidden=true;if(drag&&drag.snapS&&drag.moved){S=attach(JSON.parse(drag.snapS));}drag=null;document.body.classList.remove('tdrag');changed();}
+function cancelDrag(){tip.hidden=true;if(drag&&drag.snapS&&drag.moved){S=useSnap(drag.snapS);}drag=null;document.body.classList.remove('tdrag');changed();}
 
 /* マウス */
 gIn.addEventListener('pointerdown',e=>{
@@ -2208,7 +2234,7 @@ gIn.addEventListener('pointerdown',e=>{
   if(hit)startItemDrag(hit,p,false);
   else if(e.shiftKey)drag={mode:'marq',p0:p,moved:false};
   else{const row=rows[p.ri],clr=selBox||selUnits()>1||(SEL.size&&!freshSel);if(clr){clearSel();skipClick=true;}
-    drag=!clr&&row&&!['cmt','lyr','mark','sec'].includes(row.k)?{mode:'create',p0:p,row,moved:false,snapS:JSON.stringify(S),it:null}:{mode:'idle',p0:p,moved:false,clr};
+    drag=!clr&&row&&!['cmt','lyr','mark','sec'].includes(row.k)?{mode:'create',p0:p,row,moved:false,snapS:mkSnap(),it:null}:{mode:'idle',p0:p,moved:false,clr};
     /* 何もない所を動かさずに長押し → そのままドラッグで範囲選択 */
     const d=drag;d.hold=setTimeout(()=>{if(drag!==d||d.moved)return;Object.assign(d,{mode:'marq',snapS:null,it:null});gIn.style.cursor='crosshair';toast('そのままドラッグすると範囲を選べます');},450);}
   gIn.setPointerCapture(e.pointerId);
@@ -2304,11 +2330,11 @@ $('#sheet').addEventListener('click',e=>{
 });
 $('#boxKg').addEventListener('change',e=>{const on=e.target.checked,L=selItems().filter(x=>x.k==='mark'&&x.type==='box');if(!L.length)return;edit(()=>{for(const x of L){if(on)x.kg=true;else delete x.kg;}});e.target.blur();}); /* blur: すぐ Ctrl+Z で戻せるように */
 const shText=$('#shText');
-shText.addEventListener('focus',()=>{editSnap=JSON.stringify(S);});
-shText.addEventListener('input',()=>{const it=cur();if(!it)return;if(editSnap){undoS.push(editSnap);redoS=[];editSnap=null;}it.text=shText.value.slice(0,it.k==='mark'?20:200);if(isSec(it))shareSecs(true);renderGrid();renderStrip();renderInfo();queueSave();});
+shText.addEventListener('focus',()=>{editSnap=mkSnap();});
+shText.addEventListener('input',()=>{const it=cur();if(!it)return;if(editSnap){pushUndo(editSnap);editSnap=null;}it.text=shText.value.slice(0,it.k==='mark'?20:200);if(isSec(it))shareSecs(true);renderGrid();renderStrip();renderInfo();queueSave();});
 const tIn=$('#title');
-tIn.addEventListener('focus',()=>{editSnap=JSON.stringify(S);});
-tIn.addEventListener('input',()=>{if(editSnap){undoS.push(editSnap);redoS=[];editSnap=null;}S.title=tIn.value.slice(0,80)||'無題の曲';renderInfo();queueSave();});
+tIn.addEventListener('focus',()=>{editSnap=mkSnap();});
+tIn.addEventListener('input',()=>{if(editSnap){pushUndo(editSnap);editSnap=null;}S.title=tIn.value.slice(0,80)||'無題の曲';renderInfo();queueSave();});
 tIn.addEventListener('keydown',e=>{if(e.key==='Enter')tIn.blur();});
 
 /* ---------- ボタン・キー ---------- */
@@ -2656,7 +2682,7 @@ function openX(x){if(!x)return;saveNow();const id=x.dataset.id,nm='「'+x.datase
   const had=!!lib[id];STOR.set('shamifu.xv.'+id,+x.dataset.ver);
   loadSong(d,id);toast(had?nm+'を新しい版にしました':nm+'を開きました（曲の一覧に追加されています）');}
 function start(d){
-  lib=STOR.get('shamifu.lib')||{};clip=STOR.get('shamifu.clip');const c=STOR.get('shamifu.cur'),cwS=STOR.get('shamifu.cw');mpl=STOR.get('shamifu.mpl')||4;$('#pvM').value=mpl;
+  LIB.load();clip=STOR.get('shamifu.clip');const c=STOR.get('shamifu.cur'),cwS=STOR.get('shamifu.cw');mpl=STOR.get('shamifu.mpl')||4;$('#pvM').value=mpl;
   if(innerWidth<600){rh=22;cw=18;}if(cwS)cw=cwS;let rhS=STOR.get('shamifu.rh');if(rhS&&!STOR.get('shamifu.rh3')){rhS=Math.max(18,Math.round(rhS*(STOR.get('shamifu.rh2')?0.81:0.7)));STOR.set('shamifu.rh',rhS);}if(rhS&&innerWidth>=600&&!STOR.get('shamifu.rh4')){rhS=Math.max(16,Math.round(rhS*0.81));STOR.set('shamifu.rh',rhS);}STOR.set('shamifu.rh2',1);STOR.set('shamifu.rh3',1);if(rhS&&innerWidth>=600&&!STOR.get('shamifu.rh5')){rhS=Math.round(rhS*19/17);STOR.set('shamifu.rh',rhS);}STOR.set('shamifu.rh4',1);STOR.set('shamifu.rh5',1);if(rhS)rh=rhS;
   document.body.classList.toggle('narrow',narrow());
   if(d&&d.S&&d.curId!=='__tke'){S=normalize(d.S);curId=d.curId||uid();}
