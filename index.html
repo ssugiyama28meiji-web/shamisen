@@ -2781,7 +2781,7 @@ const fmtSec=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}
 async function openAudioFile(f){
   let buf;toast('音声を読み込んでいます…');
   try{buf=await decodeAudio(f);}catch(e){toast('この形式は読み込めませんでした（mp3・m4a・wav・mp4・mov などにしてください）');return;}
-  $('#toast').hidden=true;const dur=buf.duration,room=16-S.parts.length,tn=curPart().tun,mode0=STOR.get('shamifu.imode')==='part'&&room>0?'part':'song';
+  $('#toast').hidden=true;const dur=buf.duration,room=16-S.parts.length,tn=curPart().tun,mode0=(m=>m==='part'&&room<=0?'song':['song','part','app','copy'].includes(m)?m:'song')(STOR.get('shamifu.imode'));
   const opt=(v,l,on)=>`<option value="${v}" ${on?'selected':''}>${l}</option>`,row='display:grid;grid-template-columns:1fr 1fr;gap:8px';
   const ok=await modal('音声・動画から作る',`<p class="note" style="margin-top:0">「${esc(f.name)}」（長さ ${fmtSec(dur)}）をAIで解析して、譜面の下書きを作ります。三味線だけの演奏がいちばん正確です。解析は端末の中で行い、音声はどこにも送りません。長い曲は時間がかかるので、まず30秒〜1分ほどの範囲で試すのがおすすめです。</p>
     <div style="${row}"><label class="fld">開始（秒）<input id="auA" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label><label class="fld">終了（秒）<input id="auB" type="number" min="0" step="0.1" value="${Math.min(dur,600).toFixed(1)}" inputmode="decimal"></label></div>
@@ -2792,16 +2792,21 @@ async function openAudioFile(f){
     <label class="fck"><input type="checkbox" id="auR" checked>3連符も見つける</label>
     <label class="fck"><input type="checkbox" id="auU" checked>スリ（音の高さがすべり上がる音）を見つける</label>
     <div class="imode"><label><input type="radio" name="imode" value="song" ${mode0==='song'?'checked':''}><span><b>新しい曲として作る</b><small>テンポは解析の結果を使います。</small></span></label>
-    <label><input type="radio" name="imode" value="part" ${mode0==='part'?'checked':''} ${room>0?'':'disabled'}><span><b>今の曲に新しいパートとして追加</b><small>${room>0?`「${esc(S.title)}」の拍子に合わせて追加します。`:'パートが16個あるので追加できません。'}</small></span></label></div>`,{ok:'解析する',noFocus:true});
+    <label><input type="radio" name="imode" value="part" ${mode0==='part'?'checked':''} ${room>0?'':'disabled'}><span><b>今の曲に新しいパートとして追加</b><small>${room>0?`「${esc(S.title)}」の拍子に合わせて追加します。`:'パートが16個あるので追加できません。'}</small></span></label><label><input type="radio" name="imode" value="app" ${mode0==='app'?'checked':''}><span><b>今の曲のパートの一番後ろに貼り付け</b><small>選んだパートの最後の小節のあとに続けて入れます（そのパートの調律で並べます）。</small><select id="auP" style="margin-top:6px;width:100%">${S.parts.map((q,i)=>`<option value="${i}" ${i===S.pi?'selected':''}>${esc(q.name)}</option>`).join('')}</select></span></label><label><input type="radio" name="imode" value="copy" ${mode0==='copy'?'checked':''}><span><b>コピーする</b><small>下書きの音をコピーします。好きな所で貼り付けてください。</small></span></label></div>`,{ok:'解析する',noFocus:true});
   if(!ok)return;
   const num=n=>{const v=parseFloat(n);return Number.isFinite(v)?v:null;};
   let a=Math.max(0,num($('#auA').value)??0),b=Math.min(dur,num($('#auB').value)??dur);if(b-a<1){toast('範囲が短すぎます（1秒以上にしてください）');return;}
-  const q=+$('#auQ').value,mode=($('#mB input[name=imode]:checked')||{}).value==='part'&&room>0?'part':'song';STOR.set('shamifu.imode',mode);
+  const q=+$('#auQ').value,mv=($('#mB input[name=imode]:checked')||{}).value,mode=mv==='part'&&room<=0?'song':mv||'song',api=+($('#auP')||{value:S.pi}).value;STOR.set('shamifu.imode',mode);
   const bpm0=num($('#auT').value),o={title:safeName(f.name.replace(/\.[^.]+$/,''))||'音声から作った曲',num:+$('#auS').value,bpm:bpm0&&bpm0>=30&&bpm0<=300?bpm0:null,
     tun:{kind:$('#auK').value,base:+$('#auH').value},grid:+$('#auG').value,trip:$('#auR').checked,mono:$('#auM').checked,suri:$('#auU').checked,
     onTh:[0.6,0.5,0.35][q],frTh:[0.35,0.3,0.25][q],minAmp:[0.25,0.15,0.08][q],cancelled:()=>progUI.cx};
   if(mode==='part')o.into={num:o.num,den:4,ev:S.ev.filter(e=>e.type==='ts').map(e=>({...e})),tun:o.tun};
   if(mode==='part'){o.into.num=S.num;o.into.den=S.den;}
+  /* パートの後ろに貼り付け・コピー: 貼る所の拍子で小節を組み、貼るパートの調律で糸とツボを決める */
+  let off=0;
+  if(mode==='app'){const its=S.parts[api].items.filter(i=>i.k==='note'||i.k==='rest'||(i.k==='mark'&&i.type!=='sec'));const end=its.reduce((e,i)=>Math.max(e,i.t+i.d),0);if(end>0){const m=measAt(end-1);off=m.t+m.len;}
+    o.tun=withPart(api,()=>JSON.parse(JSON.stringify(tunAt(off))));const m=measAt(off);o.into={num:m.num,den:m.den,ev:[],tun:o.tun};}
+  if(mode==='copy'){const m=measAt(cursorT||0);o.into={num:m.num,den:m.den,ev:[],tun:o.tun};}
   progUI.open('解析しています');
   try{
     progUI.set('AIのモデルを読み込んでいます…（初回は少し時間がかかります）',0.02);
@@ -2810,7 +2815,13 @@ async function openAudioFile(f){
     const r=await audioToSong(x,b-a,o,p=>{if(progUI.cx)return false;progUI.set(`音を聞き取っています… ${Math.round(p*100)}%`,0.05+p*0.9);});
     if(!r||progUI.cx)return;progUI.close();
     if(r.empty){toast('音符を見つけられませんでした。「拾う音の量」を多めにするか、範囲を見直してください');return;}
-    if(mode==='part'){
+    if(mode==='app'||mode==='copy'){
+      const tgm=new Map(),items=r.song.parts[0].items.map(i=>{const x={...i,id:uid(),t:i.t+(mode==='app'?off:0)};if(x.tg){if(!tgm.has(x.tg))tgm.set(x.tg,uid());x.tg=tgm.get(x.tg);}return x;});
+      const sh=r.shifted?'。三味線で出せない高さの音はオクターブを変えています':'';
+      if(mode==='copy'){clip=items;STOR.set('shamifu.clip',clip);render();toast(`音声から${r.count}個の音を見つけてコピーしました（テンポ ♩=${r.bpm}で並べました）。貼り付けたい所で貼り付けてください`+sh);}
+      else{const pn=S.parts[api].name;edit(()=>{S.parts[api].items.push(...items);if(api!==S.pi)S.pi=api;sel=null;SEL.clear();sheetOpen=false;selBox=null;});renderPartSel();
+        requestAnimationFrame(()=>{const g=$('#grid');g.scrollLeft=Math.max(0,off*px()-40);});toast(`音声から${r.count}個の音を見つけて、「${pn}」の${measAt(off).i+1}小節目から入れました（テンポ ♩=${r.bpm}で並べました）`+sh);}
+    }else if(mode==='part'){
       const p=r.song.parts[0],names=new Set(S.parts.map(q=>q.name));let nm='音声から',k=2;while(names.has(nm))nm=`音声から(${k++})`;
       edit(()=>{S.parts.push({id:uid(),name:nm,kind:'bunka',tun:normTun(p.tun),mute:false,lyr:0,items:p.items.map(i=>({...i,id:uid()}))});S.pi=S.parts.length-1;sel=null;SEL.clear();sheetOpen=false;});
       renderPartSel();requestAnimationFrame(scrollToFirst);toast(`音声から${r.count}個の音を見つけて、パート「${nm}」に入れました（テンポ ♩=${r.bpm}で並べました）`+(r.shifted?'。三味線で出せない高さの音はオクターブを変えています':''));
