@@ -76,7 +76,7 @@ select.pb{text-align:center;text-align-last:center;cursor:pointer;font-size:12.5
 .part{position:relative}
 .gpl{display:flex;flex-direction:column;gap:2px;margin-top:2px;padding-top:6px;border-top:1px solid var(--edge)}
 .gph,.gr{display:grid;grid-template-columns:minmax(0,1fr) 28px 28px;gap:3px;align-items:center}
-.gph{font-size:10.5px;color:var(--mut)}.gph span{white-space:nowrap}.hm.p{fill:#2f6db5}.hm.i{fill:#24894a}.hm.d{fill:#c8382b}.hmrow{display:flex;flex-direction:column;gap:4px;margin-top:6px}.gpl .hmb{margin:0;white-space:nowrap;padding:0 4px}.hmrow select{height:28px;font-size:12px;padding:3px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:var(--ink)}.gpl .uni{margin-bottom:4px;height:30px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:12px;font-weight:600}.gpl .uni[aria-pressed=true]{background:var(--note);color:var(--noteink);border-color:var(--note)}.gph.u,.gr.u{grid-template-columns:minmax(0,1fr) 28px 28px 28px}.gr button[data-un][aria-pressed=true]{color:var(--note);border-color:var(--note)}.gr button[data-un]:disabled{opacity:.6}.gph span:not(:first-child){text-align:center}
+.gph{font-size:10.5px;color:var(--mut)}.gph span{white-space:nowrap}.gpl .uni{margin-bottom:4px;height:30px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:12px;font-weight:600}.gpl .uni[aria-pressed=true]{background:var(--note);color:var(--noteink);border-color:var(--note)}.gph.u,.gr.u{grid-template-columns:minmax(0,1fr) 28px 28px 28px}.gr button[data-un][aria-pressed=true]{color:var(--note);border-color:var(--note)}.gr button[data-un]:disabled{opacity:.6}.gph span:not(:first-child){text-align:center}
 .gr span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gr.cur span{font-weight:700}
 @media(max-width:600px){.gph,.gr{grid-template-columns:minmax(0,1fr) 25px 25px;gap:2px}.gph.u,.gr.u{grid-template-columns:minmax(0,1fr) 23px 23px 23px}.gr.u button{width:23px}.gr button{width:25px}.gr span{font-size:11px}}
 .gr button{width:28px;height:26px;border-radius:7px;border:1px solid var(--edge);background:var(--bg);color:var(--mut);display:grid;place-items:center;padding:0}
@@ -454,7 +454,6 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const narrow=()=>innerWidth<900;
 
 let GHOST=!!STOR.get('shamifu.ghost'); /* 上の譜面に他のパートも並べて表示 */
-let HARM=Object.assign({on:false,ref:null},STOR.get('shamifu.harm')||{}); /* ハモリの度数：編集中のパートと「比べるパート」の音の度数を、編集中のパートの譜の下に書く */
 let SPD=1; /* 再生の速さ（1=楽譜どおり）。ふだんの再生は楽譜どおり。演奏動画を作るあいだだけ、動画の設定で選んだ速さにする */
 let S=null,curId=null,lib={},sel=null,SEL=new Set(),sheetOpen=false,undoS=[],redoS=[],ins={d:120,tu:0},cw=22,rh=19,rows=[],rmap=new Map(),MS=[],metro=false,selBox=null,pb=null,mpl=4,editSnap=null,cursorT=0,clip=null;
 const IN_CLAUDE=!!(window.claude&&window.claude.use);
@@ -638,22 +637,6 @@ function evLabel(t,tunOnly){
    練習番号・コメント 0〜22 / 強弱記号 30 / 三の糸 64 / 二の糸 94 / 一の糸 124 / 歌詞 164〜
    数字は糸の線の上に重ねて書き、すぐ下に長さの下線（4分なし・8分1本・16分2本・32分3本、2分以上は拍ごとに—）、そのすぐ下に手法（ハ・ス…）。オシは「 */
 const LY=[124,94,64];
-/* ---------- ハモリの度数 ---------- */
-const HNAME=['同度','短2','長2','短3','長3','完全4','増4','完全5','短6','長6','短7','長7'],HDEG=[1,2,2,3,3,4,4,5,6,6,7,7];
-/* d: 半音の差 → 度数の名前（オクターブを超えると 長10・完全12 など）と、響きの種類（p=完全協和 i=不完全協和 d=不協和） */
-function hInt(d){const a=Math.abs(d),o=Math.floor(a/12),r=a%12;
-  const name=a===0?'同度':r===0?(o*7+1)+'度':HNAME[r].replace(/\d+/,HDEG[r]+o*7),cls=[0,5,7].includes(r)?'p':[3,4,8,9].includes(r)?'i':'d';
-  return{name,cls,short:name.replace('完全','完').replace('度','')||'同'};}
-function harmRef(){const o=S.parts.filter((p,i)=>i!==S.pi);return o.find(p=>p.id===HARM.ref)||o[0]||null;}
-/* 編集中のパートと比べるパートの音が重なる所ごとに度数を出す（どちらかの音が鳴り始める所。それぞれのパートの一番高い音どうし） */
-function harmList(A,B){const rp=harmRef();if(!HARM.on||!rp)return null;const ri=S.parts.indexOf(rp);
-  const top=(ns,t)=>{let b=null;for(const n of ns)if(n.t<=t&&t<n.t+n.d&&(!b||n.m>b.m))b=n;return b;};
-  const mk=()=>S.items.filter(n=>n.k==='note'&&n.t<B&&n.t+n.d>A).map(n=>({n,t:n.t,d:n.d,m:midiOf(n.s,n.f,n.t),c:tieGroup(n).notes[0]!==n}));
-  const cu=mk(),rf=withPart(ri,mk),ts=[...new Set([...cu,...rf].filter(x=>x.t>=A).map(x=>x.t))].sort((a,b)=>a-b),out=[];
-  for(const t of ts){const a=top(cu,t),b=top(rf,t);if(!a||!b)continue;
-    if(!(a.t===t&&!a.c)&&!(b.t===t&&!b.c))continue; /* タイでつながった音の続きだけなら書かない */
-    const d=a.m-b.m,h=hInt(d);out.push({t,n:a.t===t?a.n:null,txt:h.short,cls:h.cls,title:`${rp.name}の音と ${h.name}${d?`（${rp.name}より${d>0?'上':'下'}）`:''}`});}
-  return out;}
 function drawStaff(o){
   const{t0,t1,x0,y0,pt,pal}=o,u=o.u||1,MW=o.mw,seg=t=>{let g=MW[0];for(const w of MW)if(t>=w.a)g=w;return g;},
     X=MW?t=>{const g=seg(t);return x0+g.x+(t-g.a)*g.p;}:t=>x0+(t-t0)*pt,ptAt=MW?t=>seg(t).p:()=>pt,L=LY.map(v=>y0+v),fs=o.fs||15,TS=Math.max(12.5*u,fs*0.72);let s='',fg=''; /* TS: 演奏手法・コメント・駒がけの字の大きさ */ /* mw: 小節ごとの幅（混む小節を広く） */
@@ -746,26 +729,22 @@ function drawStaff(o){
       if(it.ts)for(const st of it.ts)s+=dn?arc(L[st]+fs*0.55+1,8):arc(L[st]-fs*0.55-1,-8);else s+=dn?arc(L[0]+fs*0.55+4,10):arc(L[2]-14,-10);}
     else if(it.k==='mark'&&it.type==='sec'){if(o.secs===false)continue;const w=Math.max(22,10+[...it.text].reduce((a,c)=>a+(c.charCodeAt(0)<256?9:15),0));s+=`<rect x="${X(it.t)}" y="${y0}" width="${w}" height="22" fill="${pal.bg}" stroke="${hl?pal.sel:pal.ink}" stroke-width="1.8"/>`+tx(X(it.t)+w/2,y0+11.5,esc(it.text),15,hl?pal.sel:pal.ink,'text-anchor="middle" font-weight="700"');}
     else if(it.k==='cmt'){if(o.noCmt)continue;s+=tx(cmX(it),y0+11,esc(it.text),TS,hl?pal.sel:pal.ink,'font-weight="500"');} /* コメントは演奏手法の字と同じ大きさ */
-    else if(it.k==='lyr'){const li=o.lyr.indexOf(it.ln);if(li>=0)s+=tx(cx,y0+164+(o.harm?HMH:0)+li*18,esc(it.text),14,hl?pal.sel:pal.ink,'text-anchor="middle"');}
+    else if(it.k==='lyr'){const li=o.lyr.indexOf(it.ln);if(li>=0)s+=tx(cx,y0+164+li*18,esc(it.text),14,hl?pal.sel:pal.ink,'text-anchor="middle"');}
   }
-  if(o.harm){const hs=o.harm.map(h=>({...h,x:h.n?XC(h.n.t)+slot(h.n.d)*sk(h.n.t)/2:XC(h.t)+slot(30)*sk(h.t)/2})).sort((a,b)=>a.x-b.x),hy=y0+152,hf=10.5*Math.max(u,0.9);
-    hs.forEach((h,i)=>{const nx=hs[i+1],gap=nx?nx.x-h.x:99,w=txW(h.txt,hf),tl=w>gap-2?Math.max(hf*0.6,gap-2):0;
-      fg+=`<text class="hm ${h.cls}" x="${h.x.toFixed(1)}" y="${hy}" font-size="${hf}" text-anchor="middle" dominant-baseline="central" font-weight="700"${tl?` textLength="${tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs"`:''}><title>${esc(h.title)}</title>${esc(h.txt)}</text>`;});}
   return s+fg;
 }
-const HMH=14; /* ハモリの度数の行の高さ（その分だけ歌詞を下げる） */
 const SPAL={ink:'var(--ink)',bg:'var(--bg)',mut:'var(--mut)',sel:'var(--acc)',red:'var(--red)',selbg:'var(--selbg)',harm:'var(--harm)'};
 let RY=178;
 let SB=[],stTop='',stC=new Map(),stN=0,stPi=-1;
 function renderStrip(){
   const p=px(),W=endT()*p,sv=$('#sSvg'),A=VW.a,B=VW.b,stp=$('#strip'),ed=$('.ed'),multi=GHOST&&S.parts.length>1;let s='',o='',lab='',SH;SB=[];
   if(multi){ /* 編集中のパートは大きく、他のパートは小さく、総譜の順に並べる */
-    const nl=pi=>{const n=lyrLines(pi).length;return n*18+(n?6:0);},hm=harmList(A,B),hc=160+(lyrLines(S.pi).includes(0)?22:0)+(hm?HMH:0),ho=S.parts.map((pt,pi)=>pi===S.pi||pt.ghide?0:130+nl(pi)),sumO=ho.reduce((x,y)=>x+y,0),lastV=ghostVis().pop();
+    const nl=pi=>{const n=lyrLines(pi).length;return n*18+(n?6:0);},hc=160+(lyrLines(S.pi).includes(0)?22:0),ho=S.parts.map((pt,pi)=>pi===S.pi||pt.ghide?0:130+nl(pi)),sumO=ho.reduce((x,y)=>x+y,0),lastV=ghostVis().pop();
     const maxTop=Math.max(214,Math.floor((ed.clientHeight||700)*0.62)),room=maxTop-26;
     let ko=Math.max(0.58,Math.min(0.7,(room-hc)/sumO)),kc=Math.max(0.85,Math.min(1,(room-ko*sumO)/hc)); /* 入りきらない分は上の譜面を縦にスクロール */ko=Math.round(ko*100)/100;kc=Math.round(kc*100)/100;
     if(stC.size>80)stC.clear();let y=2;
     S.parts.forEach((pt,pi)=>{if(pi!==S.pi&&pt.ghide)return; /* 表示しないと選んだパートは並べない */const cur=pi===S.pi,k=cur?kc:ko,h=(cur?hc:ho[pi])*k;SB.push({pi,y,h,k});
-      if(cur)s+=`<rect class="stc" x="${A*p}" y="${y}" width="${(B-A)*p}" height="${h}"/><g transform="translate(0 ${y}) scale(${k})">${drawStaff({t0:A,t1:B,x0:A*p/k,y0:4,pt:p/k,pal:SPAL,lyr:[0],sel:SEL,fs:16,u:0.8,evl:false,edit:true,harm:hm})}</g>`;
+      if(cur)s+=`<rect class="stc" x="${A*p}" y="${y}" width="${(B-A)*p}" height="${h}"/><g transform="translate(0 ${y}) scale(${k})">${drawStaff({t0:A,t1:B,x0:A*p/k,y0:4,pt:p/k,pal:SPAL,lyr:[0],sel:SEL,fs:16,u:0.8,evl:false,edit:true})}</g>`;
       else{const key=[A,B,p,k,S.pi,stN,pi,y].join('|');let c=stC.get(key);
         if(c==null){c=withPart(pi,()=>`<g transform="translate(0 ${y}) scale(${k})">${drawStaff({t0:A,t1:B,x0:A*p/k,y0:-30,pt:p/k,pal:SPAL,lyr:lyrLines(pi),fs:16,u:0.8,evl:false,secs:false,noCmt:true,edit:true})}</g>`);stC.set(key,c);}
         o+=c;if(pi<lastV)o+=`<line x1="${A*p}" x2="${B*p}" y1="${y+h+1}" y2="${y+h+1}" stroke="var(--edge)" stroke-width="1"/>`;}
@@ -1191,8 +1170,7 @@ function help(){
   <li><b>縦列の範囲選択</b>：グリッドの上の小節番号の帯を左右にドラッグすると、その時間の範囲を全部の行まとめて選びます（帯が黒くなります）。下に出るボタンでコピー・切り取り・移動・削除ができます。</li>
   <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符を<b>ダブルクリック</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、間に休符があれば休符の手前まで。重なりは縮めます）。休符をダブルクリックすると、次の音（どの糸でも）か次の休符まで長さを合わせます。</li>
   <li>一・二・三の糸の音を<b>同じ位置・同じ長さ</b>で入れると（000 や 030 など）、自動で<b>和音</b>になり、縦の線でつながります。和音はまとめて選ばれ、まとめて動き、1つの長さを変えるとほかの音も同じ長さになります（上下に動かすと、糸はそのままで3音とも同じだけ高く・低くなります）。設定の「和音を解除」で1音ずつに戻せます。</li>
-  <li>「他パート」で複数のパートを表示しているとき、左の<b>「ハモリ度数」</b>を押すと、編集中のパートの譜の下に、比べるパートの音との度数（3度・5度など）を書きます。<span style="color:#2f6db5">青</span>＝同度・4度・5度・8度（澄んだ響き）、<span style="color:#24894a">緑</span>＝3度・6度（豊かな響き）、<span style="color:#c8382b">赤</span>＝2度・7度など（ぶつかる響き）。パートが3つ以上なら、比べるパートを選べます。</li>
-  <li>範囲を選んで<b>「ハモリ作成」</b>（下の選択中のバー、または右クリックのメニュー）を押すと、選んだ音にハモる音（3度上・6度下・5度上など）を作れます。作った音はコピーするか、好きなパートの同じ列にそのまま入れられます。関係のボタンを長押しすると、どんな関係かの説明と、できる音の例が出ます。</li>
+    <li>範囲を選んで<b>「ハモリ作成」</b>（下の選択中のバー、または右クリックのメニュー）を押すと、選んだ音にハモる音（3度上・6度下・5度上など）を作れます。作った音はコピーするか、好きなパートの同じ列にそのまま入れられます。関係のボタンを長押しすると、どんな関係かの説明と、できる音の例が出ます。</li>
   <li><b>ユニゾン編集</b>：「他パート」で並べたとき、左の一覧の「ユニゾン編集」を押すと、編集中のパートに入れた音・演奏技法・記号がパート一覧に出る「編集」で選んだパートにも同じように入ります。変える・消すのは、相手に同じ音がある所だけです。元に戻すは両方いっしょに戻ります。</li>
   <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
@@ -2563,11 +2541,9 @@ const EYE='<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle c
 function renderGpl(){const el=$('#gpl'),on=GHOST&&S.parts.length>1;el.hidden=!on;if(!on)return;
   const h=S.parts.map((p,i)=>{const cur=i===S.pi,vis=cur||!p.ghide;
     return `<div class="gr${cur?' cur':''}${UNI.on?' u':''}"><span title="${esc(p.name)}">${esc(p.name)}</span><button data-g="${i}" aria-pressed="${vis}"${cur?' disabled':''} title="${cur?'編集中のパートはいつも表示します':vis?'上の譜面に表示中（押すと隠す）':'隠しています（押すと表示）'}" aria-label="${esc(p.name)}を表示"><svg viewBox="0 0 24 24">${EYE}${vis?'':'<path d="M4 4l16 16"/>'}</svg></button><button data-mu="${i}" aria-pressed="${!!p.mute}" title="${p.mute?'消音中（押すと鳴らす）':'鳴らす（押すと消音）'}" aria-label="${esc(p.name)}を消音"><svg viewBox="0 0 24 24">${SPK}${p.mute?'<path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>':'<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/>'}</svg></button>${UNI.on?(()=>{const on=cur||!UNI.off.has(p.id);return `<button data-un="${i}" aria-pressed="${on}"${cur?' disabled':''} title="${cur?'編集中のパート（基準）':on?'いっしょに編集する（押すと外す）':'いっしょに編集しない（押すと加える）'}" aria-label="${esc(p.name)}をいっしょに編集"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>${on?'':'<path d="M3 3l18 18"/>'}</svg></button>`;})():''}</div>`;}).join('');
-  const html=`<button class="uni" data-uni aria-pressed="${UNI.on}" title="編集中のパートに入れた音と演奏技法を、「編集」で選んだ他のパートにも同じように入れる">ユニゾン編集${UNI.on?'中':''}</button><div class="gph${UNI.on?' u':''}"><span>パート</span><span>表示</span><span>音</span>${UNI.on?'<span>編集</span>':''}</div>${h}<div class="hmrow"><button class="uni hmb" data-harm aria-pressed="${HARM.on}" title="編集中のパートと比べるパートの音の度数（3度・5度など）を、編集中のパートの譜の下に書きます。青=完全協和（同度・4度・5度・8度）、緑=不完全協和（3度・6度）、赤=不協和">ハモリ度数</button>${HARM.on&&S.parts.length>2?`<select data-hmref title="度数を比べるパート" aria-label="度数を比べるパート">${S.parts.map((p,i)=>i===S.pi?'':`<option value="${esc(p.id)}"${p===harmRef()?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`:''}</div>`;if(el.__h!==html){el.innerHTML=html;el.__h=html;}}
-$('#gpl').onchange=e=>{const sl=e.target.closest('[data-hmref]');if(sl){HARM.ref=sl.value;STOR.set('shamifu.harm',HARM);stN++;render();}};
+  const html=`<button class="uni" data-uni aria-pressed="${UNI.on}" title="編集中のパートに入れた音と演奏技法を、「編集」で選んだ他のパートにも同じように入れる">ユニゾン編集${UNI.on?'中':''}</button><div class="gph${UNI.on?' u':''}"><span>パート</span><span>表示</span><span>音</span>${UNI.on?'<span>編集</span>':''}</div>${h}`;if(el.__h!==html){el.innerHTML=html;el.__h=html;}}
 $('#gpl').onclick=e=>{if(e.target.closest('[data-uni]')){uniToggle();return;}
-  if(e.target.closest('[data-harm]')){HARM.on=!HARM.on;STOR.set('shamifu.harm',HARM);stN++;render();if(HARM.on)toast('編集中のパートの譜の下に、比べるパートとの度数を書きます（青=4度・5度・8度など、緑=3度・6度、赤=ぶつかる音）');return;}
-  if(e.target.closest('[data-hmref]'))return;
+
   const ub=e.target.closest('[data-un]');if(ub){if(ub.disabled)return;const id=S.parts[+ub.dataset.un].id;UNI.off.has(id)?UNI.off.delete(id):UNI.off.add(id);stN++;render();return;}
   const b=e.target.closest('[data-g],[data-mu]');if(!b||b.disabled)return;const p=S.parts[+(b.dataset.g??b.dataset.mu)];
   if(b.dataset.g!=null){p.ghide=!p.ghide;if(!p.ghide)delete p.ghide;}else{p.mute=!p.mute;if(pb){const t=playTick();startPlay(measAt(t).i);}}
