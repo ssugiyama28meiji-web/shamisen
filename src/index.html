@@ -76,9 +76,9 @@ select.pb{text-align:center;text-align-last:center;cursor:pointer;font-size:12.5
 .part{position:relative}
 .gpl{display:flex;flex-direction:column;gap:2px;margin-top:2px;padding-top:6px;border-top:1px solid var(--edge)}
 .gph,.gr{display:grid;grid-template-columns:minmax(0,1fr) 28px 28px;gap:3px;align-items:center}
-.gph{font-size:10.5px;color:var(--mut)}.gpl .uni{margin-top:4px;height:30px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:12px;font-weight:600}.gpl .uni[aria-pressed=true]{background:var(--note);color:var(--noteink);border-color:var(--note)}.unt{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px}.unt span{width:100%;font-size:10.5px;color:var(--mut)}.unt button{min-height:26px;padding:2px 8px;border-radius:13px;border:1px solid var(--edge);background:var(--bg);color:var(--mut);font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.unt button[aria-pressed=true]{color:var(--note);border-color:var(--note);font-weight:700}.unt button[aria-pressed=true]::before{content:'✓ '}.gph span:not(:first-child){text-align:center}
+.gph{font-size:10.5px;color:var(--mut)}.gph span{white-space:nowrap}.gpl .uni{margin-bottom:4px;height:30px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:12px;font-weight:600}.gpl .uni[aria-pressed=true]{background:var(--note);color:var(--noteink);border-color:var(--note)}.gph.u,.gr.u{grid-template-columns:minmax(0,1fr) 28px 28px 28px}.gr button[data-un][aria-pressed=true]{color:var(--note);border-color:var(--note)}.gr button[data-un]:disabled{opacity:.6}.gph span:not(:first-child){text-align:center}
 .gr span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gr.cur span{font-weight:700}
-@media(max-width:600px){.gph,.gr{grid-template-columns:minmax(0,1fr) 25px 25px;gap:2px}.gr button{width:25px}.gr span{font-size:11px}}
+@media(max-width:600px){.gph,.gr{grid-template-columns:minmax(0,1fr) 25px 25px;gap:2px}.gph.u,.gr.u{grid-template-columns:minmax(0,1fr) 23px 23px 23px}.gr.u button{width:23px}.gr button{width:25px}.gr span{font-size:11px}}
 .gr button{width:28px;height:26px;border-radius:7px;border:1px solid var(--edge);background:var(--bg);color:var(--mut);display:grid;place-items:center;padding:0}
 .gr button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .gr button[data-g][aria-pressed=true]{color:var(--ink)}.gr button[data-g]:disabled{opacity:.45}
@@ -837,7 +837,7 @@ function uniApply(){const b=uniBase;if(!b||b.S!==S||b.pi!==S.pi)return; /* 元�
     if(del.size)pt.items=pt.items.filter(i=>!del.has(i));}
 }
 function uniToggle(){UNI.on=!UNI.on;uniSnap();stN++;render();
-  toast(UNI.on?'ユニゾン編集にしました。編集中のパートに入れた音と演奏技法が、左の一覧で「合わせる」にしたパートにも入ります':'ユニゾン編集を終わりました');}
+  toast(UNI.on?'ユニゾン編集にしました。編集中のパートに入れた音と演奏技法が、左の一覧の「編集」で選んだパートにも入ります':'ユニゾン編集を終わりました');}
 function changed(){uniApply();shareSecs();buildMeas();for(const p of S.parts){splitBox(p.items);syncBoxRed(p.items);}stN++;buildRows();const ids=new Set(S.items.map(i=>i.id));for(const id of[...SEL])if(!ids.has(id))SEL.delete(id);if(SEL.size)SEL=expandTie(SEL); /* 分け直してできた音も選んだまま */if(sel&&!ids.has(sel)){const h=S.items.filter(i=>SEL.has(i.id)&&i.k==='note').sort((a,b)=>a.t-b.t)[0];sel=h?h.id:null;}render();queueSave();tkQueue();uniSnap();}
 function doUndo(){if(!undoS.length)return;redoS.push(mkSnap());S=useSnap(undoS.pop());changed();}
 function doRedo(){if(!redoS.length)return;undoS.push(mkSnap());S=useSnap(redoS.pop());changed();}
@@ -1127,8 +1127,8 @@ function help(){
   <li><b>パソコン</b>：音符をドラッグすると位置と音程、両端をドラッグすると長さが変わります。空いた所を横にドラッグすると、その長さで置けます。空いた所を左クリックで長押ししてからドラッグ（または<kbd>Shift</kbd>を押しながらドラッグ）すると範囲選択、<kbd>Ctrl</kbd>+クリックで追加選択。</li>
   <li><b>スマホ</b>：音符を長押しすると赤くなり、そのまま指を動かすと上下（音程）・左右（位置）に移動します。音符の左右の端を長押しして動かすと長さが変わります。何もない所を長押ししてから指を動かすと、緑の四角で範囲選択します。</li>
   <li><b>縦列の範囲選択</b>：グリッドの上の小節番号の帯を左右にドラッグすると、その時間の範囲を全部の行まとめて選びます（帯が黒くなります）。下に出るボタンでコピー・切り取り・移動・削除ができます。</li>
-  <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符の上で<b>右クリックを続けて2回</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、重なりは縮めます）。</li>
-  <li><b>ユニゾン編集</b>：「他パート」で並べたとき、左の一覧の「ユニゾン編集」を押すと、編集中のパートに入れた音・演奏技法・記号が「合わせるパート」で選んだパートにも同じように入ります。変える・消すのは、相手に同じ音がある所だけです。元に戻すは両方いっしょに戻ります。</li>
+  <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符を<b>ダブルクリック</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、間に休符があれば休符の手前まで。重なりは縮めます）。</li>
+  <li><b>ユニゾン編集</b>：「他パート」で並べたとき、左の一覧の「ユニゾン編集」を押すと、編集中のパートに入れた音・演奏技法・記号がパート一覧に出る「編集」で選んだパートにも同じように入ります。変える・消すのは、相手に同じ音がある所だけです。元に戻すは両方いっしょに戻ります。</li>
   <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
   <li><b>歌詞</b>：メニューの「歌詞の行を追加」で、グリッドのいちばん下に歌詞の行が出ます（3行まで）。</li>
@@ -2250,10 +2250,14 @@ function endDrag(){
 function cancelDrag(){tip.hidden=true;if(drag&&drag.snapS&&drag.moved){S=useSnap(drag.snapS);}drag=null;document.body.classList.remove('tdrag');changed();}
 
 /* マウス */
+let lastDown=null;
 gIn.addEventListener('pointerdown',e=>{
   if(!cm.hidden||e.pointerType==='touch')return;
   if(e.button!==0)return;
-  const p=gpos(e),hit=hitAt(p);
+  const p=gpos(e),hit=hitAt(p),now=Date.now();
+  /* 同じ音符を続けて2回クリック（ダブルクリック）→ 次の音まで長さを合わせる。1回目で描き直されるので dblclick は使わない */
+  if(hit&&hit.k==='note'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){const l=lastDown;lastDown={id:hit.id,at:now,x:e.clientX,y:e.clientY};
+    if(l&&l.id===hit.id&&now-l.at<450&&Math.hypot(e.clientX-l.x,e.clientY-l.y)<8){lastDown=null;skipClick=true;fitToNext(hit);return;}}else lastDown=null;
   if(hit&&(e.ctrlKey||e.metaKey)){selBox=null;select(hit.id,false,true);skipClick=true;return;}
   if(hit)startItemDrag(hit,p,false);
   else if(e.shiftKey)drag={mode:'marq',p0:p,moved:false};
@@ -2302,22 +2306,21 @@ gIn.addEventListener('touchend',e=>{
 });
 gIn.addEventListener('touchcancel',()=>{if(tch){clearTimeout(tch.tm);tch=null;}if(drag)cancelDrag();});
 gIn.addEventListener('click',e=>{if(skipClick){skipClick=false;return;}if(!cm.hidden)return;tapAt(gpos(e));});
-/* 音符の上で右クリックを続けて2回：同じ糸の次の音まで長さを合わせる。すき間があれば伸ばし（次の音が同じ小節か隣の小節にあるときだけ）、重なっていれば縮める。
-   タイでつながった音は、最後の音の長さを変える */
+/* 音符をダブルクリック：同じ糸の次の音まで長さを合わせる。すき間があれば伸ばし（間に休符があれば休符の手前まで。止まる所が同じ小節か隣の小節にあるときだけ）、
+   重なっていれば縮める。タイでつながった音は、最後の音の長さを変える */
 function fitToNext(h){
   const g=tieGroup(h).notes,gs=new Set(g),last=g[g.length-1],end=last.t+last.d;
   const nx=S.items.filter(i=>i.k==='note'&&i.s===h.s&&!gs.has(i)&&i.t>g[0].t).sort((a,b)=>a.t-b.t)[0];
-  if(!nx){toast('同じ糸で、このあとに音がありません');return;}
-  if(nx.t<=last.t){toast('タイでつながった音の途中に、同じ糸の音が重なっています');return;}
-  if(nx.t===end){toast('もう同じ糸の次の音までの長さです');return;}
+  if(nx&&nx.t<=last.t){toast('タイでつながった音の途中に、同じ糸の音が重なっています');return;}
   if(last.tu){toast('連符の長さは変えられません');return;}
-  if(nx.t>end&&measAt(nx.t).i-measAt(last.t).i>1){toast('同じ糸の次の音が離れているので伸ばしませんでした（同じ小節か隣の小節まで）');return;}
-  setDur(last,nx.t-last.t);toast(nx.t>end?'同じ糸の次の音まで伸ばしました':'同じ糸の次の音と重ならないように縮めました');}
-let rc2=null;
-gIn.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-lastTouch<1500)return;const p=gpos(e),h=hitAt(p);
-  if(h&&h.k==='note'){const now=Date.now();if(rc2&&rc2.id===h.id&&now-rc2.at<500){rc2=null;closeCtx();fitToNext(h);return;}rc2={id:h.id,at:now};}else rc2=null;
-  /* 2回目は、1回目で開いたメニューの上に当たることが多い */
-  if(!cm.__rc2){cm.__rc2=true;cm.addEventListener('contextmenu',ev=>{ev.preventDefault();if(rc2&&Date.now()-rc2.at<500){const n=S.items.find(i=>i.id===rc2.id);rc2=null;closeCtx();if(n)fitToNext(n);}});}if(h&&!SEL.has(h.id)){SEL=new Set(h.k==='note'?tieIds(h):[h.id]);sel=h.id;selBox=null;render();}else if(!h&&!selBox&&SEL.size){SEL.clear();sel=null;sheetOpen=false;render();}openCtx(e.clientX,e.clientY,Math.floor(p.tk),rows[p.ri]);});
+  if(nx&&nx.t<end){setDur(last,nx.t-last.t);toast('同じ糸の次の音と重ならないように縮めました');return;}
+  const rs=S.items.filter(i=>i.k==='rest'&&i.t>=end&&(!nx||i.t<nx.t)).sort((a,b)=>a.t-b.t)[0]; /* 間に休符があれば、そこまで */
+  if(!nx&&!rs){toast('同じ糸で、このあとに音がありません');return;}
+  const stop=rs?rs.t:nx.t,what=rs?'休符':'同じ糸の次の音';
+  if(stop===end){toast(`もう${what}までの長さです`);return;}
+  if(measAt(stop).i-measAt(last.t).i>1){toast(`${what}が離れているので伸ばしませんでした（同じ小節か隣の小節まで）`);return;}
+  setDur(last,stop-last.t);toast(rs?'休符の手前まで伸ばしました':'同じ糸の次の音まで伸ばしました');}
+gIn.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-lastTouch<1500)return;const p=gpos(e),h=hitAt(p);if(h&&!SEL.has(h.id)){SEL=new Set(h.k==='note'?tieIds(h):[h.id]);sel=h.id;selBox=null;render();}else if(!h&&!selBox&&SEL.size){SEL.clear();sel=null;sheetOpen=false;render();}openCtx(e.clientX,e.clientY,Math.floor(p.tk),rows[p.ri]);});
 
 /* 上の小節番号の帯（ルーラー）をドラッグ → その間の縦列をすべて選ぶ */
 const strip=$('#strip');let rdrag=null,skipSClick=false;
@@ -2405,11 +2408,10 @@ $('#bGhost').onclick=()=>{if(S.parts.length<2){toast('パートが1つだけで�
 const EYE='<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',SPK='<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none"/>';
 function renderGpl(){const el=$('#gpl'),on=GHOST&&S.parts.length>1;el.hidden=!on;if(!on)return;
   const h=S.parts.map((p,i)=>{const cur=i===S.pi,vis=cur||!p.ghide;
-    return `<div class="gr${cur?' cur':''}"><span title="${esc(p.name)}">${esc(p.name)}</span><button data-g="${i}" aria-pressed="${vis}"${cur?' disabled':''} title="${cur?'編集中のパートはいつも表示します':vis?'上の譜面に表示中（押すと隠す）':'隠しています（押すと表示）'}" aria-label="${esc(p.name)}を表示"><svg viewBox="0 0 24 24">${EYE}${vis?'':'<path d="M4 4l16 16"/>'}</svg></button><button data-mu="${i}" aria-pressed="${!!p.mute}" title="${p.mute?'消音中（押すと鳴らす）':'鳴らす（押すと消音）'}" aria-label="${esc(p.name)}を消音"><svg viewBox="0 0 24 24">${SPK}${p.mute?'<path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>':'<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/>'}</svg></button></div>`;}).join('');
-  const ut=UNI.on?`<div class="unt"><span>合わせるパート</span>${S.parts.map((p,i)=>i===S.pi?'':`<button data-un="${i}" aria-pressed="${!UNI.off.has(p.id)}" title="${!UNI.off.has(p.id)?'ユニゾンで合わせる（押すと外す）':'合わせない（押すと合わせる）'}">${esc(p.name)}</button>`).join('')}</div>`:'';
-  const html=`<div class="gph"><span>パート</span><span>表示</span><span>音</span></div>${h}<button class="uni" data-uni aria-pressed="${UNI.on}" title="編集中のパートに入れた音と演奏技法を、選んだ他のパートにも同じように入れる">ユニゾン編集${UNI.on?'中':''}</button>${ut}`;if(el.__h!==html){el.innerHTML=html;el.__h=html;}}
+    return `<div class="gr${cur?' cur':''}${UNI.on?' u':''}"><span title="${esc(p.name)}">${esc(p.name)}</span><button data-g="${i}" aria-pressed="${vis}"${cur?' disabled':''} title="${cur?'編集中のパートはいつも表示します':vis?'上の譜面に表示中（押すと隠す）':'隠しています（押すと表示）'}" aria-label="${esc(p.name)}を表示"><svg viewBox="0 0 24 24">${EYE}${vis?'':'<path d="M4 4l16 16"/>'}</svg></button><button data-mu="${i}" aria-pressed="${!!p.mute}" title="${p.mute?'消音中（押すと鳴らす）':'鳴らす（押すと消音）'}" aria-label="${esc(p.name)}を消音"><svg viewBox="0 0 24 24">${SPK}${p.mute?'<path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>':'<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/>'}</svg></button>${UNI.on?(()=>{const on=cur||!UNI.off.has(p.id);return `<button data-un="${i}" aria-pressed="${on}"${cur?' disabled':''} title="${cur?'編集中のパート（基準）':on?'いっしょに編集する（押すと外す）':'いっしょに編集しない（押すと加える）'}" aria-label="${esc(p.name)}をいっしょに編集"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>${on?'':'<path d="M3 3l18 18"/>'}</svg></button>`;})():''}</div>`;}).join('');
+  const html=`<button class="uni" data-uni aria-pressed="${UNI.on}" title="編集中のパートに入れた音と演奏技法を、「編集」で選んだ他のパートにも同じように入れる">ユニゾン編集${UNI.on?'中':''}</button><div class="gph${UNI.on?' u':''}"><span>パート</span><span>表示</span><span>音</span>${UNI.on?'<span>編集</span>':''}</div>${h}`;if(el.__h!==html){el.innerHTML=html;el.__h=html;}}
 $('#gpl').onclick=e=>{if(e.target.closest('[data-uni]')){uniToggle();return;}
-  const ub=e.target.closest('[data-un]');if(ub){const id=S.parts[+ub.dataset.un].id;UNI.off.has(id)?UNI.off.delete(id):UNI.off.add(id);stN++;render();return;}
+  const ub=e.target.closest('[data-un]');if(ub){if(ub.disabled)return;const id=S.parts[+ub.dataset.un].id;UNI.off.has(id)?UNI.off.delete(id):UNI.off.add(id);stN++;render();return;}
   const b=e.target.closest('[data-g],[data-mu]');if(!b||b.disabled)return;const p=S.parts[+(b.dataset.g??b.dataset.mu)];
   if(b.dataset.g!=null){p.ghide=!p.ghide;if(!p.ghide)delete p.ghide;}else{p.mute=!p.mute;if(pb){const t=playTick();startPlay(measAt(t).i);}}
   stN++;render();queueSave();};
