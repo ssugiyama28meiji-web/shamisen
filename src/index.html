@@ -100,7 +100,7 @@ body.playing .ph{display:block}
 .hp,.v1,.ll{stroke:var(--ln);stroke-width:1;shape-rendering:crispEdges}
 .hg,.v2,.lg{stroke:var(--beat);stroke-width:1;shape-rendering:crispEdges}
 .v3{stroke:var(--meas);stroke-width:1.5;shape-rendering:crispEdges}
-.it rect{fill:var(--note)}
+.it rect{fill:var(--note)}.chl{fill:none;stroke:var(--note);stroke-width:3.5;stroke-linecap:round;opacity:.55}
 .stc{fill:light-dark(#eef3fc,#172033)}#sLab{position:absolute;left:0;top:0;width:0;pointer-events:none;z-index:2}.stl{position:absolute;left:4px;white-space:nowrap;font-size:11px;font-weight:700;line-height:16px;padding:0 6px;border-radius:3px;background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--mut);border:1px solid var(--edge)}.stl.cur{color:var(--acc);border-color:var(--acc)}#strip.multi{overflow-y:auto;touch-action:pan-y;scrollbar-width:thin}
 .it.tu rect{stroke:rgba(255,255,255,.9);stroke-width:1.4}
 .tip{position:absolute;z-index:6;background:#f47c7c;color:#111;font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:3px;pointer-events:none;white-space:nowrap}
@@ -257,6 +257,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
       <button data-act="mv" data-x="1" aria-label="右へ">→</button>
     </div>
   </div>
+  <div class="sec" data-for="chord"><div class="lb" id="chordLb"></div><div class="chips"><button data-act="chord" id="bChord"></button></div></div>
   <div class="sec" data-for="note"><div class="lb">演奏手法</div><div class="chips" id="techChips"></div></div>
   <div class="sec" data-for="note"><div class="lb">指記号</div><div class="chips" id="finChips"></div></div>
   <div class="sec" data-for="note"><div class="lb">撥（前撥にすると数字が赤になります）</div><div class="chips" id="colChips"></div></div>
@@ -396,6 +397,27 @@ function tieComp(){const its=S.items;if(tcMemo&&tcMemo.its===its&&tcMemo.n===stN
   const m=new Map();for(const x of par.keys()){const r=f(x);if(!m.has(r))m.set(r,[]);m.get(r).push(x);}
   const res=new Map();for(const g of m.values())for(const x of g)res.set(x,g);tcMemo={its,n:stN,m:res};return res;}
 const tieIds=it=>tieComp().get(it.id)||[it.id];
+/* 和音：一・二・三の糸の音が同じ位置・同じ長さで3つそろうと、自動で和音（ひとかたまり）になる。
+   音の nc（和音にしない）が付いていれば和音にしない（設定シートの「和音を解除」） */
+let chMemo=null;
+function chordComp(){const its=S.items;if(chMemo&&chMemo.its===its&&chMemo.n===stN)return chMemo;
+  const by=new Map(),ch=new Map();for(const n of its)if(n.k==='note'){const k=n.t+'_'+n.d;if(!by.has(k))by.set(k,[]);by.get(k).push(n);}
+  for(const a of by.values()){if(a.length!==3)continue;const ss=new Set(a.map(n=>n.s));if(ss.size===3&&!a.some(n=>n.nc)){const c=[0,1,2].map(v=>a.find(n=>n.s===v));for(const n of c)ch.set(n.id,c);}}
+  /* 選ぶときのまとまり：和音とタイのまとまりをつなげたもの */
+  const tc=tieComp(),par=new Map(),f=x=>{while(par.get(x)!==x){par.set(x,par.get(par.get(x)));x=par.get(x);}return x;},u=(a,b)=>{for(const x of[a,b])if(!par.has(x))par.set(x,x);par.set(f(a),f(b));};
+  for(const g of new Set(tc.values()))for(const x of g)u(g[0],x);
+  for(const c of new Set(ch.values()))for(const n of c)u(c[0].id,n.id);
+  const m=new Map();for(const x of par.keys()){const r=f(x);if(!m.has(r))m.set(r,[]);m.get(r).push(x);}
+  const sg=new Map();for(const g of m.values())for(const x of g)sg.set(x,g);
+  chMemo={its,n:stN,ch,sg};return chMemo;}
+/* 'on'=和音 / 'off'=3本そろっているが解除中 / ''=和音にできない */
+function chordState(it){if(chordOf(it))return'on';const a=S.items.filter(n=>n.k==='note'&&n.t===it.t&&n.d===it.d);return a.length===3&&new Set(a.map(n=>n.s)).size===3&&a.some(n=>n.nc)?'off':'';}
+const chordOf=it=>it&&it.k==='note'?chordComp().ch.get(it.id)||null:null;
+const selIds=it=>it.k==='note'?chordComp().sg.get(it.id)||[it.id]:[it.id];
+/* 選んだ中で、和音の3音がすべて入っているもの */
+function chordGroupsIn(list){const ids=new Set(list.map(i=>i.id)),out=[],seen=new Set();for(const it of list){if(it.k!=='note'||seen.has(it.id))continue;const c=chordOf(it);if(c&&c.every(n=>ids.has(n.id))){c.forEach(n=>seen.add(n.id));out.push(c);}}return out;}
+/* 和音を上下に動かす：糸は変えずに、3音とも同じ半音だけ上げ下げする（どれかが0〜24の外に出るなら動かさない） */
+function chordShift(c,dp,orig){const o=n=>orig?orig.get(n.id)||n:n;if(c.every(n=>{const f=o(n).f+dp;return f>=0&&f<=24;}))for(const n of c){n.s=o(n).s;n.f=o(n).f+dp;}else for(const n of c){n.s=o(n).s;n.f=o(n).f;}}
 /* 選んだ音がタイでつながっていれば、つながった音とタイをすべて含める */
 function expandTie(ids){const out=new Set(ids),tc=tieComp(),nt=new Set(S.items.filter(i=>i.k==='note').map(i=>i.id));for(const id of ids){const g=tc.get(id);if(g&&nt.has(id))for(const x of g)out.add(x);}return out;}
 const expandGrp=ids=>expandTie(expandTup(ids));
@@ -416,7 +438,7 @@ function mergeTail(g,k,items){items=items||S.items;const N=g.notes,tl=N.slice(k+
 function remapTieTs(list,old){for(const m of list){if(!isTieM(m)||!m.ts)continue;const o=old.get(m.id);if(!o)continue;
   const ts=new Set();for(const v of o.ts){const n=list.find(x=>x.k==='note'&&old.get(x.id)&&old.get(x.id).s===v&&old.get(x.id).t===o.t);ts.add(n?n.s:v);}m.ts=[...ts].sort();}}
 /* 選んでいる数（タイでつながった音とそのタイはまとめて1つと数える） */
-function selUnits(){let n=0;const seen=new Set(),tc=tieComp(),its=selItems();for(const it of its)if(it.k==='note'&&!seen.has(it.id)){n++;seen.add(it.id);for(const id of tc.get(it.id)||[])seen.add(id);}for(const it of its)if(!seen.has(it.id))n++;return n;}
+function selUnits(){let n=0;const seen=new Set(),tc=chordComp().sg,its=selItems();for(const it of its)if(it.k==='note'&&!seen.has(it.id)){n++;seen.add(it.id);for(const id of tc.get(it.id)||[])seen.add(id);}for(const it of its)if(!seen.has(it.id))n++;return n;}
 /* 連符のまとまり全体の音価を変える（各音の順番は保つ） */
 function setTupGroup(gr,nom,g0,orig){const tu=gr[0].tu,nd=tupD(nom,tu);for(const m of gr){const o=orig?orig.get(m.id):m;m.t=g0+Math.round((o.t-g0)/o.d)*nd;m.d=nd;}}
 const nominal=it=>it.tu?(it.tu===3?it.d*3/2:it.d*it.tu/4):isDot(it.d)?it.d*2/3:isDD(it.d)?it.d*4/7:it.d;
@@ -543,7 +565,7 @@ function normItems(src,sc){
     let k=i?.k,type=i?.type;if(k==='tie'){k='mark';type='tie';}
     if(!['note','rest','cmt','mark','lyr'].includes(k))continue;
     const it={id:String(i.id||uid()).slice(0,20),k,t:cl(n(i.t)*sc,0,1e7),d:cl((n(i.d)||4)*sc,1,48000)};
-    if(k==='note'){it.s=cl(i.s,0,2);it.f=cl(i.f,0,24);it.tech=TMARK[i.tech]?i.tech:'';it.fin=cl(i.fin,0,4);it.bachi='mae';if(i.bachi==='ato'&&!it.tech)it.tech='oshi';}
+    if(k==='note'){it.s=cl(i.s,0,2);it.f=cl(i.f,0,24);it.tech=TMARK[i.tech]?i.tech:'';it.fin=cl(i.fin,0,4);it.bachi='mae';if(i.bachi==='ato'&&!it.tech)it.tech='oshi';if(i.nc)it.nc=true;}
     if(k==='note'||k==='rest'){it.red=!!i.red;if(it.red&&i.rb)it.rb=true;it.tu=[3,5,6].includes(+i.tu)?+i.tu:0;if(it.tu&&i.tg)it.tg=String(i.tg).slice(0,20);}
     if(k==='mark')it.type=MNAME[type]?type:'tie';
     if(k==='mark'&&(it.type==='tie'||it.type==='harm')){const ts=[...new Set((Array.isArray(i.ts)?i.ts:[]).map(v=>cl(v,0,2)))].sort();if(ts.length)it.ts=ts;if(i.tdir==='d')it.tdir='d';}
@@ -577,6 +599,9 @@ function renderGrid(){
   for(const m of MS){if(m.t+m.len<=A||m.t>=B)continue;for(let t=m.t;t<m.t+m.len;t+=COL){const d=`M${t*p} 0V${H}`;if(t===m.t)v3+=d;else if((t-m.t)%m.beat===0)v2+=d;else v1+=d;}}
   if(B>=endT())v3+=`M${W} 0V${H}`;
   const ML=markLanes();
+  {let cl='';for(const c of new Set(chordComp().ch.values())){const t=c[0].t;if(t>=B||t+c[0].d<=A)continue;const ys=c.map(n=>rmap.get(rkey(n))).filter(v=>v!=null);if(ys.length<2)continue;
+    const x=t*p+7;cl+=`M${x} ${Math.min(...ys)*rh+rh/2}V${Math.max(...ys)*rh+rh/2}`;}
+    its+=`<path class="chl" d="${cl}"/>`;} /* 和音：3つの音を縦の線でつなぐ */
   for(const it of S.items){if(it.t>=B||it.t+Math.max(it.d,1)<=A)continue;const ri=rmap.get(rkey(it));if(ri==null)continue;const x=it.t*p,y=ri*rh,w=it.d*p;
     const ln=ML.get(it.id);if(ln&&ln.n>1){ /* 重なった記号は、記号の行の高さを等分して並べる */
       const h=rh/ln.n,y1=y+ln.l*h,fs=Math.max(7,Math.min(13,h-2));
@@ -746,10 +771,10 @@ function renderSheet(){
   sh.hidden=false;
   /* 横長の画面: 選んだものが画面の右側1/3にあるときは、設定を左側に出す（スマホなど縦長の画面は下から出すまま） */
   if(!narrow()){const r=$('#gIn').getBoundingClientRect(),x=r.left+(it.t+Math.min(it.d,480)/2)*px();sh.classList.toggle('left',x>innerWidth*2/3);}else sh.classList.remove('left');
-  const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='mark'&&it.type!=='sec'){if(it.type!=='dyn')tags.push(it.type==='tie'?'tie':'span');if(it.type==='harm')tags.push('harm');if(it.type==='box')tags.push('box');}
+  const tags=it.k==='mark'&&it.type==='sec'?['sec']:[it.k];if(it.k==='note'){const ck=chordState(it);if(ck){tags.push('chord');$('#bChord').textContent=ck==='on'?'和音を解除':'和音にする';$('#chordLb').textContent=ck==='on'?'和音（3本の糸の音をまとめて動かす・長さを変える）':'和音（解除中）';}}if(it.k==='mark'&&it.type!=='sec'){if(it.type!=='dyn')tags.push(it.type==='tie'?'tie':'span');if(it.type==='harm')tags.push('harm');if(it.type==='box')tags.push('box');}
   sh.querySelectorAll('.sec').forEach(x=>x.hidden=!x.dataset.for.split(' ').some(f=>tags.includes(f)));
   sh.querySelectorAll('[data-act="mv"][data-y]').forEach(x=>x.style.display=it.k==='note'||(it.k==='lyr'&&lyrN()>1)?'':'none'); /* ↑↓は音符（と歌詞が2行以上のとき）だけ */
-  $('#shT').textContent=(it.k==='mark'?MNAME[it.type]:KNAME[it.k])+(()=>{const u=selUnits(),tn=it.k==='note'?tieGroup(it).notes.length:1;return u>1?`（${u}個選択中）`:tn>1&&SEL.has(it.id)?`（タイでつながった${tn}音）`:'';})();
+  $('#shT').textContent=(it.k==='mark'?MNAME[it.type]:KNAME[it.k])+(()=>{const u=selUnits(),tn=it.k==='note'?tieGroup(it).notes.length:1;return u>1?`（${u}個選択中）`:chordOf(it)&&SEL.has(it.id)?(tn>1?`（和音・タイでつながった${tn}音）`:'（和音）'):tn>1&&SEL.has(it.id)?`（タイでつながった${tn}音）`:'';})();
   $('#shSub').textContent=it.k==='note'?`${STR[it.s]} ${FRET[it.f]}・${pname(midiOf(it.s,it.f,it.t))}`:`${measAt(it.t).i+1}小節目`;
   $('#durName').textContent=durText(it);$('#bDm').style.visibility=$('#bDp').style.visibility=it.tu?'hidden':'';$('#durChips').hidden=!!it.tu; /* 連符は長さを変えられない */$('#spanName').textContent=spanText(it);
   const nom=nominal(it),pr=v=>`aria-pressed="${v}"`;
@@ -872,16 +897,17 @@ function loadSong(data,id){if(pb)stopPlay();if(id!=='__tke'&&TKE){TKE=null;tkBar
 function select(id,open,add){
   if(!add)selBox=null;freshSel=false;
   if(!id){sel=null;SEL.clear();sheetOpen=false;render();return;}
-  const it0=S.items.find(i=>i.id===id),gi=it0&&it0.k==='note'?tieIds(it0):[id]; /* タイでつながった音はまとめて選ぶ */
+  const it0=S.items.find(i=>i.id===id),gi=it0?selIds(it0):[id]; /* タイでつながった音と和音はまとめて選ぶ */
   if(add){if(SEL.has(id)&&selUnits()>1){for(const x of gi)SEL.delete(x);sel=[...SEL][0];}else{for(const x of gi)SEL.add(x);sel=id;}}
   else{SEL=new Set(gi);sel=id;}
   sheetOpen=!!open;const it=cur();if(it)cursorT=it.t;render();if(!add)scrollToSel();
 }
 function setSel(ids){SEL=new Set(ids);sel=ids[0]||null;sheetOpen=false;}
 function shiftItems(list,dt,dr){
-  const old=new Map(list.map(i=>[i.id,{s:i.s,t:i.t,ts:i.ts}]));
+  const old=new Map(list.map(i=>[i.id,{s:i.s,t:i.t,ts:i.ts}])),cg=dr?chordGroupsIn(list):[],inC=new Set(cg.flat());
+  for(const c of cg)chordShift(c,-dr); /* 和音は糸を変えずに半音ずつ上下 */
   for(const it of list){it.t=Math.max(0,it.t+dt);
-    if(dr&&it.k==='note'){const r=rows[rmap.get(rkey(it))+dr];if(r&&r.k==='note'){it.s=r.s;it.f=r.f;}}
+    if(dr&&it.k==='note'&&!inC.has(it)){const r=rows[rmap.get(rkey(it))+dr];if(r&&r.k==='note'){it.s=r.s;it.f=r.f;}}
     if(dr&&it.k==='lyr')it.ln=Math.min(2,Math.max(0,it.ln+dr));}
   if(dr)remapTieTs(list,old);
 }
@@ -893,11 +919,12 @@ function move(dx,dy,fine){
   if(it.k==='note')audition(it);scrollToSel();
 }
 /* タイでつながった音の長さを変えたら、後ろの音とタイを合わせて動かす */
-function tieEdit(it,fn){const g=tieGroup(it),k=g.notes.indexOf(it),e0=it.t+it.d;edit(()=>{fn();if(k>=0){relayTie(g,k);if(it.t+it.d!==e0)mergeTail(g,k);}});}
-function setDur(it,d){d=Math.round(d);if(d!==it.d&&d>0)tieEdit(it,()=>it.d=d);}
-function setNom(it,v){if(isTup(it)){toast('連符の長さは変えられません（入れ直す場合は削除して連符の挿入から）');return;}tieEdit(it,()=>{if(isTup(it)){const gr=tupGroup(it);setTupGroup(gr,v,gr[0].t);}else if(it.tu)it.d=tupD(v,it.tu);else it.d=isDot(it.d)&&v>=30&&v<480?v*1.5:isDD(it.d)&&v>=60&&v<480?v*1.75:v;});}
+function tieEdit(it,fn){const ms=chordOf(it)||[it]; /* 和音は3音とも同じように変える */
+  edit(()=>{for(const x of ms){const g=tieGroup(x),k=g.notes.indexOf(x),e0=x.t+x.d;fn(x);if(k>=0){relayTie(g,k);if(x.t+x.d!==e0)mergeTail(g,k);}}});}
+function setDur(it,d){d=Math.round(d);if(d!==it.d&&d>0)tieEdit(it,x=>x.d=d);}
+function setNom(it,v){if(isTup(it)){toast('連符の長さは変えられません（入れ直す場合は削除して連符の挿入から）');return;}tieEdit(it,x=>{if(isTup(x)){const gr=tupGroup(x);setTupGroup(gr,v,gr[0].t);}else if(x.tu)x.d=tupD(v,x.tu);else x.d=isDot(x.d)&&v>=30&&v<480?v*1.5:isDD(x.d)&&v>=60&&v<480?v*1.75:v;});}
 function toggleDot(it){if(it.tu)return;if(isDot(it.d)||isDD(it.d))setDur(it,nominal(it));else if(it.d>=30&&it.d<480&&BN[it.d])setDur(it,it.d*1.5);}
-function toggleTrip(it){const nom=nominal(it);if(it.tu){toast('連符の長さは変えられません');return;}else if(TNOM.includes(nom))tieEdit(it,()=>{it.tu=3;it.d=tupD(nom,3);});else toast('連符は4分・8分・16分の長さだけにできます');}
+function toggleTrip(it){const nom=nominal(it);if(it.tu){toast('連符の長さは変えられません');return;}else if(TNOM.includes(nom))tieEdit(it,x=>{x.tu=3;x.d=tupD(nom,3);});else toast('連符は4分・8分・16分の長さだけにできます');}
 function scrollToSel(){
   const it=cur();if(!it)return;const g=$('#grid'),ri=rmap.get(rkey(it));if(ri==null)return;
   const y=ri*rh,x=it.t*px(),vh=g.clientHeight-(document.body.classList.contains('sheet-open')&&narrow()?g.clientHeight*0.46:0);
@@ -1139,6 +1166,7 @@ function help(){
   <li><b>スマホ</b>：音符を長押しすると赤くなり、そのまま指を動かすと上下（音程）・左右（位置）に移動します。音符の左右の端を長押しして動かすと長さが変わります。何もない所を長押ししてから指を動かすと、緑の四角で範囲選択します。</li>
   <li><b>縦列の範囲選択</b>：グリッドの上の小節番号の帯を左右にドラッグすると、その時間の範囲を全部の行まとめて選びます（帯が黒くなります）。下に出るボタンでコピー・切り取り・移動・削除ができます。</li>
   <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符を<b>ダブルクリック</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、間に休符があれば休符の手前まで。重なりは縮めます）。休符をダブルクリックすると、次の音（どの糸でも）か次の休符まで長さを合わせます。</li>
+  <li>一・二・三の糸の音を<b>同じ位置・同じ長さ</b>で入れると（000 や 030 など）、自動で<b>和音</b>になり、縦の線でつながります。和音はまとめて選ばれ、まとめて動き、1つの長さを変えるとほかの音も同じ長さになります（上下に動かすと、糸はそのままで3音とも同じだけ高く・低くなります）。設定の「和音を解除」で1音ずつに戻せます。</li>
   <li><b>ユニゾン編集</b>：「他パート」で並べたとき、左の一覧の「ユニゾン編集」を押すと、編集中のパートに入れた音・演奏技法・記号がパート一覧に出る「編集」で選んだパートにも同じように入ります。変える・消すのは、相手に同じ音がある所だけです。元に戻すは両方いっしょに戻ります。</li>
   <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
@@ -2203,11 +2231,13 @@ function edgeOf(h,p,touch){const w=h.d*px(),ew=Math.min(touch?16:8,w/3),re=(h.t+
 const tip=document.createElement('div');tip.className='tip';tip.hidden=true;gIn.appendChild(tip);
 function showTip(txt,p){tip.textContent=txt;tip.hidden=false;tip.style.left=(p.x+14)+'px';tip.style.top=Math.max(0,p.y-32)+'px';}
 function startItemDrag(hit,p,touch){
-  if(!SEL.has(hit.id)){SEL=new Set(hit.k==='note'?tieIds(hit):[hit.id]);selBox=null;}sel=hit.id;
+  if(!SEL.has(hit.id)){SEL=new Set(selIds(hit));selBox=null;}sel=hit.id;
   const grp=isTup(hit)&&SEL.size===1?tupGroup(hit):null; /* 連符: 上下はその音だけ、左右と長さはまとまりごと */
   const ed=hit.k==='mark'&&hit.type==='sec'?'':edgeOf(hit,p,touch),orig=new Map([...new Set([...selItems(),...(grp||[])])].map(i=>[i.id,{t:i.t,d:i.d,s:i.s,f:i.f,ln:i.ln,ts:i.ts}]));
   const tg=hit.k==='note'?tieGroup(hit):null;if(tg&&tg.notes.length<2)tg.notes=[];else if(tg)for(const m of [...tg.notes,...tg.ties])if(!orig.has(m.id))orig.set(m.id,{t:m.t,d:m.d,s:m.s,f:m.f,ts:m.ts});
-  drag={tg,mode:ed==='R'?'resize':ed==='L'?'resizeL':'move',hit,p0:p,orig,moved:false,snapS:mkSnap(),touch,dt:0,dr:0,grp,g0:grp?grp[0].t:0};
+  /* 和音：長さを変えると、ほかの糸の音も同じ長さに（タイでつながった後ろの音もずらす） */
+  const cm=(chordOf(hit)||[]).filter(m=>m!==hit).map(m=>{const g=tieGroup(m);if(g.notes.length<2)g.notes=[];for(const x of [m,...g.notes,...g.ties])if(!orig.has(x.id))orig.set(x.id,{t:x.t,d:x.d,s:x.s,f:x.f,ts:x.ts});return{m,tg:g};});
+  drag={tg,cm,mode:ed==='R'?'resize':ed==='L'?'resizeL':'move',hit,p0:p,orig,moved:false,snapS:mkSnap(),touch,dt:0,dr:0,grp,g0:grp?grp[0].t:0};
 }
 function dragStep(p){
   if(!drag.moved&&Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<5)return;
@@ -2220,7 +2250,9 @@ function dragStep(p){
     const movers=drag.grp||selItems();
     for(const it of new Set([...selItems(),...movers])){const o=drag.orig.get(it.id);if(!o)continue;Object.assign(it,{t:o.t,s:o.s,f:o.f,ln:o.ln});}
     shiftItems(movers,dt,0);
-    if(dr)for(const it of selItems()){const o=drag.orig.get(it.id);if(it.k==='note'){const r=rows[rmap.get('n'+o.s+'_'+o.f)+dr];if(r&&r.k==='note'){it.s=r.s;it.f=r.f;}}else if(it.k==='lyr')it.ln=Math.min(lyrN()-1,Math.max(0,o.ln+dr));}
+    if(dr){const cg=chordGroupsIn(selItems()),inC=new Set(cg.flat());
+      for(const it of selItems()){if(inC.has(it))continue;const o=drag.orig.get(it.id);if(it.k==='note'){const r=rows[rmap.get('n'+o.s+'_'+o.f)+dr];if(r&&r.k==='note'){it.s=r.s;it.f=r.f;}}else if(it.k==='lyr')it.ln=Math.min(lyrN()-1,Math.max(0,o.ln+dr));}
+      for(const c of cg){const lead=c.includes(drag.hit)?drag.hit:c[0],lo=drag.orig.get(lead.id),r=rows[rmap.get('n'+lo.s+'_'+lo.f)+dr];chordShift(c,r&&r.k==='note'?r.p-(offs()[lo.s]+lo.f):0,drag.orig);}} /* 和音は糸を変えずに上下 */
     if(drag.hit.k==='note')remapTieTs(selItems(),drag.orig); /* タイの糸の指定も音に合わせる */
     const key=drag.hit.k==='note'?drag.hit.s+'_'+drag.hit.f+'_'+drag.hit.t:'';if(key&&key!==drag.last){drag.last=key;audition(drag.hit);}
     renderLive();
@@ -2236,6 +2268,7 @@ function dragStep(p){
     else{nt=Math.max(0,Math.min(end-Math.min(COL,o.d),Math.round(p.tk/COL)*COL));nd=end-nt;}
     if(it.t!==nt||it.d!==nd){it.t=nt;it.d=nd;it.tu=it.k==='note'||it.k==='rest'?0:it.tu;
       if(drag.tg&&drag.tg.notes.length){for(const m of [...drag.tg.notes,...drag.tg.ties])if(m!==it){const om=drag.orig.get(m.id);m.t=om.t;m.d=om.d;}relayTie(drag.tg,drag.tg.notes.indexOf(it));} /* タイでつながった後ろの音もずらす */
+      for(const {m,tg} of drag.cm||[]){for(const x of [...tg.notes,...tg.ties])if(x!==m){const ox=drag.orig.get(x.id);x.t=ox.t;x.d=ox.d;}m.t=nt;m.d=nd;m.tu=0;if(tg.notes.length)relayTie(tg,tg.notes.indexOf(m));}
       renderLive();if(drag.touch&&(it.k==='note'||it.k==='rest'))toast(durText(it));}
   }else if(drag.mode==='create'){
     const t=Math.floor(drag.p0.tk/COL)*COL,end=Math.max(t+COL,Math.ceil(p.tk/COL)*COL);
@@ -2256,6 +2289,7 @@ function endDrag(){
   if(d.mode==='marq'&&!SEL.size)selBox=null;
   if(d.mode==='create')freshSel=true;
   if(d.tg&&d.tg.notes.length&&d.mode!=='move'){const o=d.orig.get(d.hit.id);if(o&&o.t+o.d!==d.hit.t+d.hit.d)mergeTail(d.tg,d.tg.notes.indexOf(d.hit));}
+  if(d.mode!=='move')for(const {m,tg} of d.cm||[])if(tg.notes.length){const o=d.orig.get(m.id);if(o&&o.t+o.d!==m.t+m.d)mergeTail(tg,tg.notes.indexOf(m));}
   if(d.mode!=='marq'){sheetOpen=!narrow()&&selUnits()===1;changed();}else render();
 }
 function cancelDrag(){tip.hidden=true;if(drag&&drag.snapS&&drag.moved){S=useSnap(drag.snapS);}drag=null;document.body.classList.remove('tdrag');changed();}
@@ -2312,7 +2346,7 @@ gIn.addEventListener('touchend',e=>{
   e.preventDefault();
   if(drag&&drag.moved){endDrag();return;}
   drag=null;document.body.classList.remove('tdrag');
-  if(c.hit&&!SEL.has(c.hit.id)){SEL=new Set(c.hit.k==='note'?tieIds(c.hit):[c.hit.id]);sel=c.hit.id;selBox=null;}else if(!c.hit&&!selBox){SEL.clear();sel=null;sheetOpen=false;}
+  if(c.hit&&!SEL.has(c.hit.id)){SEL=new Set(selIds(c.hit));sel=c.hit.id;selBox=null;}else if(!c.hit&&!selBox){SEL.clear();sel=null;sheetOpen=false;}
   render();openCtx(c.x,c.y,Math.floor(c.p0.tk),rows[c.p0.ri]);
 });
 gIn.addEventListener('touchcancel',()=>{if(tch){clearTimeout(tch.tm);tch=null;}if(drag)cancelDrag();});
@@ -2344,7 +2378,7 @@ function fitRest(h){
   const me=m.t+m.len;
   edit(()=>{if(nx.t>me){h.d=me-h.t;S.items.push({id:uid(),k:'rest',t:me,d:nx.t-me});}else h.d=nx.t-h.t;});
   toast(`${what}まで伸ばしました`);}
-gIn.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-lastTouch<1500)return;const p=gpos(e),h=hitAt(p);if(h&&!SEL.has(h.id)){SEL=new Set(h.k==='note'?tieIds(h):[h.id]);sel=h.id;selBox=null;render();}else if(!h&&!selBox&&SEL.size){SEL.clear();sel=null;sheetOpen=false;render();}openCtx(e.clientX,e.clientY,Math.floor(p.tk),rows[p.ri]);});
+gIn.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-lastTouch<1500)return;const p=gpos(e),h=hitAt(p);if(h&&!SEL.has(h.id)){SEL=new Set(selIds(h));sel=h.id;selBox=null;render();}else if(!h&&!selBox&&SEL.size){SEL.clear();sel=null;sheetOpen=false;render();}openCtx(e.clientX,e.clientY,Math.floor(p.tk),rows[p.ri]);});
 
 /* 上の小節番号の帯（ルーラー）をドラッグ → その間の縦列をすべて選ぶ */
 const strip=$('#strip');let rdrag=null,skipSClick=false;
@@ -2390,6 +2424,10 @@ $('#sheet').addEventListener('click',e=>{
   else if(a==='fin')edit(()=>it.fin=v);
   else if(a==='tech'){edit(()=>it.tech=b.dataset.v);audition(it);}
   else if(a==='bachi')edit(()=>it.bachi=b.dataset.v);
+  else if(a==='chord'){ /* 和音を解除（3音はばらばらに選べるようになる）／もう一度和音にする。タイでつながった和音はつながった分すべて */
+    const on=chordState(it)==='on',ns=tieGroup(it).notes.flatMap(x=>S.items.filter(n=>n.k==='note'&&n.t===x.t&&n.d===x.d));
+    edit(()=>{for(const n of ns)if(on)n.nc=true;else delete n.nc;});
+    if(on){SEL=new Set(tieIds(it));sel=it.id;sheetOpen=true;render();toast('和音を解除しました（1本ずつ動かせます）');}else{select(it.id,true);toast('和音にしました');}}
   else if(a==='red'){const L=selItems().filter(x=>x.k==='note'||x.k==='rest'),bx=S.items.filter(i=>i.k==='mark'&&i.type==='box');
     if(!v&&L.some(x=>x.k==='note'&&bx.some(b=>x.t>=b.t&&x.t<b.t+b.d)))toast('枠の中の音は前撥（赤）になります。後撥にするときは枠を外してください');
     edit(()=>{for(const x of L){x.red=!!v;delete x.rb;}});}
