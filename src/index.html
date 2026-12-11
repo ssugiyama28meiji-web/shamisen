@@ -746,7 +746,7 @@ function renderSheet(){
   $('#shSub').textContent=it.k==='note'?`${STR[it.s]} ${FRET[it.f]}・${pname(midiOf(it.s,it.f,it.t))}`:`${measAt(it.t).i+1}小節目`;
   $('#durName').textContent=durText(it);$('#bDm').style.visibility=$('#bDp').style.visibility=it.tu?'hidden':'';$('#durChips').hidden=!!it.tu; /* 連符は長さを変えられない */$('#spanName').textContent=spanText(it);
   const nom=nominal(it),pr=v=>`aria-pressed="${v}"`;
-  $('#durChips').innerHTML=[[480,'全'],[240,'2分'],[120,'4分'],[60,'8分'],[30,'16分']].map(([v,n])=>`<button data-act="ds" data-v="${v}" ${pr(nom===v)}${it.tu?' disabled':''}>${n}</button>`).join('')+`<button data-act="dot" ${pr(!it.tu&&(isDot(it.d)||isDD(it.d)))}${it.tu?' disabled':''}>附点</button>`;
+  $('#durChips').innerHTML=[[30,'16分'],[60,'8分'],[120,'4分'],[240,'2分'],[480,'全']] /* 左ほど短く（−・＋ボタンと向きをそろえる） */.map(([v,n])=>`<button data-act="ds" data-v="${v}" ${pr(nom===v)}${it.tu?' disabled':''}>${n}</button>`).join('')+`<button data-act="dot" ${pr(!it.tu&&(isDot(it.d)||isDD(it.d)))}${it.tu?' disabled':''}>附点</button>`;
   if(it.k==='mark'&&it.type==='tie'){$('#tieStr').innerHTML=`<button data-act="tstr" data-v="" ${pr(!it.ts)}>糸：自動</button>`+[2,1,0].map(v=>`<button data-act="tstr" data-v="${v}" ${pr(!!it.ts&&it.ts.includes(v))}>${STR[v]}</button>`).join('');
     $('#tieDir').innerHTML=[['','上に付ける ⌒'],['d','下に付ける ⌣']].map(([v,n])=>`<button data-act="tdir" data-v="${v}" ${pr((it.tdir||'')===v)}>${n}</button>`).join('');}
   if(it.k==='mark'&&it.type==='box')$('#boxKg').checked=!!it.kg;
