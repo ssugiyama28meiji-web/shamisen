@@ -1127,9 +1127,10 @@ function help(){
 
 /* ---------- 切り取り・コピー・貼り付け・時間 ---------- */
 function doCopy(cut){
-  SEL=expandGrp(SEL);const its=selItems();if(!its.length)return;const t0=Math.min(...its.map(i=>i.t));
+  SEL=expandGrp(SEL);const rng=!!selBox,its=selItems().filter(i=>!(rng&&isSec(i))); /* 範囲選択ではセクション名はコピーしない（切り取りでもその場に残す） */
+  if(!its.length){if(rng)toast('この範囲にはコピーできるものがありません（セクション名はコピーしません）');return;}const t0=Math.min(...its.map(i=>i.t)),ids=new Set(its.map(i=>i.id));
   clip=its.map(i=>({...i,t:i.t-t0}));STOR.set('shamifu.clip',clip);
-  if(cut)edit(()=>{S.items=S.items.filter(i=>!SEL.has(i.id));});
+  if(cut)edit(()=>{S.items=S.items.filter(i=>!ids.has(i.id));});
   toast(`${its.length}個を${cut?'切り取り':'コピー'}しました`);
 }
 function doPaste(t){
