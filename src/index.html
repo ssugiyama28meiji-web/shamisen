@@ -1819,20 +1819,33 @@ function staffCut(pi,t0,t1,noSec){return withPart(pi,()=>{
   if(S.items.some(i=>(i.k==='cmt'||(i.k==='mark'&&((!noSec&&i.type==='sec')||i.type==='cresc'||i.type==='dim'||i.type==='dyn'||(i.type==='box'&&i.kg))))&&i.t<t1&&i.t+Math.max(i.d,1)>t0))return 0;
   for(const m of MS)if(m.t>=t0&&m.t<t1&&m.t>0&&evLabel(m.t,noSec))return 0;
   return 34;});}
-/* 小節ごとに「数字が重ならないために必要な1tickあたりの幅」を求める */
+/* 小節ごとに「数字が重ならないために必要な1tickあたりの幅」を求める。
+   need.S: 小節ごとの区切り（拍の頭と、どれかのパートの音の頭）と、その区切りごとの1tickあたりの幅。
+   区切りごとに幅を決めるので、三連符の入った拍でも、その前の16分などはほかの16分と同じ幅になる */
 function measNeed(pis,fs){
-  const need=new Map(),nb=new Map(),rS=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='s').map(r=>r.t)),rE=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='e').map(r=>r.t));
+  const need=new Map(),rS=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='s').map(r=>r.t)),rE=new Set(S.ev.filter(r=>r.type==='rep'&&r.kind==='e').map(r=>r.t)),PL=[];
   for(const pi of pis)withPart(pi,()=>{const by=new Map();
     for(const it of S.items){if(it.k!=='note'&&it.k!=='rest')continue;const w=it.k==='note'?(FRET[it.f].length>=2?fs*0.8:fs*0.62):fs*0.58,sl=Math.min(it.d,60);let o=by.get(it.t);
       if(!o)by.set(it.t,{t:it.t,w,s:sl});else{o.w=Math.max(o.w,w);o.s=Math.min(o.s,sl);}}
-    const L=[...by.values()].sort((a,b)=>a.t-b.t);let mi=-1,m=null;
-    for(let i=0;i<L.length;i++){const a=L[i];if(!m||a.t>=m.t+m.len){m=measAt(a.t);mi=m.i;a.first=true;}a.m=m;}
-    for(let i=0;i<L.length;i++){const a=L[i],m=a.m,b=L[i+1],ex=((rS.has(m.t)?11:0)+(rE.has(m.t+m.len)?11:0))/m.len;let req=0;
-      if(a.first)req=Math.max(req,(a.w/2+2)/Math.max(1,a.t-m.t+a.s/2));
-      if(b&&b.m===m)req=Math.max(req,((a.w+b.w)/2+2.5)/Math.max(1,b.t-a.t+(b.s-a.s)/2));
-      else req=Math.max(req,(a.w/2+2)/Math.max(1,m.t+m.len-a.t-a.s/2));
-      req+=ex;if(req>(need.get(m.i)||0))need.set(m.i,req);const bk=m.t+Math.floor((a.t-m.t)/TQ)*TQ;if(req>(nb.get(bk)||0))nb.set(bk,req);}});
-  need.B=nb;return need; /* need.B: 拍ごと（拍の頭のtick）の必要な幅 */
+    const L=[...by.values()].sort((a,b)=>a.t-b.t);let m=null;
+    for(let i=0;i<L.length;i++){const a=L[i];if(!m||a.t>=m.t+m.len){m=measAt(a.t);a.first=true;}a.m=m;}
+    PL.push(L);});
+  const BD=new Map(),C=[],EX=new Map(),bd=m=>{let b=BD.get(m.i);if(!b){b={m,s:new Set([m.t,m.t+m.len])};for(let c=m.t+TQ;c<m.t+m.len;c+=TQ)b.s.add(c);BD.set(m.i,b);}return b;};
+  for(const L of PL)for(let i=0;i<L.length;i++){const a=L[i],m=a.m,b=L[i+1],ex=((rS.has(m.t)?11:0)+(rE.has(m.t+m.len)?11:0))/m.len,ca=a.t+a.s/2;let req=0;
+    bd(m).s.add(a.t);EX.set(m.i,ex);
+    const con=(lo,hi,g,e)=>{const d=Math.max(1,hi-lo);req=Math.max(req,g/d);C.push({i:m.i,lo,hi:lo+d,g,e});}; /* lo〜hi（音の中心どうし）の間に幅 g が要る */
+    if(a.first){con(m.t,ca,a.w/2+5,1);bd(m).s.add(ca);} /* 小節線との間は、音の中心で区切って別に幅を取る */
+    if(b&&b.m===m)con(ca,b.t+b.s/2,(a.w+b.w)/2+2.5);
+    else{con(ca,m.t+m.len,a.w/2+4,1);if(ca<m.t+m.len)bd(m).s.add(ca);}
+    req+=ex;if(req>(need.get(m.i)||0))need.set(m.i,req);}
+  const SG=new Map();
+  for(const [mi,b] of BD){const ts=[...b.s].filter(t=>t>=b.m.t&&t<=b.m.t+b.m.len).sort((x,y)=>x-y),sg=[];for(let k=0;k+1<ts.length;k++)sg.push({t:ts[k],len:ts[k+1]-ts[k],p:0});SG.set(mi,sg);}
+  C.sort((x,y)=>(x.e||0)-(y.e||0)||(x.hi-x.lo)-(y.hi-y.lo)); /* 音と音の間の短い所（三連符など）から先に幅を決め、足りない分だけ広げる。小節線との間は最後 */
+  for(const c of C){const sg=SG.get(c.i);let sum=0;for(const g of sg){const o=Math.min(c.hi,g.t+g.len)-Math.max(c.lo,g.t);if(o>0)sum+=g.p*o;}
+    if(sum<c.g){const ov=g=>Math.min(c.hi,g.t+g.len)-Math.max(c.lo,g.t),fr=sg.filter(g=>ov(g)>0&&!g.p),tk=fr.reduce((x,g)=>x+ov(g),0); /* まだ幅の決まっていない区切りに先に配る（16分がそろう） */
+      if(tk>0){const d=(c.g-sum)/tk;for(const g of fr)g.p=d;}else{const d=(c.g-sum)/(c.hi-c.lo);for(const g of sg)if(ov(g)>0)g.p+=d;}}}
+  for(const [mi,sg] of SG){const ex=EX.get(mi)||0;for(const g of sg)g.p+=ex;}
+  need.S=SG;return need;
 }
 function sysPlan(pis,mplX,labels,fit){
   buildMeas();const need=fit?measNeed(pis,fit.fs):null;
@@ -1841,7 +1854,7 @@ function sysPlan(pis,mplX,labels,fit){
   const sys=[];let a=0;
   while(a<total){let b=a+1,cut=false,tk=M(a).len,mx=need?need.get(a)||0:0;
     while(b<total&&b-a<mplX&&!(brk&&secAt.has(b))){if(need){const t2=tk+M(b).len,m2=Math.max(mx,need.get(b)||0);if(!fit.keep&&fit.W/t2<m2){cut=true;break;}tk=t2;mx=m2;}b++;}
-    const ms=[];if(need&&fit.keep)for(let i=a;i<b;i++){const m=M(i);for(let c=m.t;c<m.t+m.len;c+=TQ){const len=Math.min(TQ,m.t+m.len-c);ms.push({t:c,len,r:(need.B.get(c)||0)*len,mi:i,ml:m.len});}} /* 小節の幅はそろえ、小節の中で拍ごとに幅を配る */
+    const ms=[];if(need&&fit.keep)for(let i=a;i<b;i++){const m=M(i),sg=need.S.get(i);if(sg&&sg[0].t===m.t){for(const g of sg)ms.push({t:g.t,len:g.len,r:g.p*g.len,mi:i,ml:m.len});continue;}for(let c=m.t;c<m.t+m.len;c+=TQ){const len=Math.min(TQ,m.t+m.len-c);ms.push({t:c,len,r:0,mi:i,ml:m.len});}} /* 小節の幅はそろえ、小節の中で音の区切りごとに幅を配る */
     const t0=M(a).t,t1=M(b-1).t+M(b-1).len,lab=labels==='all'||(labels==='first'&&!sys.length)||(typeof labels==='number'&&a<=labels&&labels<b); /* 数字のときは、その小節を含む段だけ */
     const st=pis.map((pi,k)=>{const nl=lyrLines(pi).length,cut=staffCut(pi,t0,t1,k>0); /* 総譜ではセクション名は一番上の譜表だけ */return{pi,cut,lab:lab&&pis.length>1,h:(lab&&pis.length>1?18:0)+158-cut+nl*18+(nl?6:0)};});
     sys.push({a,b,t0,t1,st,h:st.reduce((x,y)=>x+y.h,0),fit:cut,need:mx,ms:ms.length?ms:null});a=b;}
