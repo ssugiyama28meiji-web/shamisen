@@ -1903,7 +1903,7 @@ function scoreSizes(pl,W0,mplX,sc,fs){
       for(let i=0;i+1<L.length;i++){const a=L[i],b=L[i+1],g=b.cx-a.cx;if(g<=0||mp.kAt(a.t)<1||mp.kAt(b.t)<1)continue; /* 縮めた小節は別（その小節だけ同じ割合で縮める） */gmin=Math.min(gmin,g);
         const wa=a.dg>=2?0:a.dg?w1:wr,wb=b.dg>=2?0:b.dg?w1:wr;
         if(a.dg>=2&&b.dg>=2)t2=Math.min(t2,g-2.5);else if(a.dg>=2)t2=Math.min(t2,2*(g-2.5)-wb);else if(b.dg>=2)t2=Math.min(t2,2*(g-2.5)-wa);}});}
-  return{uw:Math.max(3,Math.min(fs*0.95,gmin-3.5)),t2:Math.max(fs*0.5,Math.min(fs*0.8,t2))};
+  return{uw:Math.max(3,Math.min(fs*1.0,gmin-2.3)),t2:Math.max(fs*0.5,Math.min(fs*0.8,t2))};
 }
 function drawSystem(pl,sy,X0,Y,W0,mplX,sc=1,fs=18){
   /* sc: 縮小率（印刷はA4に8段入るよう小さめに描く） */
