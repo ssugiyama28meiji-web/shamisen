@@ -122,6 +122,11 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .cm button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:32px;border:0;background:none;padding:0 12px;border-radius:5px;font-size:14px;text-align:left}
 .cm button:hover:not(:disabled),.cm button:focus-visible{background:var(--panel)}
 .cm button:disabled{color:color-mix(in srgb,var(--ink) 35%,transparent);cursor:default}
+.gk h4{margin:16px 0 6px;font-size:15px}.gksteps{margin:0;padding-left:1.3em}.gksteps li{margin:0 0 12px;line-height:1.6}.gksteps small,.gkc small,.gkd small{display:block;color:var(--mut);font-size:12.5px;line-height:1.55;margin-top:4px}
+.gkrow{display:flex;gap:6px;margin-top:6px}.gkrow input{flex:1;min-width:0;min-height:44px;font-size:16px;border:1px solid var(--edge);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink)}.gkrow .btn{flex:none;padding:0 10px}
+.gkst{padding:9px 12px;border-radius:10px;background:var(--panel);font-size:14px;line-height:1.5}.gkst.ok{background:var(--rr)}.gkst.ok::before{content:'✓ ';font-weight:700}.gkst.ng{background:var(--rl)}.gkst.warn{background:var(--rm)}
+.gkc{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--edge);border-radius:10px;margin:0 0 6px;cursor:pointer}.gkc:has(input:checked){border-color:var(--acc);background:var(--panel)}.gkc input{margin-top:4px;accent-color:var(--acc);flex:none}.gkc b{font-size:14.5px}.gkc.off{opacity:.45;cursor:default}
+.gkc .gkN{display:block;font-size:11.5px;color:var(--mut);margin-top:4px;word-break:break-all}.gkd{margin:8px 0;font-size:13.5px}.gkd summary{cursor:pointer;color:var(--mut)}.gkd select{display:block;width:100%;margin-top:6px;min-height:40px;font-size:15px;border:1px solid var(--edge);border-radius:10px;padding:6px 8px;background:var(--bg);color:var(--ink)}
 .aibox{margin-top:8px;padding:8px 10px;border:1px solid var(--edge);border-radius:10px;background:var(--panel)}.aibox .note{margin:4px 0 0}.aic{background:var(--panel);border-radius:8px;padding:6px 10px}
 .pm{width:230px}.pm .pmck{margin:4px 0;padding:4px 12px;font-size:13px;cursor:pointer}.pm .pmh{font-size:11.5px;color:var(--mut);padding:4px 12px 2px}
 #bPlay{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
@@ -310,7 +315,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <button data-m="copy"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span>データ（JSON）をコピー</span></button>
   <button data-m="paste"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/></svg><span>データ（JSON）を貼り付けて読み込む</span></button>
   <button data-m="pref"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>アプリの設定</span></button>
-  <button data-m="aiset"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M18.5 15l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg><span>AI の設定（Gemini）</span></button>
+  <button data-m="aiset"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M18.5 15l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg><span>AI の設定（Google と連携）</span></button>
   <button data-m="manual"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg><span>説明書（PDF）を開く</span></button>
   <button data-m="help"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span>使い方・ショートカット</span></button>
 </div>
@@ -1257,7 +1262,7 @@ function help(){
   <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符を<b>ダブルクリック</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、間に休符があれば休符の手前まで。重なりは縮めます）。休符をダブルクリックすると、次の音（どの糸でも）か次の休符まで長さを合わせます。</li>
   <li>一・二・三の糸の音を<b>同じ位置・同じ長さ</b>で入れると（000 や 030 など）、自動で<b>和音</b>になり、縦の線でつながります。和音はまとめて選ばれ、まとめて動き、1つの長さを変えるとほかの音も同じ長さになります（上下に動かすと、糸はそのままで3音とも同じだけ高く・低くなります）。設定の「和音を解除」で1音ずつに戻せます。</li>
     <li>範囲を選んで<b>「ハモリ作成」</b>（下の選択中のバー、または右クリックのメニュー）を押すと、選んだ音にハモる音（3度上・6度下・5度上など）を作れます。作った音はコピーするか、好きなパートの同じ列にそのまま入れられます。関係のボタンを長押しすると、どんな関係かの説明と、できる音の例が出ます。</li>
-  <li><b>AI の機能</b>：メニューの「AI で作曲」で、雰囲気や構成を書くと AI が新しい曲の下書きを作ります。範囲を選んで右クリック（スマホは長押し）の「AI で作り直す…」で、その小節だけを作り直せます。${IN_CLAUDE?'':'「YouTube から作る（AI）」では動画の URL から譜面の下書きを作り、「音声・動画から作る」では AI がテンポ・調子の判断や拾った音の整理を手伝います。これらは Google の Gemini を使うので、先にメニューの「AI の設定」で API キーを入れてください。'}</li>
+  <li><b>AI の機能</b>：メニューの「AI で作曲」で、雰囲気や構成を書くと AI が新しい曲の下書きを作ります。範囲を選んで右クリック（スマホは長押し）の「AI で作り直す…」で、その小節だけを作り直せます。${IN_CLAUDE?'':'「YouTube から作る（AI）」では動画の URL から譜面の下書きを作り、「音声・動画から作る」では AI がテンポ・調子の判断や拾った音の整理を手伝います。これらは Google の Gemini を使うので、先にメニューの「AI の設定（Google と連携）」で、画面の手順どおりに Google と連携してください（無料・数分）。モデルは「おすすめ」「正確さ重視」「速さ重視」から選べます。'}</li>
   <li><b>ユニゾン編集</b>：「他パート」で並べたとき、左の一覧の「ユニゾン編集」を押すと、編集中のパートに入れた音・演奏技法・記号がパート一覧に出る「編集」で選んだパートにも同じように入ります。変える・消すのは、相手に同じ音がある所だけです。元に戻すは両方いっしょに戻ります。</li>
   <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。コメントは小さな丸で表し、長さはありません。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
@@ -3086,7 +3091,34 @@ const AIS=(()=>{const O=(p,req)=>({type:'OBJECT',properties:p,...(req?{required:
     B:O({drop:A(I),assign:A(O({i:I,string:STR,fret:I,tech:TECHE},['i','string','fret','tech'])),comment:T},['drop','assign','comment']),
     C:O({title:T,tempo:N,beatsPerMeasure:BPM,firstBeatSec:N,tuning:TUNE,base:I,sections:SEC,notes:A(NOTE),uncertainRanges:A(O({fromBeat:N,toBeat:N})),comment:T},['tempo','beatsPerMeasure','firstBeatSec','tuning','base','notes','comment']),
     D:O({title:T,tempo:N,beatsPerMeasure:BPM,totalMeasures:I,tuning:TUNE,base:I,sections:SEC,notes:A(NOTE),comment:T},['title','tempo','beatsPerMeasure','totalMeasures','tuning','base','sections','notes','comment'])};})();
-const GEM={key:()=>String(STOR.get('shamifu.gemkey')||'').trim(),model:()=>String(STOR.get('shamifu.gemmodel')||'gemini-2.5-flash').trim()||'gemini-2.5-flash'};
+/* モデルの3つの種類。名前は Google がいつも最新のモデルを指してくれる別名（-latest）を使い、使えないときは一覧からいちばん新しいものを選ぶ */
+const GTIER=[
+  {k:'std',alias:'gemini-flash-latest',t:'おすすめ（標準）',d:'速さと正確さのバランスがよく、無料でもたくさん使えます。迷ったらこれを選んでください。'},
+  {k:'pro',alias:'gemini-pro-latest',t:'正確さ重視',d:'録音の聞き取りや作曲がいちばん丁寧です。そのぶん時間がかかり、無料では使える回数がとても少ない（または使えない）ことがあります。'},
+  {k:'lite',alias:'gemini-flash-lite-latest',t:'速さ重視',d:'いちばん速く、無料で使える回数もいちばん多いです。細かい聞き取りや奏法の判断は苦手です。'}];
+const gTier=m=>/lite/.test(m)?'lite':/pro/.test(m)?'pro':'std';
+/* 一覧（モデル名の配列）から、その種類でいちばん新しいモデルを選ぶ（正式版を試験版より優先）。別名が一覧にあれば別名 */
+function gBest(list,k){
+  const al=GTIER.find(x=>x.k===k).alias;if(list.includes(al))return al;
+  let best=null,bs=-1;
+  for(const n of list){const m=/^gemini-(\d+(?:\.\d+)?)-(flash-lite|flash|pro)(-preview(?:-[\w-]*)?|-\d{3})?$/.exec(n);if(!m||gTier(m[2])!==k)continue;
+    const sc=parseFloat(m[1])*10+(m[3]&&/preview/.test(m[3])?0:5);if(sc>bs){bs=sc;best=n;}}
+  return best;
+}
+{const o={'gemini-2.5-flash':'gemini-flash-latest','gemini-2.5-pro':'gemini-pro-latest','gemini-2.5-flash-lite':'gemini-flash-lite-latest'},v=STOR.get('shamifu.gemmodel');
+  if(v&&o[v]&&!STOR.get('shamifu.gemmig'))STOR.set('shamifu.gemmodel',o[v]);STOR.set('shamifu.gemmig',1);}
+const GEM={key:()=>String(STOR.get('shamifu.gemkey')||'').trim(),model:()=>String(STOR.get('shamifu.gemmodel')||'gemini-flash-latest').trim()||'gemini-flash-latest'};
+/* キーで使えるモデルの一覧を Google に聞く。{ok,list} または {ok:false,msg} */
+async function gList(key){
+  let r;try{r=await fetch(GEM_URL+'models?pageSize=1000',{headers:{'x-goog-api-key':key}});}catch(e){return{ok:false,msg:'Google につながりませんでした。ネットの接続を確かめてください'};}
+  let j={};try{j=await r.json();}catch(e){}
+  if(!r.ok){const m=((j.error||{}).message||'')+' '+JSON.stringify((j.error||{}).details||'');
+    return{ok:false,msg:/API_KEY_INVALID|api key not valid/i.test(m)||r.status===400?'このキーは正しくありません。AI Studio でキーをコピーし直して、もう一度貼り付けてください（前後の空白や、途中で切れていないかも確かめてください）':
+      r.status===403?'このキーでは Gemini を使えません。Google AI Studio で作ったキーを貼り付けてください':r.status===429?'今は Google が混み合っています。少し待ってからもう一度お試しください':'Google につながりませんでした（'+r.status+'）'};}
+  const list=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''))
+    .filter(n=>/^gemini/.test(n)&&!/(image|tts|audio|live|embed|robotics|computer|learnlm|gemma)/.test(n));
+  return{ok:true,list,names:Object.fromEntries((j.models||[]).map(m=>[String(m.name).replace(/^models\//,''),m.displayName||'']))};
+}
 const GEM_URL='https://generativelanguage.googleapis.com/v1beta/';
 let aiClaude=null;
 
@@ -3099,12 +3131,15 @@ async function gemini(sys,user,schema,o={}){
   if(o.video){const p={fileData:{fileUri:o.video.uri}};if(o.video.end>o.video.start)p.videoMetadata={startOffset:Math.floor(o.video.start)+'s',endOffset:Math.ceil(o.video.end)+'s'};parts.push(p);}
   parts.push({text:user});
   const body=JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts}],generationConfig:{temperature:o.temp??0.2,responseMimeType:'application/json',responseSchema:schema}});
+  let fixed=false;
   for(let k=0;;k++){
     let r;try{r=await fetch(GEM_URL+'models/'+encodeURIComponent(GEM.model())+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEM.key()},body,signal:o.signal});}
     catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Gemini につながりませんでした（ネットの接続を確かめてください）');}
+    if(r.status===404&&!fixed){fixed=true;const g=await gList(GEM.key()),n=g.ok?gBest(g.list,gTier(GEM.model())):null;
+      if(n&&n!==GEM.model()){STOR.set('shamifu.gemmodel',n);k--;continue;}}
     if(!r.ok){let m='';try{m=((await r.json()).error||{}).message||'';}catch(e){}
       throw new Error(r.status===400&&/api key/i.test(m)?'Gemini の API キーが正しくありません（メニューの「AI の設定」で入れ直してください）':r.status===403?'この API キーでは Gemini を使えません（キーの設定を確かめてください）':
-        r.status===404?`モデル「${GEM.model()}」が見つかりません（「AI の設定」でモデルを選び直してください）`:r.status===429?'Gemini の利用の上限に達しました（しばらく待つか、明日もう一度お試しください）':
+        r.status===404?`モデル「${GEM.model()}」が見つかりません（「AI の設定」でモデルを選び直してください）`:r.status===429?'Gemini の利用の上限に達しました（しばらく待つか、明日もう一度お試しください'+(gTier(GEM.model())==='pro'?'。「AI の設定」でモデルを「おすすめ（標準）」にすると、もっとたくさん使えます':'')+'）':
         r.status===413?'送るデータが大きすぎます（範囲を短くしてください）':`Gemini でエラーが起きました（${r.status}${m?'：'+m.slice(0,90):''}）`);}
     const j=await r.json(),c=(j.candidates||[])[0],txt=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||'').join(''):'';
     if(!txt&&j.promptFeedback&&j.promptFeedback.blockReason)throw new Error('Gemini が答えられない内容でした（'+j.promptFeedback.blockReason+'）');
@@ -3142,26 +3177,72 @@ async function wavB64(buf,a,b,sr){
   const u8=new Uint8Array(dv.buffer);let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);
 }
 const tunTxt=t=>`${TUN[t.kind]?TUN[t.kind].n:t.kind}（${t.kind}） / 本数: ${HON[t.base].split('(')[0]}（base=${t.base}）`;
-/* AI の設定（Gemini の API キーとモデル）。キーが入っていれば true */
+/* AI の設定（Google と連携：Gemini の API キーとモデル）。キーが入っていれば true */
 async function aiSetup(need){
   if(IN_CLAUDE){toast('claude.ai 版では Claude が AI の機能を受け持つので、設定はいりません');return false;}
-  const ML=['gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite'];
-  const html=`<p class="note" style="margin-top:0">${need?'この機能には、Google の AI「Gemini」を使います。':'AI の機能（録音の解析の手伝い・YouTube から作る・AI で作曲）には、Google の AI「Gemini」を使います。'}Google AI Studio（aistudio.google.com）で API キーを作って（無料枠あり）、ここに入れてください。キーはこの端末の中だけに保存し、Gemini に頼むときにだけ使います。</p>
-    <label class="fld">Gemini の API キー<input class="txt" id="gkK" type="password" autocomplete="off" spellcheck="false" value="${esc(GEM.key())}" placeholder="AIza…"></label>
-    <label class="fld">モデル<input class="txt" id="gkM" list="gkL" spellcheck="false" value="${esc(GEM.model())}"><datalist id="gkL">${ML.map(m=>`<option value="${m}">`).join('')}</datalist></label>
-    <p style="margin:6px 0"><button type="button" class="btn" id="gkT">接続を確かめる</button> <span class="note" id="gkS"></span></p>
-    <p class="note">無料枠では、送った内容（録音・文字）が Google のサービスの改善に使われることがあります。人に聞かれたくない録音は送らないでください。キーを消すと、AI の機能は使わなくなります。</p>`;
-  const test=async()=>{const k=$('#gkK').value.trim(),s=$('#gkS');if(!k){s.textContent='API キーを入れてください';return;}s.textContent='確かめています…';
-    try{const r=await fetch(GEM_URL+'models?pageSize=200',{headers:{'x-goog-api-key':k}});const j=await r.json();
-      if(!r.ok){s.textContent=r.status===400||r.status===403?'API キーが正しくないか、使えないキーです':'つながりませんでした（'+r.status+'）';return;}
-      const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,'')).filter(n=>/^gemini/.test(n));
-      $('#gkL').innerHTML=[...new Set([...ML,...ms])].map(m=>`<option value="${esc(m)}">`).join('');
-      const cur=$('#gkM').value.trim();s.textContent=`つながりました（使えるモデル ${ms.length} 個）`+(ms.length&&!ms.includes(cur)?`。「${cur}」は一覧にありません。候補から選んでください`:'');}
-    catch(e){s.textContent='つながりませんでした（ネットの接続を確かめてください）';}};
-  const ok=await modal('AI の設定（Gemini）',html,{ok:'保存',noFocus:!!GEM.key(),onclick:e=>{if(e.target.closest('#gkT'))test();}});
+  const cur=GEM.model(),hasK=!!GEM.key();let avail=null,names={},seq=0,tm=0;
+  const card=t=>`<label class="gkc" data-k="${t.k}"><input type="radio" name="gkR" value="${t.k}"><span><b>${t.t}</b><small>${t.d}</small><code class="gkN"></code></span></label>`;
+  const html=`<div class="gk">
+    <p class="note" style="margin-top:0">${need?'この機能は、Google の AI「Gemini」を使います。':'AI の機能（録音の解析の手伝い・YouTube から作る・AI で作曲）は、Google の AI「Gemini」を使います。'}使うには、はじめに一度だけ Google と連携してください（無料・数分でできます）。</p>
+    <div class="gkst" id="gkSt"></div>
+    <h4>① Google と連携する</h4>
+    <ol class="gksteps">
+      <li><button type="button" class="btn" id="gkO">Google AI Studio を開く ↗</button>
+        <small>別の画面で開きます。Google アカウント（Gmail など）でログインし、はじめてのときは利用規約に同意してください。お金はかからず、クレジットカードの登録もいりません。</small></li>
+      <li>開いた画面で <b>「API キーを作成」</b>（英語の画面では <b>Create API key</b>）を押し、できたキーの <b>コピー</b> を押します。
+        <small>キーは「AIza」で始まる、長い英数字です。プロジェクトを選ぶように言われたら、出てきたものをそのまま選んでかまいません。すでにキーがあれば、それをコピーしてもかまいません。</small></li>
+      <li>この画面に戻って、下の欄に貼り付けます。
+        <div class="gkrow"><input id="gkK" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(GEM.key())}" placeholder="ここに貼り付け" aria-label="Gemini の API キー"><button type="button" class="btn" id="gkP">貼り付け</button><button type="button" class="btn" id="gkE">表示</button></div>
+        <small>貼り付けると、すぐに確かめます。キーはこの端末の中だけに保存し、Gemini に頼むときにだけ使います。</small></li>
+    </ol>
+    <h4>② AI のモデルを選ぶ</h4>
+    <div class="gkm" role="radiogroup" aria-label="モデル">${GTIER.map(card).join('')}</div>
+    <details class="gkd" id="gkD"><summary>モデルの名前で選ぶ（くわしい人向け）</summary><select class="txt" id="gkSel" aria-label="モデルの名前"></select><small id="gkDn"></small></details>
+    <p class="note">無料で使うときは、送った内容（録音・文字）が Google のサービスの改善に使われることがあります。人に聞かれたくない録音は送らないでください。</p>
+    ${hasK?'<p style="margin:4px 0 0"><button type="button" class="btn" id="gkX">連携をやめる（キーを消す）</button></p>':''}</div>`;
+  let model=cur;
+  const st=(cls,msg)=>{const e=$('#gkSt');e.className='gkst'+(cls?' '+cls:'');e.textContent=msg;};
+  const resolve=k=>avail?gBest(avail,k):GTIER.find(x=>x.k===k).alias;
+  const sync=()=>{ /* カードと詳しい選択を、今のモデル（model）に合わせる */
+    let on=null;
+    for(const t of GTIER){const c=document.querySelector(`.gkc[data-k="${t.k}"]`),n=resolve(t.k),i=c.querySelector('input');
+      c.classList.toggle('off',!n);i.disabled=!n;
+      c.querySelector('.gkN').textContent=n?'使うモデル：'+n+(n===t.alias?'（Google がいつも最新のものにしてくれます）':''):'このキーでは使えません';
+      if(n&&(model===n||model===t.alias))on=t.k;}
+    document.querySelectorAll('.gkc input').forEach(i=>i.checked=i.value===on);
+    const sel=$('#gkSel'),opts=[...new Set([...GTIER.map(t=>t.alias),...(avail||[]),model])];
+    sel.innerHTML=opts.map(n=>`<option value="${esc(n)}">${esc(n)}${names[n]?'　'+esc(names[n]):''}</option>`).join('');sel.value=model;
+    $('#gkDn').textContent=on?'':'いまは上の3つ以外のモデル「'+model+'」を使う設定です。';
+    if(!on&&model)$('#gkD').open=true;};
+  const test=async quiet=>{const k=$('#gkK').value.trim(),my=++seq;
+    if(!k){avail=null;names={};st('','まだ Google と連携していません。下の ① の 1〜3 の順に進めてください');sync();return;}
+    if(!/^AIza[\w-]{30,}$/.test(k)&&!quiet)st('warn','キーの形がいつもと違います。確かめています…');else st('','確かめています…');
+    const g=await gList(k);if(my!==seq)return;
+    if(!g.ok){avail=null;names={};st('ng',g.msg);sync();return;}
+    avail=g.list;names=g.names;
+    /* 選んでいたモデルが使えないときは、同じ種類のいちばん新しいものにする */
+    if(!avail.includes(model)&&!GTIER.some(t=>t.alias===model&&resolve(t.k)))model=resolve(gTier(model))||resolve('std')||avail[0]||model;
+    st('ok','Google と連携できました。保存を押すと使えるようになります（使えるモデル '+avail.length+' 個）');sync();};
+  const later=()=>{clearTimeout(tm);tm=setTimeout(()=>test(),450);};
+  const p=modal('AI の設定（Google と連携）',html,{ok:'保存',noFocus:true,
+    onclick:async e=>{const t=e.target;
+      if(t.closest('#gkO')){window.open('https://aistudio.google.com/apikey','_blank','noopener');return;}
+      if(t.closest('#gkE')){const i=$('#gkK'),v=i.type==='password';i.type=v?'text':'password';t.closest('#gkE').textContent=v?'隠す':'表示';return;}
+      if(t.closest('#gkP')){try{const v=(await navigator.clipboard.readText()).trim();if(!v){toast('コピーされた文字がありません。AI Studio でキーをコピーしてください',true);return;}$('#gkK').value=v;test();}
+        catch(er){toast('自動で貼り付けられませんでした。欄を長押し（パソコンは右クリック）して「ペースト」を選んでください',true);$('#gkK').focus();}return;}
+      if(t.closest('#gkX')){$('#gkK').value='';test();toast('保存を押すと、キーを消して連携をやめます',true);return;}},
+    oninput:e=>{const t=e.target;
+      if(t.id==='gkK'){const v=t.value.replace(/\s+/g,'');if(v!==t.value)t.value=v;later();}
+      else if(t.name==='gkR'){model=resolve(t.value)||model;sync();}
+      else if(t.id==='gkSel'){model=t.value;sync();}}});
+  /* 詳しい選択の select は change でしか来ない端末もあるので */
+  $('#gkSel').onchange=e=>{model=e.target.value;sync();};
+  document.querySelectorAll('.gkc input').forEach(i=>i.onchange=()=>{model=resolve(i.value)||model;sync();});
+  sync();test(true);setTimeout(()=>{$('#modal .mbox').scrollTop=0;},60);
+  const ok=await p;clearTimeout(tm);seq++;
   if(!ok)return need?!!GEM.key():false;
-  STOR.set('shamifu.gemkey',$('#gkK').value.trim());STOR.set('shamifu.gemmodel',$('#gkM').value.trim()||'gemini-2.5-flash');
-  toast(GEM.key()?'AI の設定を保存しました':'API キーを消しました（AI の機能は使いません）');return!!GEM.key();
+  const k=$('#gkK').value.trim();STOR.set('shamifu.gemkey',k);STOR.set('shamifu.gemmodel',model||'gemini-flash-latest');
+  toast(k?'AI の設定を保存しました（モデル：'+GEM.model()+'）':'キーを消しました（AI の機能は使いません）');return!!k;
 }
 /* 下書きを作る（音の一覧 → 曲）。add: セクション名などの記号 */
 function draftFrom(o,notes,bpm,add){
