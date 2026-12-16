@@ -137,6 +137,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .cm hr{border:0;border-top:1px solid var(--edge);margin:4px 0}
 .subm{border-left:3px solid var(--edge);margin-left:8px}
 @media(pointer:coarse){.cm button{min-height:42px}}
+@media(max-width:899px){.cm{width:50%;max-height:46vh;padding:3px;border-radius:8px}.cm button{min-height:34px;padding:0 8px;font-size:13px}.cm kbd{display:none}.cm hr{margin:2px 0}.subm{margin-left:4px}}
 .lp{font-size:14px;font-weight:700;fill:var(--ink);dominant-baseline:central}
 .ls{font-size:14px;fill:var(--ink);dominant-baseline:central}
 .rul{fill:var(--panel)}
@@ -164,7 +165,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .pri{background:var(--bar);color:#fff;border-color:var(--bar)}
 .danger{color:var(--acc)}
 @media(min-width:900px){.sheet{right:auto;left:16px;bottom:16px;width:350px;max-height:calc(100% - 96px);border-radius:16px}}
-@media(max-width:899px){.sheet .sh-h b{font-size:13px!important}.sheet{left:0;right:auto;width:50%;bottom:0;max-height:46vh;border-radius:0 16px 0 0;padding:10px 8px calc(12px + env(safe-area-inset-bottom))}.sheet .sh-h{gap:4px;flex-wrap:wrap}.sheet .sh-h b{font-size:14px;flex:1 1 100%;order:0}.sheet .sh-h span{font-size:12px;order:1}.sheet .sh-h .ib{order:2}.sheet .durrow{gap:6px}.sheet .durrow span{min-width:0;flex:1;font-size:14px}.sheet .rnd{min-width:38px;padding:0 8px}.sheet .chips{gap:4px}.sheet .chips button{min-height:36px;min-width:0;padding:0 9px;font-size:13px}.sheet .mv button{min-width:0;flex:1;font-size:16px}.sheet .acts{flex-wrap:wrap;gap:6px}.sheet .btn{height:38px;padding:0 12px;font-size:13px}}
+@media(max-width:899px){.sheet .sh-h b{font-size:13px!important}.sheet{left:0;right:auto;width:50%;bottom:0;max-height:46vh;border-radius:0 16px 0 0;padding:10px 8px calc(12px + env(safe-area-inset-bottom))}.sheet.sr{left:auto;right:0;border-radius:16px 0 0 0}.sheet .sh-h{gap:4px;flex-wrap:wrap}.sheet .sh-h b{font-size:14px;flex:1 1 100%;order:0}.sheet .sh-h span{font-size:12px;order:1}.sheet .sh-h .ib{order:2}.sheet .durrow{gap:6px}.sheet .durrow span{min-width:0;flex:1;font-size:14px}.sheet .rnd{min-width:38px;padding:0 8px}.sheet .chips{gap:4px}.sheet .chips button{min-height:36px;min-width:0;padding:0 9px;font-size:13px}.sheet .mv button{min-width:0;flex:1;font-size:16px}.sheet .acts{flex-wrap:wrap;gap:6px}.sheet .btn{height:38px;padding:0 12px;font-size:13px}}
 .hmk .lb{font-size:13px;font-weight:700;margin:10px 0 6px}.hmk .lb small{font-weight:400;color:var(--mut);margin-left:4px}.hmk .hrel button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 
 .hinfo{font-size:12.5px;line-height:1.6;background:var(--panel,#f3f5fa);border-radius:10px;padding:8px 10px;margin:8px 0;min-height:3em}.hwarn{color:#c8382b}
@@ -467,6 +468,7 @@ const durText=it=>it.tu?`${it.tu}連${BN[nominal(it)]||''}音符`:DNAME[it.d]?DN
 const STOR={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const narrow=()=>innerWidth<900;
+let lastTapX=null,lastTapAt=0;addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#sheet,#cm'))return;lastTapX=e.clientX;lastTapAt=Date.now();},true);
 
 let GHOST=!!STOR.get('shamifu.ghost'); /* 上の譜面に他のパートも並べて表示 */
 let SPD=1; /* 再生の速さ（1=楽譜どおり）。ふだんの再生は楽譜どおり。演奏動画を作るあいだだけ、動画の設定で選んだ速さにする */
@@ -806,7 +808,10 @@ function renderStrip(){
    スマホなど幅の狭い画面: 画面の左半分（高さはこれまでどおり） */
 function placeSheet(){
   const sh=$('#sheet'),it=sheetOpen?cur():null;if(sh.hidden||!it)return;
-  if(narrow()){sh.style.left='';return;}
+  if(narrow()){sh.style.left='';
+    /* スマホ: 押した音符が画面の左半分なら右側、右半分なら左側に出す（開いた時に決め、スクロールでは動かさない） */
+    if(sh._for!==it.id){sh._for=it.id;const r=$('#gIn').getBoundingClientRect(),x=lastTapX!=null&&Date.now()-lastTapAt<1500?lastTapX:r.left+(it.t+Math.max(it.d,1)/2)*px();sh.classList.toggle('sr',x<innerWidth/2);}
+    return;}
   const L=selItems().includes(it)?selItems():[it],a=Math.min(...L.map(i=>i.t)),b=Math.max(...L.map(i=>i.t+Math.max(i.d,1)));
   const p=px(),r=$('#gIn').getBoundingClientRect(),G=$('#grid').getBoundingClientRect(),gap=TQ*p,w=sh.offsetWidth||350,M=8;
   const lo=Math.max(M,G.left),hi=Math.min(innerWidth,G.right)-M,xa=r.left+a*p,xb=r.left+b*p;
@@ -816,7 +821,7 @@ function placeSheet(){
 function renderSheet(){
   const it=sheetOpen?cur():null,sh=$('#sheet');
   document.body.classList.toggle('sheet-open',!!it);
-  if(!it){sh.hidden=true;return;}
+  if(!it){sh.hidden=true;sh._for=null;return;}
   sh.hidden=false;
   /* 横長の画面: 選んだものが画面の右側1/3にあるときは、設定を左側に出す（スマホなど縦長の画面は下から出すまま） */
   placeSheet();
@@ -1329,7 +1334,8 @@ function openCtx(cx,cy,t,row){
     I('rpi','繰り返し記号挿入','',!!range)+I('rpd','繰り返し記号削除','',empty&&S.ev.some(e=>e.type==='rep'&&((e.kind==='s'&&e.t===m.t)||(e.kind==='e'&&e.t===m.t+m.len))))+'<hr>'+
     `<div class="sub"><button data-c="tup" aria-haspopup="true"><span>連符の挿入</span><kbd>›</kbd></button><div class="subm" hidden>${TUPS.map(([l,tu,nom],i)=>`<button data-c="tu${i}"><span>${l}</span><kbd></kbd></button>`).join('')}</div></div>`;
   cm.hidden=false;const w=cm.offsetWidth,h=cm.offsetHeight;
-  cm.style.left=Math.max(4,Math.min(cx,innerWidth-w-4))+'px';cm.style.top=Math.max(4,Math.min(cy,innerHeight-h-4))+'px';
+  /* スマホ: 押した場所が左半分なら右半分に、右半分なら左半分に出す */
+  cm.style.left=(narrow()?(cx<innerWidth/2?innerWidth-w-4:4):Math.max(4,Math.min(cx,innerWidth-w-4)))+'px';cm.style.top=Math.max(4,Math.min(cy,innerHeight-h-4))+'px';
   cm.querySelector('button:not([disabled])')?.focus();
 }
 const closeCtx=()=>{cm.hidden=true;ctxL.forEach(d=>d.hidden=true);};
