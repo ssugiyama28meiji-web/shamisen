@@ -1037,20 +1037,25 @@ function playNote(midi,when,dur,it,vol=1){
   const src=ac.createBufferSource(),g=ac.createGain(),tech=it.tech||'',soft=['haji','uchi','sukui'].includes(tech),finger=tech==='haji'||tech==='uchi',v=(soft?0.5:0.9)*vol,end=when+Math.max(0.06,dur);
   /* 録音の音を使うときは、選んだ録音の高さから再生の速さで合わせる（撥の音は録音に入っているので足さない） */
   const sm=smpOn()&&SMP.list?smpPick(midi,it.s??1,tech):null;
-  const r0=sm?2**((midi-sm.m)/12):1,sv=sm?(finger?1.25:tech==='sukui'?1.5:1.75)*vol:v; /* 録音の音は合成の音と同じくらいの大きさにそろえる */
+  const r0=sm?2**((midi-sm.m)/12):1,sv=sm?(tech==='haji'?1.3:tech==='uchi'?1.45:tech==='sukui'?1.05:1.75)*vol:v; /* 録音の音は合成の音と同じくらいの大きさにそろえる */
   src.buffer=sm?sm.b:pluck(midi,it.s);
-  const G=g.gain;
-  if(sm&&finger){G.setValueAtTime(0.0001,when);G.linearRampToValueAtTime(sv,when+0.012);} /* 指ではじく音: 撥の当たる「カッ」を消す */
+  const G=g.gain;let skip=0;
+  if(sm&&finger){ /* ハジキ・ウチ（指で鳴らす音）: 録音の撥の当たる瞬間（皮の「パン」）を飛ばして、弦が鳴っている所から始める。
+      はじく瞬間の小さな立ち上がりだけを残し、撥の音より小さく、少し早く減衰させる */
+    skip=tech==='haji'?0.02:0.012;G.setValueAtTime(0.0001,when);G.linearRampToValueAtTime(sv,when+0.004);G.setTargetAtTime(sv*0.5,when+0.01,0.3);}
+  else if(sm&&tech==='sukui'){ /* スクイ（撥ですくい上げる音）: 撥の音は残しつつ、打ち下ろしより軽く小さく */
+    skip=0.003;G.setValueAtTime(0.0001,when);G.linearRampToValueAtTime(sv,when+0.003);G.setTargetAtTime(sv*0.7,when+0.02,0.3);}
   else G.setValueAtTime(sv,when);
   if(tech==='oshi'){G.setValueAtTime(sv*1.1,when);G.setTargetAtTime(sv*0.4,when+0.03,0.06);} /* オシバチ: 撥を押し付けて響きを止める（強く短い音） */
-  G.setValueAtTime(tech==='oshi'?sv*0.4:sv,end);G.linearRampToValueAtTime(0.0001,end+(sm?0.035:0.1)); /* 同じ糸では次の音が前の音を止めるので、録音の音は音の終わりで短く切る */
+  if(sm&&soft)G.setTargetAtTime(0.0001,end,0.012); /* 減衰の途中から、音の終わりで短く消す */
+  else{G.setValueAtTime(tech==='oshi'?sv*0.4:sv,end);G.linearRampToValueAtTime(0.0001,end+(sm?0.035:0.1));} /* 同じ糸では次の音が前の音を止めるので、録音の音は音の終わりで短く切る */
   const pr=src.playbackRate,dt=r0*2**(([-3,0,3][it.s]??0)/1200); /* 糸ごとにわずかに（3セント）ずらして、同じ高さの音どうしがうなって2本に聞こえるように */
   pr.value=dt;
   /* スリ・コキ: 音の頭で短くすべらせる（16分の速い音でも、すぐに本来の高さに落ち着くように音の長さの3割まで） */
   if(tech==='suri'||tech==='koki'){const gl=Math.min(0.07,Math.max(0.02,dur*0.3)),k=(dur<0.2?1:2)*(tech==='suri'?-1:1);
     pr.setValueAtTime(dt*2**(k/12),when);pr.exponentialRampToValueAtTime(dt,when+gl);}
-  let last=g;if(sm&&finger){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=3200;f.Q.value=0.5;g.connect(f);last=f;}
-  src.connect(g);last.connect(master);if(sm)src.start(when,sm.off);else src.start(when);src.stop(end+0.2);const out=[src];
+  let last=g;if(sm&&finger){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=4500;f.Q.value=0.5;g.connect(f);last=f;}
+  src.connect(g);last.connect(master);if(sm)src.start(when,sm.off+skip);else src.start(when);src.stop(end+0.2);const out=[src];
   if(!soft&&!sm){const a=ac.createBufferSource(),ag=ac.createGain();a.buffer=attackBuf();ag.gain.value=(it.red?0.3:0.45)*vol;a.connect(ag);ag.connect(master);a.start(when);out.push(a);}
   return out;
 }
