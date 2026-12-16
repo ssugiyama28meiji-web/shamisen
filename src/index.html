@@ -128,7 +128,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .cm hr{border:0;border-top:1px solid var(--edge);margin:4px 0}
 .subm{border-left:3px solid var(--edge);margin-left:8px}
 @media(pointer:coarse){.cm button{min-height:42px}}
-@media(max-width:899px){.cm{width:50%;max-height:46vh;padding:3px;border-radius:8px}.cm button{min-height:34px;padding:0 8px;font-size:13px}.cm kbd{display:none}.cm hr{margin:2px 0}.subm{margin-left:4px}}
+@media(max-width:899px){.cm{width:max-content;max-width:calc(100% - 8px);max-height:46vh;padding:3px;border-radius:8px}.cm button{min-height:34px;padding:0 8px;font-size:13px;white-space:nowrap}.cm button span{overflow:hidden;text-overflow:ellipsis}.cm kbd{display:none}.cm hr{margin:2px 0}.subm{margin-left:4px}}
 .lp{font-size:14px;font-weight:700;fill:var(--ink);dominant-baseline:central}
 .ls{font-size:14px;fill:var(--ink);dominant-baseline:central}
 .rul{fill:var(--panel)}
@@ -1317,14 +1317,17 @@ function openCtx(cx,cy,t,row){
   ctx={t,row,range};cursorT=t;
   const I=(a,l,k,en=true)=>`<button data-c="${a}" ${en?'':'disabled'}><span>${l}</span><kbd>${k||''}</kbd></button>`;
   cm.innerHTML=I('cut','切り取り(T)','Ctrl+X',has)+I('copy','コピー(C)','Ctrl+C',has)+I('paste','貼り付け(P)','Ctrl+V',!!(clip&&clip.length))+I('del','削除(D)','Del',has)+'<hr>'+
-    I('hmk','ハモリ作成…','',has&&selItems().some(i=>i.k==='note'))+I('tks','手付として保存…','',has&&selItems().some(i=>i.k==='note'))+`<div class="sub"><button data-c="tkm" aria-haspopup="true"><span>手付を呼び出す</span><kbd>›</kbd></button><div class="subm" hidden>${TK.length?TK.slice(0,15).map((k,i)=>`<button data-c="tk${i}"><span>${esc(k.name)}</span><kbd></kbd></button>`).join(''):'<button disabled><span>保存した手付はありません</span><kbd></kbd></button>'}<button data-c="tkl"><span>自分の手付の一覧…</span><kbd></kbd></button></div></div><hr>`+
+    I('hmk','ハモリ作成…','',has&&selItems().some(i=>i.k==='note'))+I('tks','手付として保存…','',has&&selItems().some(i=>i.k==='note'))+`<div class="sub"><button data-c="tkm" aria-haspopup="true"><span>手付を呼び出す</span><kbd>›</kbd></button><div class="subm" hidden>${TK.length?TK.slice(0,15).map((k,i)=>`<button data-c="tk${i}"><span>${esc(k.name)}</span><kbd></kbd></button>`).join(''):'<button disabled><span>'+(narrow()?'手付はありません':'保存した手付はありません')+'</span><kbd></kbd></button>'}<button data-c="tkl"><span>自分の手付の一覧…</span><kbd></kbd></button></div></div><hr>`+
     I('tins','時間挿入(N)','',!!range)+I('tdel','時間削除(L)','',!!range)+'<hr>'+
     I('tsi','拍子挿入','',empty&&m.i>0&&!evAt('ts',m.t))+I('tsm','拍子修正','',empty)+I('tsd','拍子削除','',empty&&!!evAt('ts',m.t))+
     I('tpi','テンポ挿入','',empty&&p>0&&!evAt('tempo',p))+I('tpm','テンポ修正','',empty)+I('tpd','テンポ削除','',empty&&inM)+'<hr>'+
     I('tni','調律挿入','',empty&&m.i>0&&!evAt('tun',m.t))+I('tnm','調律修正','',empty)+I('tnd','調律削除','',empty&&!!evAt('tun',m.t))+'<hr>'+
     I('rpi','繰り返し記号挿入','',!!range)+I('rpd','繰り返し記号削除','',empty&&S.ev.some(e=>e.type==='rep'&&((e.kind==='s'&&e.t===m.t)||(e.kind==='e'&&e.t===m.t+m.len))))+'<hr>'+
     `<div class="sub"><button data-c="tup" aria-haspopup="true"><span>連符の挿入</span><kbd>›</kbd></button><div class="subm" hidden>${TUPS.map(([l,tu,nom],i)=>`<button data-c="tu${i}"><span>${l}</span><kbd></kbd></button>`).join('')}</div></div>`;
-  cm.hidden=false;const w=cm.offsetWidth,h=cm.offsetHeight;
+  cm.hidden=false;
+  /* スマホ: 横幅は、サブメニューを開いても文字が折り返さない最小の幅に固定する */
+  cm.style.width='';if(narrow()){const sm=[...cm.querySelectorAll('.subm')];sm.forEach(d=>d.hidden=false);const w0=cm.getBoundingClientRect().width,sb=Math.max(0,cm.offsetWidth-cm.clientWidth-2);sm.forEach(d=>d.hidden=true);cm.style.width=Math.ceil(w0+sb)+'px';} /* sb: スクロールバーの幅（出る端末だけ） */
+  const w=cm.offsetWidth,h=cm.offsetHeight;
   /* スマホ: 押した場所が左半分なら右半分に、右半分なら左半分に出す */
   cm.style.left=(narrow()?(cx<innerWidth/2?innerWidth-w-4:4):Math.max(4,Math.min(cx,innerWidth-w-4)))+'px';cm.style.top=Math.max(4,Math.min(cy,innerHeight-h-4))+'px';
   cm.querySelector('button:not([disabled])')?.focus();
