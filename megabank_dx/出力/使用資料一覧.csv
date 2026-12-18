@@ -1,0 +1,5 @@
+﻿銀行,資料,タイトル,URL,たどった公式ページ,取得日,取得方法・状態,ページ数,文数（除外前）,文数（除外後）,備考
+みずほ,統合報告書,みずほフィナンシャルグループ 統合報告書 2026（ディスクロージャー誌 本編）,https://www.mizuho-fg.co.jp/ の IR ページから利用者が保存（ファイル名 data26d_all_browsing.pdf）,https://www.mizuho-fg.co.jp/investors/ （この環境からは 403 のため未確認）,2026-12-18,利用者がPCで公式サイトから保存したPDF（この実行環境からはサイトが403で取得不可）,78,1372,992,ページはPDFのページ番号。冊子の印刷ページ番号＝PDF−1
+MUFG,統合報告書,MUFG Report 2026（統合報告書）本編,https://www.mufg.jp/dam/ir/report/disclosure/pdf/ir2026_all_ja.pdf,https://www.mufg.jp/ir/report/disclosure/index.html,2026-12-18,公式IRページのリンクからダウンロード（robots.txt確認・1件ずつ間隔をあけて取得）,82,1666,1144,ページはPDFのページ番号（冊子の印刷ページ番号と同じ）
+SMFG,統合報告書,SMBC GROUP REPORT 2026（統合報告書）,https://www.smfg.co.jp/investor/financial/disclosure/fy2025_f01_pdf/fy2025_f01_00.pdf,https://www.smfg.co.jp/investor/financial/disclosure.html,2026-12-18,公式IRページのリンクからダウンロード（robots.txt確認・1件ずつ間隔をあけて取得）,101,1536,1182,ページはPDFのページ番号。冊子の印刷ページ番号＝PDF−1
+りそな,統合報告書,りそなホールディングス 統合報告書2026,,,,対象外（利用者の指示）,,,,
