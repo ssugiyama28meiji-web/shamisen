@@ -69,11 +69,11 @@ a { color: var(--accent); }
 .bw { position: relative; margin: 4px 0 10px; }
 .bw.scroll { overflow-x: auto; }
 .board { position: relative; transform-origin: 0 0; margin: 0 auto; }
-.seat { position: absolute; width: var(--seat-w); height: var(--seat-h); border: 2px solid #222; border-radius: 7px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.1; font-size: 14px; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; padding: 1px 2px; -webkit-touch-callout: none; }
+.seat { position: absolute; width: var(--seat-w); height: var(--seat-h); border: 2px solid #222; border-radius: 7px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.1; font-size: 15px; font-weight: 700; letter-spacing: .02em; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; padding: 1px 2px; -webkit-touch-callout: none; }
 .seat .n { font-size: inherit; white-space: nowrap; }
-.seat .s { font-size: 11px; white-space: nowrap; }
-.seat.sm { font-size: 12px; }
-.seat.xs { font-size: 10.5px; }
+.seat .s { font-size: 11px; font-weight: 600; white-space: nowrap; }
+.seat.sm { font-size: 13px; letter-spacing: 0; }
+.seat.xs { font-size: 11.5px; letter-spacing: -.02em; }
 .seat.empty { border-style: dashed; border-color: #888; cursor: pointer; }
 .seat.empty.rl { opacity: .55; }
 .seat.gone { color: var(--danger); border-color: var(--danger); }
