@@ -1,0 +1,49 @@
+# 座席表メーカー
+
+定期演奏会の曲ごとの座席表を作るアプリです。**https://ssugiyama28meiji-web.github.io/shamisen/seating/** を開くと使えます。
+
+## できること
+
+- 部員の登録（まとめて貼り付け。同じ名字は「小林(12)」「山崎(琴)」のように自動で区別）
+- 曲ごとの座席表（段ごとの席の数、半席ずらし、本手・替手などの色分け、★＝着席の基準となる人、席の上のラベル、席の囲み）
+- ドラッグ＆ドロップ（マウス・指）か、名前→席の順に押して座らせる
+- 人数の自動集計（「計34 (10-8-8-8)」・パートごとの人数）、同じ人の重複・不参加の人が座っているときの警告
+- 前の曲との違い（新しく入る人・席が変わる人・抜ける人）、曲の複製、並びの写し
+- 個人別の出番の表、版の保存と復元、元に戻す／やり直す
+- PDF（印刷の画面から「PDF に保存」）
+- **共有**：リンクを開いた人どうしで同時に編集、今開いている人の表示、曲・席へのコメント（返信・解決）
+
+## 保存先
+
+| 保存先 | 内容 |
+|---|---|
+| この端末だけ | ブラウザの中（localStorage）に保存。設定はいりません |
+| 共有 | Firebase の Cloud Firestore に保存。最初に1人がアプリの「共有の設定（Firebase）」の手順どおりに設定すると、ほかの人は共有のリンクを開くだけで使えます |
+
+共有のリンクには、公演ごとの長いランダムな ID が入っています。リンクを知っている人だけが読み書きでき、公演の一覧は取れません（`firestore.rules`）。
+
+同時に編集しても変更が消えないように、曲の座席は曲ごとに1つのドキュメントにまとめ、トランザクションで書き換えています。
+
+## ファイル
+
+| ファイル | 役目 |
+|---|---|
+| `index.html` / `style.css` / `app.js` | アプリ本体（ビルドはいりません。直せばそのまま反映されます） |
+| `firebase.js` | Firebase の SDK（app と firestore だけをまとめたもの。Apache License 2.0） |
+| `firestore.rules` | Firestore に貼り付けるルール（アプリの設定画面にも同じものが出ます） |
+
+### firebase.js の作り方
+
+```sh
+npm i firebase esbuild
+cat > entry.js <<'X'
+export { initializeApp, deleteApp } from 'firebase/app';
+export { getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, runTransaction, serverTimestamp, writeBatch, query, orderBy, deleteField, connectFirestoreEmulator } from 'firebase/firestore';
+X
+npx esbuild entry.js --bundle --format=esm --minify --legal-comments=eof --outfile=firebase.js
+```
+
+### 試すとき（Firestore エミュレータ）
+
+`firebase emulators:start --only firestore --project demo-seat` で起動し、
+`seating/#c=<20文字以上のID>&p=demo-seat&k=x&e=127.0.0.1:8080` のように `e=` を付けて開くと、エミュレータにつながります。

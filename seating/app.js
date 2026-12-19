@@ -1,0 +1,1040 @@
+/* 座席表メーカー
+   定期演奏会の曲ごとの座席表を作る。データは「この端末だけ」（localStorage）か「共有」（Firebase Firestore）に保存する。
+   共有のときは、同じリンクを開いた人どうしで同時に編集でき、コメントも付けられる。
+
+   データの形（公演 1 つぶん）
+     meta                  { title, date, roles:[{id,name,color}], createdAt }
+     members/{id}          { name, year, alias, absent, order }
+     pieces/{id}           { order, title, tuning, memo, rows:[{off, seats:[{id, m, r, star, label}]}], groups:[{id, seats:[席id], label, color}] }
+     comments/{id}         { piece, seat, text, author, at, resolved, parent }
+     snapshots/{id}        { label, at, author, data }   （版。data は JSON の文字列）
+     presence/{id}         { name, at }                  （今開いている人。共有のときだけ）
+   曲の座席は 1 つのドキュメントにまとめ、変更はトランザクション（読んで→直して→書く）で行うので、
+   同時に同じ曲を直しても、どちらかの変更が消えることはない。 */
+
+/* ---------- 小さな道具 ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const rid = (n = 8) => { const a = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const b of a) s += AB[b % 62]; return s; };
+const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
+const sortKeys = o => Array.isArray(o) ? o.map(sortKeys) : (o && typeof o === 'object') ? Object.keys(o).sort().reduce((a, k) => (a[k] = sortKeys(o[k]), a), {}) : o;
+const stable = o => JSON.stringify(sortKeys(o ?? null));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch { } },
+};
+const fmtTime = t => { if (!t) return ''; const d = new Date(t), n = new Date(); const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === n.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`; };
+const lum = hex => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 1; const v = parseInt(m[1], 16); return (0.299 * (v >> 16) + 0.587 * (v >> 8 & 255) + 0.114 * (v & 255)) / 255; };
+const nameColor = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 55% 45%)`; };
+const yearNum = y => { const n = parseFloat(String(y ?? '').replace(/[^\d.]/g, '')); return isNaN(n) ? 1e9 : n; };
+
+let toastT = 0;
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
+
+async function copyText(s) {
+  try { await navigator.clipboard.writeText(s); toast('コピーしました'); }
+  catch { const ta = document.createElement('textarea'); ta.value = s; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('コピーしました'); } catch { toast('コピーできませんでした。手で選んでコピーしてください'); } ta.remove(); }
+}
+
+/* ---------- 定数 ---------- */
+const DEFAULT_ROLES = [{ id: 'hon', name: '本手', color: '#8cc069' }, { id: 'kae', name: '替手', color: '#f6a53c' }];
+const ROLE_SWATCH = ['#8cc069', '#5a9e3e', '#f6a53c', '#f4b183', '#fde2e4', '#9cc3e6', '#c9a0dc', '#ffe066', '#d0d0d0'];
+const GROUP_COLORS = ['#fde2e4', '#ececec', '#d6ecc9', '#fff1c9', '#dbe8fb', '#efdcf7'];
+const SEAT_W = 70, SEAT_H = 44, PITCH = 78, LABEL_H = 18, ROW_H = SEAT_H + LABEL_H + 12, PADX = 32, TOP = 24, BOTTOM = 14;
+const COLLS = ['members', 'pieces', 'comments'];
+
+/* ---------- 保存先：この端末だけ ---------- */
+class LocalStore {
+  constructor(cid) {
+    this.kind = 'L'; this.cid = cid; this.key = 'seat.L.' + cid; this.subs = new Set(); this.status = 'ok';
+    this.load();
+    addEventListener('storage', e => { if (e.key === this.key) { this.load(); this.emit(); } });
+  }
+  load() {
+    const d = LS.get(this.key, null) || {}; this.db = { meta: d.meta || null, members: d.members || {}, pieces: d.pieces || {}, comments: d.comments || {}, snapshots: d.snapshots || {} };
+    this.state = { loaded: true, meta: this.db.meta, members: this.db.members, pieces: this.db.pieces, comments: this.db.comments, presence: {} };
+  }
+  on(f) { this.subs.add(f); }
+  emit() { for (const f of this.subs) f(); }
+  save() {
+    if (!LS.set(this.key, this.db)) toast('この端末の保存できる量がいっぱいです。古い版を消すか、JSON で控えを取ってください', 5000);
+    this.state = { loaded: true, meta: this.db.meta, members: this.db.members, pieces: this.db.pieces, comments: this.db.comments, presence: {} };
+    this.emit();
+  }
+  get(coll, id) { return coll === 'meta' ? this.db.meta : (this.db[coll] || {})[id] || null; }
+  setRaw(coll, id, v) { if (coll === 'meta') this.db.meta = v; else if (v == null) delete (this.db[coll] ??= {})[id]; else (this.db[coll] ??= {})[id] = v; }
+  async put(coll, id, v) { this.setRaw(coll, id, clone(v)); this.save(); }
+  async patch(coll, id, p) { await this.put(coll, id, { ...(this.get(coll, id) || {}), ...p }); }
+  async del(coll, id) { this.setRaw(coll, id, null); this.save(); }
+  async tx(coll, id, fn) {
+    const cur = clone(this.get(coll, id)); const nv = fn(clone(cur));
+    if (nv === undefined) return { ok: false };
+    this.setRaw(coll, id, nv === null ? null : clone(nv)); this.save();
+    return { ok: true, before: cur, after: nv === null ? null : clone(nv) };
+  }
+  async list(coll) { return clone(this.db[coll] || {}); }
+  async batch(ops) { for (const o of ops) this.setRaw(o.coll, o.id, o.op === 'del' ? null : clone(o.v)); this.save(); }
+  setPresence() { }
+  leave() { }
+}
+
+/* ---------- 保存先：共有（Firebase Firestore） ---------- */
+let F = null;
+class FireStore {
+  constructor(conf) {
+    this.kind = 'F'; this.conf = conf; this.cid = conf.c; this.subs = new Set();
+    this.raw = { meta: null, members: {}, pieces: {}, comments: {}, presence: {} };
+    this.got = new Set(); this.overlay = {}; this.pending = 0; this.err = '';
+    this.state = { loaded: false, meta: null, members: {}, pieces: {}, comments: {}, presence: {} };
+    this.me = rid(10);
+  }
+  async init(listen = true) {
+    F = F || await import('./firebase.js');
+    const name = 'seat-' + this.conf.p + (this.conf.e ? '-emu' : '');
+    this.app = F.initializeApp({ apiKey: this.conf.k, projectId: this.conf.p }, name + '-' + rid(4));
+    this.fs = F.getFirestore(this.app);
+    if (this.conf.e) { const [h, p] = this.conf.e.split(':'); F.connectFirestoreEmulator(this.fs, h, +p || 8080); }
+    if (!listen) return;
+    const onErr = e => { console.error(e); this.err = e.code === 'permission-denied' ? 'Firebase のルールで読み書きが止められています。設定の手順の「ルール」を貼り付けたか確かめてください' : 'Firebase につながりませんでした：' + (e.message || e.code); this.emit(); };
+    F.onSnapshot(F.doc(this.fs, 'concerts', this.cid), s => { this.raw.meta = s.exists() ? s.data() : null; this.got.add('meta'); this.recompute(); }, onErr);
+    for (const c of [...COLLS, 'presence']) {
+      F.onSnapshot(F.collection(this.fs, 'concerts', this.cid, c), qs => { const o = {}; qs.forEach(d => o[d.id] = d.data()); this.raw[c] = o; this.got.add(c); this.recompute(); }, onErr);
+    }
+  }
+  ref(coll, id) { return coll === 'meta' ? F.doc(this.fs, 'concerts', this.cid) : F.doc(this.fs, 'concerts', this.cid, coll, id); }
+  on(f) { this.subs.add(f); }
+  emit() { for (const f of this.subs) f(); }
+  get status() { return this.err ? 'err' : !navigator.onLine ? 'off' : this.pending ? 'saving' : 'ok'; }
+  recompute() {
+    const s = { loaded: this.got.has('meta') && COLLS.every(c => this.got.has(c)), meta: this.raw.meta };
+    for (const c of [...COLLS, 'presence']) s[c] = { ...this.raw[c] };
+    for (const [key, o] of Object.entries(this.overlay)) {
+      const [c, id] = key.split('/');
+      if (o.done !== undefined && stable(c === 'meta' ? this.raw.meta : this.raw[c][id]) === stable(o.done)) { delete this.overlay[key]; continue; }
+      const v = o.done !== undefined ? o.done : o.v;
+      if (c === 'meta') s.meta = v; else if (v == null) delete s[c][id]; else s[c][id] = v;
+    }
+    this.state = s; this.emit();
+  }
+  get(coll, id) { return coll === 'meta' ? this.state.meta : this.state[coll]?.[id] || null; }
+  track(p) { this.pending++; this.emit(); return p.catch(e => { console.error(e); toast('保存できませんでした：' + (e.code || e.message)); throw e; }).finally(() => { this.pending--; this.emit(); }); }
+  put(coll, id, v) { return this.track(F.setDoc(this.ref(coll, id), clone(v))); }
+  patch(coll, id, p) { return this.track(F.setDoc(this.ref(coll, id), clone(p), { merge: true })); }
+  del(coll, id) { return this.track(F.deleteDoc(this.ref(coll, id))); }
+  async tx(coll, id, fn) {
+    const key = coll + '/' + id, cur = clone(this.get(coll, id)), local = fn(clone(cur));
+    if (local === undefined) return { ok: false };
+    const o = this.overlay[key] = { v: local === null ? null : clone(local), n: (this.overlay[key]?.n || 0) + 1 };
+    this.recompute();
+    let before, after, ok = true;
+    this.pending++; this.emit();
+    try {
+      await F.runTransaction(this.fs, async t => {
+        const r = this.ref(coll, id), s = await t.get(r), c = s.exists() ? s.data() : null, nv = fn(clone(c));
+        before = c; after = nv;
+        if (nv === undefined) return;
+        if (nv === null) t.delete(r); else t.set(r, clone(nv));
+      });
+      if (after === undefined) ok = false;
+    } catch (e) {
+      console.error(e);
+      if (e.code === 'unavailable' || e.code === 'failed-precondition' || !navigator.onLine) {
+        /* つながっていないときは、ふつうの書き込みにして、つながったら送る（同じ曲を同時に直していたら、あとの方が残る） */
+        before = cur; after = local === null ? null : clone(local);
+        (local === null ? F.deleteDoc(this.ref(coll, id)) : F.setDoc(this.ref(coll, id), clone(local))).catch(() => { });
+        toast('ネットにつながっていません。つながったら保存されます');
+      } else { ok = false; toast('保存できませんでした：' + (e.code || e.message)); }
+    } finally { this.pending--; }
+    if (this.overlay[key] === o) { if (ok) { o.done = after === null ? null : clone(after); setTimeout(() => { if (this.overlay[key] === o) { delete this.overlay[key]; this.recompute(); } }, 4000); } else delete this.overlay[key]; }
+    this.recompute();
+    return ok ? { ok: true, before, after } : { ok: false };
+  }
+  async list(coll) { const qs = await F.getDocs(F.collection(this.fs, 'concerts', this.cid, coll)); const o = {}; qs.forEach(d => o[d.id] = d.data()); return o; }
+  async batch(ops) {
+    for (let i = 0; i < ops.length; i += 400) {
+      const b = F.writeBatch(this.fs);
+      for (const o of ops.slice(i, i + 400)) { const r = this.ref(o.coll, o.id); if (o.op === 'del') b.delete(r); else b.set(r, clone(o.v)); }
+      await this.track(b.commit());
+    }
+  }
+  setPresence(name) { F.setDoc(this.ref('presence', this.me), { name, at: Date.now() }).catch(() => { }); }
+  leave() { try { F.deleteDoc(this.ref('presence', this.me)); } catch { } }
+}
+
+/* ---------- 画面の状態 ---------- */
+let store = null;
+const ui = {
+  view: 'home', tab: LS.get('seat.tab', 'board'), side: 'roster', sideMin: false,
+  act: null, sel: null, pick: null, multi: false, fit: true, diff: {}, search: '', draft: '', draftSeat: true, showRes: false, reply: null, replyDraft: '',
+};
+const ME = { get name() { return LS.get('seat.name', ''); }, set name(v) { LS.set('seat.name', v); } };
+const UNDO = { stack: [], redo: [] };
+
+const S = () => store.state;
+const roles = () => (S().meta?.roles?.length ? S().meta.roles : DEFAULT_ROLES);
+const roleOf = id => roles().find(r => r.id === id) || null;
+const pieceList = () => Object.entries(S().pieces).map(([id, p]) => ({ ...p, id })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+const memberList = () => Object.entries(S().members).map(([id, m]) => ({ ...m, id })).sort((a, b) => yearNum(a.year) - yearNum(b.year) || (a.order ?? 0) - (b.order ?? 0) || String(a.name).localeCompare(String(b.name), 'ja'));
+function nameMap() {
+  const ms = memberList(), cnt = {};
+  for (const m of ms) cnt[m.name] = (cnt[m.name] || 0) + 1;
+  const o = {};
+  for (const m of ms) { const s = m.alias ? m.alias : cnt[m.name] > 1 ? (m.year ?? '') : ''; o[m.id] = { n: m.name || '（名前なし）', s: String(s || ''), full: (m.name || '') + (s ? `(${s})` : '') }; }
+  return o;
+}
+const allSeats = p => (p?.rows || []).flatMap((r, ri) => (r.seats || []).map((s, ci) => ({ s, ri, ci })));
+function findSeat(p, sid) { for (const [ri, r] of (p?.rows || []).entries()) { const ci = (r.seats || []).findIndex(s => s.id === sid); if (ci >= 0) return { ri, ci, s: r.seats[ci], row: r }; } return null; }
+const seatOfMember = (p, mid) => allSeats(p).find(x => x.s.m === mid) || null;
+const newSeat = (r = null) => ({ id: rid(6), m: null, r, star: false, label: '' });
+const prevPiece = pid => { const l = pieceList(), i = l.findIndex(p => p.id === pid); return i > 0 ? l[i - 1] : null; };
+
+/* ---------- 変更（すべてここを通す。元に戻せるように前後を覚える） ---------- */
+async function commit(coll, id, fn, keep = true) {
+  const r = await store.tx(coll, id, fn);
+  if (r.ok && keep) { UNDO.stack.push([{ coll, id, before: r.before, after: r.after }]); if (UNDO.stack.length > 150) UNDO.stack.shift(); UNDO.redo = []; render(); }
+  return r;
+}
+async function commitMany(list) {
+  const rs = await Promise.all(list.map(([coll, id, fn]) => store.tx(coll, id, fn).then(r => ({ ...r, coll, id }))));
+  const ok = rs.filter(r => r.ok).map(r => ({ coll: r.coll, id: r.id, before: r.before, after: r.after }));
+  if (ok.length) { UNDO.stack.push(ok); UNDO.redo = []; render(); }
+  return rs;
+}
+async function undoRedo(isUndo) {
+  const from = isUndo ? UNDO.stack : UNDO.redo, to = isUndo ? UNDO.redo : UNDO.stack, g = from.pop();
+  if (!g) return;
+  const rs = await Promise.all([...g].reverse().map(e => store.tx(e.coll, e.id, cur => stable(cur) === stable(isUndo ? e.after : e.before) ? (isUndo ? e.before : e.after) : undefined)));
+  if (rs.every(r => r.ok)) { to.push(g); toast(isUndo ? '元に戻しました' : 'やり直しました', 1400); }
+  else toast('ほかの人が同じところを変えたので、' + (isUndo ? '元に戻せませんでした' : 'やり直せませんでした'));
+  render();
+}
+const pieceTx = (pid, fn) => commit('pieces', pid, p => { if (!p) return; const r = fn(p); return r === undefined ? p : r || undefined; });
+
+/* 座席の操作（曲のデータを受け取って直す。何度呼ばれても同じ結果になるように書く） */
+const OP = {
+  place: (sid, mid) => p => {
+    const t = findSeat(p, sid); if (!t) return false;
+    if (t.s.m === mid) return false;
+    const prev = seatOfMember(p, mid), occ = t.s.m;
+    t.s.m = mid; if (prev) prev.s.m = occ ?? null;
+  },
+  clear: sids => p => { let c = 0; for (const sid of sids) { const t = findSeat(p, sid); if (t?.s.m) { t.s.m = null; c++; } } if (!c) return false; },
+  role: (sids, r) => p => { for (const sid of sids) { const t = findSeat(p, sid); if (t) t.s.r = r; } },
+  star: (sids, on) => p => { for (const sid of sids) { const t = findSeat(p, sid); if (t) t.s.star = on; } },
+  label: (sid, text) => p => { const t = findSeat(p, sid); if (!t) return false; t.s.label = text; },
+  insert: (sid, side, nid) => p => { const t = findSeat(p, sid); if (!t) return false; t.row.seats.splice(t.ci + (side > 0 ? 1 : 0), 0, { ...newSeat(t.s.r), id: nid }); },
+  remove: sids => p => {
+    for (const r of p.rows) r.seats = r.seats.filter(s => !sids.includes(s.id));
+    p.groups = (p.groups || []).map(g => ({ ...g, seats: g.seats.filter(x => !sids.includes(x)) })).filter(g => g.seats.length);
+  },
+  rowShift: (ri, d) => p => { const r = p.rows[ri]; if (!r) return false; r.off = d === 0 ? 0 : (r.off || 0) + d; },
+  rowAddSeat: (ri, atStart, nid) => p => { const r = p.rows[ri]; if (!r) return false; const ref = atStart ? r.seats[0] : r.seats[r.seats.length - 1]; const s = { ...newSeat(ref?.r ?? null), id: nid }; atStart ? r.seats.unshift(s) : r.seats.push(s); },
+  rowAdd: (ri, below, ids) => p => { const ref = p.rows[ri] || p.rows[p.rows.length - 1]; const n = ids.length; p.rows.splice(below ? ri + 1 : ri, 0, { off: ref?.off || 0, seats: ids.slice(0, n).map((id, i) => ({ ...newSeat(ref?.seats?.[i]?.r ?? null), id })) }); },
+  rowDel: ri => p => { const r = p.rows[ri]; if (!r) return false; const ids = r.seats.map(s => s.id); p.rows.splice(ri, 1); p.groups = (p.groups || []).map(g => ({ ...g, seats: g.seats.filter(x => !ids.includes(x)) })).filter(g => g.seats.length); },
+  group: g => p => { (p.groups ||= []).push(g); },
+  groupEdit: (gid, v) => p => { const g = (p.groups || []).find(g => g.id === gid); if (!g) return false; Object.assign(g, v); },
+  groupDel: gid => p => { p.groups = (p.groups || []).filter(g => g.id !== gid); },
+  meta: v => p => { Object.assign(p, v); },
+};
+
+function makeRows(pattern, split) {
+  const ns = String(pattern || '').split(/[^\d]+/).map(Number).filter(n => n > 0 && n <= 40).slice(0, 12);
+  return (ns.length ? ns : [8]).map(n => ({ off: 0, seats: Array.from({ length: n }, (_, i) => newSeat(split ? (i < Math.ceil(n / 2) ? 'hon' : 'kae') : null)) }));
+}
+function cloneLayout(src, withMembers) {
+  const map = {};
+  const rows = (src.rows || []).map(r => ({ off: r.off || 0, seats: r.seats.map(s => { const id = rid(6); map[s.id] = id; return { ...s, id, m: withMembers ? s.m : null }; }) }));
+  const groups = (src.groups || []).map(g => ({ ...g, id: rid(6), seats: g.seats.map(x => map[x]).filter(Boolean) }));
+  return { rows, groups };
+}
+
+/* ---------- 起動 ---------- */
+const app = $('#app');
+function parseHash() { const o = {}; for (const kv of location.hash.replace(/^#/, '').split('&')) { const [k, v] = kv.split('='); if (k) o[k] = decodeURIComponent(v || ''); } return o; }
+const fbConf = () => LS.get('seat.fb', null);
+function shareURL(c = store) { const q = `c=${c.cid}&p=${encodeURIComponent(c.conf.p)}&k=${encodeURIComponent(c.conf.k)}${c.conf.e ? '&e=' + encodeURIComponent(c.conf.e) : ''}`; return location.origin + location.pathname + '#' + q; }
+function remember() {
+  const m = S().meta; if (!m) return;
+  const list = LS.get('seat.recent', []).filter(r => r.cid !== store.cid);
+  list.unshift({ cid: store.cid, kind: store.kind, title: m.title || '（名前なし）', date: m.date || '', at: Date.now(), ...(store.kind === 'F' ? { p: store.conf.p, k: store.conf.k, e: store.conf.e || '' } : {}) });
+  LS.set('seat.recent', list.slice(0, 40));
+}
+addEventListener('hashchange', () => location.reload());
+
+async function boot() {
+  const h = parseHash();
+  if (h.c && h.p) {
+    store = new FireStore({ c: h.c, p: h.p, k: h.k || '', e: h.e || '' });
+    if (!fbConf()) LS.set('seat.fb', { p: h.p, k: h.k || '', ...(h.e ? { e: h.e } : {}) });
+    try { await store.init(); } catch (e) { console.error(e); app.innerHTML = `<div class="page"><div class="panel"><h2>開けませんでした</h2><p class="err">${esc(e.message)}</p><a href="./">公演の一覧へ</a></div></div>`; return; }
+    ui.view = 'concert';
+    setInterval(() => ME.name && store.setPresence(ME.name), 30000);
+    addEventListener('pagehide', () => store.leave());
+    addEventListener('online', render); addEventListener('offline', render);
+  } else if (h.l) { store = new LocalStore(h.l); ui.view = 'concert'; }
+  else ui.view = 'home';
+  let named = false, remembered = '';
+  store?.on(() => {
+    render();
+    if (S().loaded && S().meta) {
+      const key = S().meta.title + '|' + S().meta.date; if (key !== remembered) { remembered = key; remember(); }
+      if (!named && store.kind === 'F') { named = true; if (!ME.name) askName(); else store.setPresence(ME.name); }
+    }
+  });
+  render();
+}
+
+async function askName(force) {
+  const v = await modal('あなたの名前', `<p class="hint" style="margin-top:0">コメントや「今開いている人」の表示に使います（この端末に覚えます）。</p><label class="fld"><span>名前</span><input id="mName" value="${esc(ME.name)}" maxlength="20" placeholder="例：杉山"></label>`, [{ t: force ? 'キャンセル' : 'あとで', v: null }, { t: 'OK', v: 'ok', pri: true }], { focus: '#mName', read: () => $('#mName').value.trim() });
+  if (v && v !== 'ok' && typeof v === 'string') { ME.name = v; store?.setPresence(v); render(); return v; }
+  return ME.name;
+}
+
+/* ---------- 描画 ---------- */
+let rafOn = false, deferred = false;
+function render() { if (rafOn) return; rafOn = true; requestAnimationFrame(() => { rafOn = false; draw(); }); }
+document.addEventListener('focusout', () => { if (deferred) { deferred = false; setTimeout(render, 0); } });
+function draw() {
+  const ae = document.activeElement;
+  if (ae && app.contains(ae) && ae.dataset.defer != null) { deferred = true; return; }
+  if (drag?.started) { deferred = true; return; }
+  const fk = ae && app.contains(ae) ? ae.dataset.fk : null, ss = ae?.selectionStart, se = ae?.selectionEnd;
+  const ks = $$('[data-ks]', app).map(e => [e.dataset.ks, e.scrollTop]);
+  app.innerHTML = ui.view === 'home' ? homeHTML() : concertHTML();
+  for (const [k, t] of ks) { const e = $(`[data-ks="${k}"]`, app); if (e) e.scrollTop = t; }
+  if (fk) { const e = $(`[data-fk="${fk}"]`, app); if (e) { e.focus(); try { e.setSelectionRange(ss, se); } catch { } } }
+  const top = $('.top', app); if (top) document.documentElement.style.setProperty('--topH', top.offsetHeight + 'px');
+  fitBoards();
+}
+function fitBoards(root = app) {
+  for (const bw of $$('.bw', root)) {
+    const b = bw.firstElementChild, w = +b.dataset.w, h = +b.dataset.h;
+    if (!ui.fit && root === app) { bw.classList.add('scroll'); b.style.transform = ''; bw.style.height = ''; continue; }
+    const sc = Math.min(1, (bw.clientWidth - 2) / w);
+    b.style.transform = sc < 1 ? `scale(${sc})` : ''; b.style.marginLeft = sc < 1 ? '0' : 'auto';
+    bw.style.height = Math.ceil(h * sc) + 'px';
+  }
+}
+addEventListener('resize', () => fitBoards());
+
+function statusHTML() {
+  if (!store) return '';
+  if (store.kind === 'L') return '<span class="status" title="この端末だけに保存しています">💾<span class="tx"> この端末に保存</span></span>';
+  const st = store.status;
+  return st === 'err' ? `<span class="status off" title="${esc(store.err)}">⚠<span class="tx"> 接続エラー</span></span>` : st === 'off' ? '<span class="status off" title="つながると保存されます">⚡<span class="tx"> オフライン</span></span>' : st === 'saving' ? '<span class="status">…<span class="tx">保存中</span></span>' : '<span class="status" title="保存済み">✓<span class="tx"> 保存済み</span></span>';
+}
+function presenceHTML() {
+  const now = Date.now(), ps = Object.entries(S().presence || {}).filter(([id, p]) => now - (p.at || 0) < 75000 && id !== store.me);
+  const names = [...new Set(ps.map(([, p]) => p.name).filter(Boolean))];
+  if (!names.length) return '';
+  return `<span class="who" title="今開いている人：${esc(names.join('、'))}">${names.slice(0, 5).map(n => `<span style="background:${nameColor(n)}">${esc([...n][0])}</span>`).join('')}${names.length > 5 ? `<span style="background:#666">+${names.length - 5}</span>` : ''}</span>`;
+}
+
+function concertHTML() {
+  const s = S();
+  if (store.kind === 'F' && store.err && !s.loaded) return `<div class="page"><div class="panel"><h2>開けませんでした</h2><p class="err">${esc(store.err)}</p><a href="./">公演の一覧へ</a></div></div>`;
+  if (!s.loaded) return '<p class="loading">読み込み中…</p>';
+  if (!s.meta) return `<div class="page"><div class="panel"><h2>この公演は見つかりませんでした</h2><p>リンクが正しいか確かめてください。</p><a href="./">公演の一覧へ</a></div></div>`;
+  const tabs = [['board', '座席表'], ['members', '部員'], ['person', '個人別'], ['versions', '版'], ['settings', '設定']];
+  const body = ui.tab === 'members' ? membersHTML() : ui.tab === 'person' ? personHTML() : ui.tab === 'versions' ? versionsHTML() : ui.tab === 'settings' ? settingsHTML() : boardTabHTML();
+  return `<header class="top">
+    <a class="btn sm" href="./" title="公演の一覧">‹ 一覧</a>
+    <span class="ttl">${esc(s.meta.title || '（名前なし）')}</span>
+    ${presenceHTML()}${statusHTML()}
+    <button class="btn sm" data-act="undo" title="元に戻す（Ctrl+Z）" ${UNDO.stack.length ? '' : 'disabled'}>↶<span class="hm"> 戻す</span></button>
+    <button class="btn sm" data-act="redo" title="やり直す（Ctrl+Shift+Z）" ${UNDO.redo.length ? '' : 'disabled'}>↷</button>
+    ${ui.tab === 'board' ? `<button class="btn sm" data-act="fit" title="盤面を画面の幅に合わせる／実寸">${ui.fit ? '🔍<span class="hm"> 実寸</span>' : '↔<span class="hm"> 幅に合わせる</span>'}</button>` : ''}
+    <button class="btn sm" data-act="pdf">PDF</button>
+  </header>
+  <nav class="tabs">${tabs.map(([k, t]) => `<button data-act="tab" data-v="${k}" class="${ui.tab === k ? 'on' : ''}">${t}</button>`).join('')}</nav>
+  ${body}`;
+}
+
+/* --- 座席表タブ --- */
+function boardTabHTML() {
+  const ps = pieceList();
+  if (ui.act && !S().pieces[ui.act]) ui.act = null;
+  if (!ui.act && ps.length) ui.act = ps[0].id;
+  if (ui.sel && !S().pieces[ui.sel.pid]) ui.sel = null;
+  const nm = nameMap();
+  const cards = ps.map((p, i) => pieceCardHTML(p, i, nm)).join('');
+  const empty = !ps.length ? `<div class="empty-hint">${memberList().length ? '' : '<p>はじめに「部員」タブで部員を登録すると、曲の座席に並べられます。</p><p><button class="btn" data-act="tab" data-v="members">部員を登録する</button></p>'}<p>まだ曲がありません。</p></div>` : '';
+  return `<div class="layout ${ui.sideMin ? 'sidemin' : ''}">
+    <div class="pieces">${empty}${cards}<button class="btn pri addp" data-act="addPiece">＋ 曲を追加</button></div>
+    ${sideHTML(nm)}
+  </div>${inspectorHTML(nm)}${pickbarHTML(nm)}`;
+}
+
+function layoutOf(p) {
+  const pos = {}; let half = SEAT_W;
+  (p.rows || []).forEach((r, ri) => {
+    const n = r.seats.length;
+    r.seats.forEach((s, ci) => { const x = (ci - (n - 1) / 2) * PITCH + (r.off || 0) * PITCH / 2; pos[s.id] = { x, y: ri * ROW_H, ri, ci }; half = Math.max(half, Math.abs(x) + SEAT_W / 2); });
+  });
+  const w = Math.ceil(2 * half + 2 * PADX), h = TOP + Math.max(1, (p.rows || []).length) * ROW_H - 12 + BOTTOM;
+  for (const k in pos) { pos[k].l = pos[k].x - SEAT_W / 2 + w / 2; pos[k].t = TOP + pos[k].y + LABEL_H; }
+  return { pos, w, h };
+}
+
+function pieceStats(p) {
+  const seats = allSeats(p), rowsN = (p.rows || []).map(r => r.seats.length), filled = seats.filter(x => x.s.m).length;
+  const byRole = {}; for (const x of seats) if (x.s.r) byRole[x.s.r] = (byRole[x.s.r] || 0) + 1;
+  const cnt = {}; for (const x of seats) if (x.s.m) cnt[x.s.m] = (cnt[x.s.m] || 0) + 1;
+  const dup = new Set(Object.keys(cnt).filter(k => cnt[k] > 1));
+  const absent = seats.filter(x => x.s.m && S().members[x.s.m]?.absent).length;
+  const gone = seats.filter(x => x.s.m && !S().members[x.s.m]).length;
+  return { total: seats.length, rowsN, filled, byRole, dup, absent, gone };
+}
+
+function diffInfo(p) {
+  const pv = prevPiece(p.id); if (!pv) return null;
+  const marks = {};
+  for (const { s, ri, ci } of allSeats(p)) { if (!s.m) continue; const q = seatOfMember(pv, s.m); marks[s.id] = !q ? 'new' : (q.ri !== ri || q.ci !== ci) ? 'mv' : ''; }
+  const cur = new Set(allSeats(p).map(x => x.s.m).filter(Boolean));
+  const out = [...new Set(allSeats(pv).map(x => x.s.m).filter(m => m && !cur.has(m)))];
+  return { marks, out, prevTitle: pv.title };
+}
+
+function openComments(pid) { return Object.values(S().comments).filter(c => c.piece === pid && !c.parent && !c.resolved); }
+
+function boardHTML(p, nm, opt = {}) {
+  const L = layoutOf(p), st = opt.print ? null : pieceStats(p), dif = !opt.print && ui.diff[p.id] ? diffInfo(p) : null;
+  const sel = !opt.print && ui.sel?.pid === p.id ? ui.sel.sids : null;
+  const cmSeat = {}; if (!opt.print) for (const c of openComments(p.id)) if (c.seat) cmSeat[c.seat] = (cmSeat[c.seat] || 0) + 1;
+  let h = '';
+  for (const g of p.groups || []) {
+    const ps = g.seats.map(x => L.pos[x]).filter(Boolean); if (!ps.length) continue;
+    const x1 = Math.min(...ps.map(q => q.l)) - 6, x2 = Math.max(...ps.map(q => q.l)) + SEAT_W + 6, y1 = Math.min(...ps.map(q => q.t)) - LABEL_H - 3, y2 = Math.max(...ps.map(q => q.t)) + SEAT_H + 6;
+    h += `<div class="grp" style="left:${x1}px;top:${y1}px;width:${x2 - x1}px;height:${y2 - y1}px;background:${esc(g.color || GROUP_COLORS[0])}"></div>`;
+    if (g.label) h += opt.print ? `<div class="glabel" style="left:${x1}px;top:${y1 - 19}px;cursor:default">${esc(g.label)}</div>` : `<button class="glabel" data-act="groupEdit" data-p="${p.id}" data-g="${g.id}" style="left:${x1}px;top:${y1 - 19}px">${esc(g.label)}</button>`;
+    else if (!opt.print) h += `<button class="glabel" data-act="groupEdit" data-p="${p.id}" data-g="${g.id}" style="left:${x1}px;top:${y1 - 19}px;color:#aaa">囲みを編集</button>`;
+  }
+  (p.rows || []).forEach((r, ri) => {
+    if (!opt.print) h += `<button class="rowh" data-act="rowMenu" data-p="${p.id}" data-r="${ri}" style="top:${TOP + ri * ROW_H + LABEL_H}px" title="${ri + 1}段目の操作">⋮</button>`;
+    for (const s of r.seats) {
+      const q = L.pos[s.id], role = roleOf(s.r), m = s.m ? S().members[s.m] : null, d = s.m ? nm[s.m] : null;
+      const cls = ['seat'];
+      if (!s.m) cls.push('empty'); if (!s.m && role) cls.push('rl');
+      if (s.m && !m) cls.push('gone'); if (m?.absent) cls.push('absent');
+      if (sel?.has(s.id)) cls.push('sel'); if (st?.dup.has(s.m)) cls.push('dup');
+      const text = d ? d.n : s.m ? '（削除）' : '';
+      const len = [...text].length + (d?.s ? 0 : 0); if (len >= 5) cls.push('xs'); else if (len >= 4) cls.push('sm');
+      const bg = role?.color || '#fff', fg = lum(bg) < 0.45 ? '#fff' : '#222';
+      const dm = dif?.marks[s.id];
+      h += `<div class="${cls.join(' ')}" ${opt.print ? '' : `data-seat="${s.id}" data-p="${p.id}" ${s.m ? `data-drag="seat" data-m="${s.m}"` : ''}`} style="left:${q.l}px;top:${q.t}px;background:${esc(bg)};color:${fg}" title="${esc(d?.full || '')}${role ? '・' + esc(role.name) : ''}">
+        ${s.star ? '<span class="star">★</span>' : ''}<span class="n">${esc(text)}</span>${d?.s ? `<span class="s">(${esc(d.s)})</span>` : ''}
+        ${cmSeat[s.id] ? `<span class="cm">💬${cmSeat[s.id]}</span>` : ''}${dm === 'new' ? '<span class="df nw">新</span>' : dm === 'mv' ? '<span class="df">移</span>' : ''}
+      </div>`;
+      if (s.label) h += `<div class="slabel" style="left:${q.l}px;top:${q.t - LABEL_H}px">${esc(s.label)}</div>`;
+    }
+  });
+  if (!(p.rows || []).length && !opt.print) h += `<div class="hint" style="position:absolute;left:0;right:0;top:${TOP + 20}px;text-align:center">段がありません</div>`;
+  return `<div class="bw"><div class="board" data-w="${L.w}" data-h="${L.h}" ${opt.print ? '' : `data-board="${p.id}"`} style="width:${L.w}px;height:${L.h}px">${h}</div></div>`;
+}
+
+function pieceHeadHTML(p, i, opt = {}) {
+  const st = pieceStats(p);
+  const rs = roles().filter(r => st.byRole[r.id]).map(r => `<span class="tag"><i style="background:${esc(r.color)}"></i>${esc(r.name)}${st.byRole[r.id]}</span>`).join(' ');
+  return `<div class="phead"><span class="pt">${i + 1}.${esc(p.title || '（曲名なし）')}${p.tuning ? `(${esc(p.tuning)})` : ''}</span><span class="aud">観客<div class="cross">✚</div></span>
+    <span class="cnt"><span>計${st.total} (${st.rowsN.join('-') || 0})</span>${opt.print ? '' : `${st.filled < st.total ? `<span class="hint">配置${st.filled}</span>` : ''}<button class="ibtn" data-act="pieceMenu" data-p="${p.id}" title="曲の操作">⋯</button>`}</span></div>`;
+}
+
+function pieceCardHTML(p, i, nm) {
+  const st = pieceStats(p), dif = ui.diff[p.id] ? diffInfo(p) : null;
+  const warn = [];
+  if (st.dup.size) warn.push(`同じ人が2か所にいます：${[...st.dup].map(m => esc(nm[m]?.full || '?')).join('、')}`);
+  if (st.absent) warn.push(`不参加の人が${st.absent}人座っています`);
+  if (st.gone) warn.push(`削除した部員の席が${st.gone}つあります`);
+  const rs = roles().filter(r => st.byRole[r.id]).map(r => `<span class="tag"><i style="background:${esc(r.color)}"></i>${esc(r.name)} ${st.byRole[r.id]}</span>`).join('');
+  const nc = openComments(p.id).length;
+  return `<section class="card ${ui.act === p.id ? 'act' : ''}" data-card="${p.id}">
+    ${pieceHeadHTML(p, i)}
+    <div class="pmeta">${rs}${p.memo ? `<span class="memo">📝 ${esc(p.memo)}</span>` : ''}${warn.map(w => `<span class="warn">⚠ ${w}</span>`).join('')}
+      ${dif ? `<span>「${esc(dif.prevTitle || '前の曲')}」から：<b style="color:#1b9a59">新</b>＝新しく入る <b style="color:var(--accent)">移</b>＝席が変わる${dif.out.length ? `／抜ける：${dif.out.map(m => esc(nm[m]?.full || '?')).join('、')}` : ''}</span>` : ''}</div>
+    ${boardHTML(p, nm)}
+    <div class="pfoot"><button class="btn sm" data-act="rowAddEnd" data-p="${p.id}">＋ 段を追加</button>
+      ${prevPiece(p.id) ? `<button class="btn sm ${ui.diff[p.id] ? 'on' : ''}" data-act="diff" data-p="${p.id}">前の曲との違い</button>` : ''}
+      <span class="sp"></span><button class="btn sm" data-act="comments" data-p="${p.id}">💬 コメント${nc ? ` ${nc}` : ''}</button></div>
+  </section>`;
+}
+
+function sideHTML(nm) {
+  const p = ui.act ? S().pieces[ui.act] : null, idx = pieceList().findIndex(x => x.id === ui.act);
+  const nc = p ? openComments(ui.act).length : 0;
+  return `<aside class="side ${ui.sideMin ? 'min' : ''}" data-dropzone="roster">
+    <div class="stabs"><button data-act="side" data-v="roster" class="${ui.side === 'roster' ? 'on' : ''}">部員</button><button data-act="side" data-v="comments" class="${ui.side === 'comments' ? 'on' : ''}">コメント${nc ? ` (${nc})` : ''}</button><button class="grip" data-act="sideMin">${ui.sideMin ? '▲' : '▼'}</button></div>
+    <div class="sbody" data-ks="side">${p ? `<div class="hint" style="margin-bottom:6px">対象の曲：<b>${idx + 1}.${esc(p.title || '')}</b></div>` : ''}${ui.side === 'comments' ? commentsHTML(p, nm) : rosterHTML(p, nm)}</div>
+  </aside>`;
+}
+
+function rosterHTML(p, nm) {
+  const ms = memberList();
+  if (!ms.length) return `<p class="hint">部員がまだいません。</p><button class="btn" data-act="tab" data-v="members">部員を登録する</button>`;
+  const q = ui.search.trim(), inP = new Set(p ? allSeats(p).map(x => x.s.m).filter(Boolean) : []);
+  const f = ms.filter(m => !q || (nm[m.id].full + (m.year ?? '')).includes(q));
+  const chip = m => `<span class="chip ${inP.has(m.id) ? 'placed' : ''} ${ui.pick === m.id ? 'pick' : ''} ${m.absent ? 'absent' : ''}" data-drag="member" data-m="${m.id}" data-act="pick" data-v="${m.id}" title="${esc(nm[m.id].full)}${m.year ? '・' + esc(m.year) + '期' : ''}">${esc(nm[m.id].full)}</span>`;
+  const un = f.filter(m => !m.absent && !inP.has(m.id)), pl = f.filter(m => !m.absent && inP.has(m.id)), ab = f.filter(m => m.absent);
+  return `<input class="sinput" placeholder="名前でさがす" data-fk="search" data-input="search" value="${esc(ui.search)}">
+    <p class="hint" style="margin:0 0 8px">名前を席へドラッグするか、名前を押してから席を押すと座らせられます。席の名前をここへ戻すと空席になります。</p>
+    <div class="roster">
+      <h4>まだ座っていない（${un.length}人）</h4>${un.map(chip).join('') || '<span class="hint">全員座っています</span>'}
+      <h4>この曲に座っている（${pl.length}人）</h4>${pl.map(chip).join('')}
+      ${ab.length ? `<h4>不参加（${ab.length}人）</h4>${ab.map(chip).join('')}` : ''}
+    </div>`;
+}
+
+function seatName(p, sid, nm) { const t = findSeat(p, sid); if (!t) return '（削除された席）'; return t.s.m ? (nm[t.s.m]?.full || '?') + 'の席' : `${t.ri + 1}段目${t.ci + 1}番の席`; }
+function commentsHTML(p, nm) {
+  if (!p) return '<p class="hint">曲がありません。</p>';
+  const all = Object.entries(S().comments).map(([id, c]) => ({ ...c, id }));
+  const roots = all.filter(c => c.piece === ui.act && !c.parent).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const shown = roots.filter(c => ui.showRes || !c.resolved), nres = roots.filter(c => c.resolved).length;
+  const one = ui.sel?.pid === ui.act && ui.sel.sids.size === 1 ? [...ui.sel.sids][0] : null;
+  const item = (c, isRoot) => `<div class="h"><b>${esc(c.author || '名無し')}</b><span>${fmtTime(c.at)}</span></div>
+    ${isRoot && c.seat ? `<button class="ref" data-act="selSeat" data-p="${c.piece}" data-s="${c.seat}">📍 ${esc(seatName(p, c.seat, nm))}</button>` : ''}
+    <div class="t">${esc(c.text)}</div>`;
+  const thread = c => {
+    const reps = all.filter(r => r.parent === c.id).sort((a, b) => (a.at || 0) - (b.at || 0));
+    return `<div class="cmt ${c.resolved ? 'res' : ''}">${item(c, true)}
+      ${reps.map(r => `<div class="rp">${item(r)}<div class="acts"><button class="ibtn" data-act="cDel" data-v="${r.id}" style="font-size:12px">削除</button></div></div>`).join('')}
+      ${ui.reply === c.id ? `<div class="cform rp"><textarea data-fk="reply" data-input="replyDraft" placeholder="返信を書く">${esc(ui.replyDraft)}</textarea><div class="row"><button class="btn sm pri" data-act="cReplySend" data-v="${c.id}">返信する</button><button class="btn sm" data-act="cReply" data-v="">やめる</button></div></div>` : ''}
+      <div class="acts"><button class="ibtn" data-act="cReply" data-v="${c.id}" style="font-size:12px">返信</button><button class="ibtn" data-act="cRes" data-v="${c.id}" style="font-size:12px">${c.resolved ? '未解決に戻す' : '✓ 解決'}</button><button class="ibtn" data-act="cDel" data-v="${c.id}" style="font-size:12px">削除</button></div></div>`;
+  };
+  return `<div class="cform"><textarea data-fk="draft" data-input="draft" placeholder="この曲へのコメント（例：ここは3段目を1人増やしたい）">${esc(ui.draft)}</textarea>
+      <div class="row">${one ? `<label><input type="checkbox" data-input="draftSeat" ${ui.draftSeat ? 'checked' : ''}> ${esc(seatName(p, one, nm))}について</label>` : '<span class="hint">席を選んでから書くと、その席に付けられます</span>'}<span style="flex:1"></span><button class="btn sm pri" data-act="cSend">送る</button></div></div>
+    ${shown.map(thread).join('') || '<p class="hint">コメントはまだありません。</p>'}
+    ${nres ? `<button class="ibtn" data-act="showRes">${ui.showRes ? '解決済みを隠す' : `解決済み（${nres}）を表示`}</button>` : ''}`;
+}
+
+function inspectorHTML(nm) {
+  if (!ui.sel || !ui.sel.sids.size) return '';
+  const p = S().pieces[ui.sel.pid]; if (!p) return '';
+  const sids = [...ui.sel.sids].filter(s => findSeat(p, s)); if (!sids.length) return '';
+  const seats = sids.map(s => findSeat(p, s).s), one = sids.length === 1 ? seats[0] : null;
+  const allStar = seats.every(s => s.star);
+  const label = one ? (one.m ? nm[one.m]?.full || '?' : `${findSeat(p, one.id).ri + 1}段目${findSeat(p, one.id).ci + 1}番`) : `${sids.length}席`;
+  return `<div class="insp ${ui.sideMin ? 'low' : ''}"><span class="lbl">${esc(label)}</span>
+    ${roles().map(r => `<button class="rolebtn" data-act="role" data-v="${r.id}" style="background:${esc(r.color)};color:${lum(r.color) < .45 ? '#fff' : '#222'}">${esc(r.name)}</button>`).join('')}<button class="rolebtn" data-act="role" data-v="" style="background:#fff">なし</button>
+    <span class="sep"></span>
+    <button class="btn sm ${allStar ? 'on' : ''}" data-act="star" title="着席の基準となる人">★ 基準</button>
+    ${one ? `<button class="btn sm" data-act="label">ラベル</button>` : ''}
+    <button class="btn sm" data-act="group">囲む</button>
+    ${seats.some(s => s.m) ? `<button class="btn sm" data-act="clear">空席にする</button>` : ''}
+    <span class="sep"></span>
+    ${one ? `<button class="btn sm" data-act="ins" data-v="-1" title="左に席を追加">＋左</button><button class="btn sm" data-act="ins" data-v="1" title="右に席を追加">右＋</button>` : ''}
+    <button class="btn sm dng" data-act="delSeat">席を削除</button>
+    <button class="btn sm ${ui.multi ? 'on' : ''}" data-act="multi" title="押すたびに選ぶ席を足していく">複数選択</button>
+    <button class="ibtn" data-act="desel" title="選ぶのをやめる（Esc）">✕</button></div>`;
+}
+function pickbarHTML(nm) { return ui.pick && S().members[ui.pick] ? `<div class="pickbar">「${esc(nm[ui.pick].full)}」を座らせる席を押してください<button data-act="pick" data-v="">やめる</button></div>` : ''; }
+
+/* --- 部員タブ --- */
+function membersHTML() {
+  const ms = memberList(), nm = nameMap(), ps = pieceList();
+  const cnt = {}; for (const p of ps) for (const m of new Set(allSeats(p).map(x => x.s.m).filter(Boolean))) cnt[m] = (cnt[m] || 0) + 1;
+  return `<div class="page">
+  <div class="panel"><h2>部員をまとめて追加</h2>
+    <p class="hint" style="margin-top:0">1行に1人ずつ書きます。「名前 期」の形で、期は省いてもかまいません。同じ名字の人は自動で「小林(12)」のように期を付けて区別します。期も同じときは、下の表の「区別」に「琴」などを入れると「山崎(琴)」になります。</p>
+    <label class="fld"><textarea id="bulk" placeholder="大野 12&#10;小林 12&#10;小林 13&#10;本間 11"></textarea></label>
+    <button class="btn pri" data-act="bulkAdd">追加する</button></div>
+  <div class="panel"><h2>部員の一覧（${ms.length}人）</h2>
+    ${ms.length ? `<div class="tbw" data-ks="mt"><table class="tb"><thead><tr><th>名前</th><th>期</th><th>区別</th><th>表示</th><th>不参加</th><th>出る曲</th><th></th></tr></thead><tbody>
+    ${ms.map(m => `<tr class="${m.absent ? 'abs' : ''}"><td><input class="tin" data-defer data-bind="name" data-m="${m.id}" value="${esc(m.name)}" style="min-width:90px"></td>
+      <td><input class="tin" data-defer data-bind="year" data-m="${m.id}" value="${esc(m.year ?? '')}" style="width:58px"></td>
+      <td><input class="tin" data-defer data-bind="alias" data-m="${m.id}" value="${esc(m.alias ?? '')}" style="width:70px" placeholder="—"></td>
+      <td>${esc(nm[m.id].full)}</td>
+      <td><input type="checkbox" data-bind="absent" data-m="${m.id}" ${m.absent ? 'checked' : ''}></td>
+      <td>${cnt[m.id] || 0}曲</td>
+      <td><button class="ibtn" data-act="delMember" data-v="${m.id}" title="削除">🗑</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="hint">まだいません。</p>'}
+  </div></div>`;
+}
+
+/* --- 個人別タブ --- */
+function personTable(nm, short) {
+  const ms = memberList(), ps = pieceList();
+  const cell = (p, m) => { const q = seatOfMember(p, m.id); if (!q) return '<td class="c no">—</td>'; const r = roleOf(q.s.r); return `<td class="c">${q.ri + 1}段${q.ci + 1}番${r ? `<span class="tag" style="margin-left:4px"><i style="background:${esc(r.color)}"></i>${short ? '' : esc(r.name)}</span>` : ''}${q.s.star ? ' <span style="color:#e8201a">★</span>' : ''}</td>`; };
+  return `<table class="tb grid-pers"><thead><tr><th>名前</th>${ps.map((p, i) => `<th title="${esc(p.title)}">${i + 1}.${esc(p.title || '')}</th>`).join('')}<th>計</th></tr></thead><tbody>
+    ${ms.map(m => `<tr class="${m.absent ? 'abs' : ''}"><td style="white-space:nowrap">${esc(nm[m.id].full)}${m.absent ? '（不参加）' : ''}</td>${ps.map(p => cell(p, m)).join('')}<td>${ps.filter(p => seatOfMember(p, m.id)).length}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+function personHTML() {
+  const nm = nameMap();
+  const none = memberList().filter(m => !m.absent && !pieceList().some(p => seatOfMember(p, m.id)));
+  return `<div class="page" style="max-width:none"><div class="panel"><h2>個人別の出番</h2>
+    <p class="hint" style="margin-top:0">「2段3番」は、前（観客側）から2段目の、左から3番目の席です。★は着席の基準となる人です。</p>
+    ${none.length ? `<p class="warn err">どの曲にも座っていない人：${none.map(m => esc(nm[m.id].full)).join('、')}</p>` : ''}
+    <div class="tbw" data-ks="pt">${personTable(nm)}</div>
+    <p><button class="btn" data-act="pdfPerson">この表を PDF にする</button></p></div></div>`;
+}
+
+/* --- 版タブ --- */
+let snapCache = null, snapLoading = false;
+function versionsHTML() {
+  if (!snapCache && !snapLoading) { snapLoading = true; store.list('snapshots').then(o => { snapCache = o; snapLoading = false; render(); }).catch(e => { snapLoading = false; snapCache = {}; toast('版を読み込めませんでした：' + (e.code || e.message)); }); }
+  const list = Object.entries(snapCache || {}).map(([id, s]) => ({ ...s, id })).sort((a, b) => (b.at || 0) - (a.at || 0));
+  return `<div class="page"><div class="panel"><h2>版を保存する</h2>
+    <p class="hint" style="margin-top:0">今の座席表（部員・曲・座席・設定）をまるごと控えておき、あとで戻せます。大きく並べ替える前や、決定版ができたときに保存しておくと安心です。</p>
+    <div class="row2"><label class="fld" style="flex:3"><span>版の名前</span><input id="snapLabel" placeholder="例：第12回定演 決定版"></label><div style="flex:0"><button class="btn pri" data-act="snapSave" style="margin-bottom:10px">保存する</button></div></div></div>
+  <div class="panel"><h2>保存した版</h2>${!snapCache ? '<p class="hint">読み込み中…</p>' : list.length ? `<table class="tb"><thead><tr><th>名前</th><th>保存した日時</th><th>保存した人</th><th></th></tr></thead><tbody>
+    ${list.map(s => `<tr><td>${esc(s.label || '（名前なし）')}</td><td>${fmtTime(s.at)}</td><td>${esc(s.author || '')}</td><td style="white-space:nowrap"><button class="btn sm" data-act="snapRestore" data-v="${s.id}">この版に戻す</button> <button class="ibtn" data-act="snapDel" data-v="${s.id}">🗑</button></td></tr>`).join('')}
+    </tbody></table>` : '<p class="hint">まだありません。</p>'}</div></div>`;
+}
+
+/* --- 設定タブ --- */
+function settingsHTML() {
+  const m = S().meta, rs = roles();
+  return `<div class="page">
+  <div class="panel"><h2>公演</h2>
+    <div class="row2"><label class="fld" style="flex:3"><span>公演名</span><input data-defer data-bindmeta="title" value="${esc(m.title || '')}"></label><label class="fld"><span>日付</span><input type="date" data-bindmeta="date" value="${esc(m.date || '')}"></label></div></div>
+  <div class="panel"><h2>パートと色</h2><p class="hint" style="margin-top:0">席の色分けに使います。「イントロ」「替手(ソ)」なども追加できます。</p>
+    <div class="rlist">${rs.map((r, i) => `<div class="ritem"><input type="color" data-role="${i}" data-rk="color" value="${esc(r.color)}"><input class="tin" data-defer data-role="${i}" data-rk="name" value="${esc(r.name)}" style="max-width:220px"><button class="ibtn" data-act="roleUp" data-v="${i}" ${i ? '' : 'disabled'}>↑</button><button class="ibtn" data-act="roleDel" data-v="${i}">🗑</button></div>`).join('')}</div>
+    <p><button class="btn" data-act="roleAdd">＋ パートを追加</button></p></div>
+  <div class="panel"><h2>共有</h2>${store.kind === 'F' ? `<p style="margin-top:0">このリンクを知っている人は、だれでもこの公演を見たり直したりできます。編集する人にだけ送ってください。</p>
+      <pre style="white-space:pre-wrap;word-break:break-all">${esc(shareURL())}</pre><p><button class="btn pri" data-act="copyShare">リンクをコピー</button></p>`
+      : `<p style="margin-top:0">今はこの端末だけに保存しています。共有すると、リンクを送った人と同時に編集したり、コメントしたりできます。</p><p><button class="btn pri" data-act="toShared">共有して複数人で編集する</button></p>`}
+    <h3>あなたの名前</h3><p style="margin:0">${esc(ME.name || '（未設定）')} <button class="btn sm" data-act="name">変える</button></p></div>
+  <div class="panel"><h2>控え・複製</h2>
+    <p><button class="btn" data-act="export">JSON ファイルに書き出す</button> <button class="btn" data-act="import">JSON ファイルから読み込む</button></p>
+    <p><button class="btn" data-act="dupConcert">この公演を複製して新しい公演を作る</button></p>
+    <p class="hint">複製では部員・曲・座席の並びをそのまま写します。次の定演の下書きに使えます。</p></div>
+  </div>`;
+}
+
+/* --- ホーム --- */
+function homeHTML() {
+  const list = LS.get('seat.recent', []), fb = fbConf();
+  return `<header class="top"><span class="ttl">座席表メーカー</span><a class="btn sm" href="../">三味線譜エディタ</a></header>
+  <div class="page">
+    <div class="panel"><h2>新しい公演を作る</h2>
+      <div class="row2"><label class="fld" style="flex:3"><span>公演名</span><input id="nTitle" placeholder="例：第12回 定期演奏会"></label><label class="fld"><span>日付</span><input type="date" id="nDate"></label></div>
+      <label class="fld"><span>保存先</span><select id="nKind"><option value="F" ${fb ? 'selected' : ''} ${fb ? '' : 'disabled'}>共有（複数人で同時に編集・コメント）${fb ? '' : '— 先に Firebase の設定が必要'}</option><option value="L" ${fb ? '' : 'selected'}>この端末だけ</option></select></label>
+      <button class="btn pri" data-act="create">作る</button> <button class="btn" data-act="importNew">JSON ファイルから作る</button></div>
+    <div class="panel"><h2>最近開いた公演</h2>${list.length ? `<div class="recent">${list.map((r, i) => `<div class="it" data-act="openRecent" data-v="${i}"><span class="t">${esc(r.title)}</span>${r.date ? `<span class="hint">${esc(r.date)}</span>` : ''}<span class="badge ${r.kind === 'F' ? 'sh' : ''}">${r.kind === 'F' ? '共有' : 'この端末'}</span><button class="ibtn" data-act="forget" data-v="${i}" title="一覧から外す">✕</button></div>`).join('')}</div>` : '<p class="hint">まだありません。共有のリンクを受け取ったときは、そのリンクを開いてください。</p>'}</div>
+    <div class="panel"><h2>共有の設定（Firebase）</h2>
+      ${fb ? `<p style="margin-top:0">設定ずみ：プロジェクト <code>${esc(fb.p)}</code></p>` : '<p style="margin-top:0">複数人で同時に編集するには、無料の Firebase に保存場所を作ります。最初に1人（管理する人）が一度だけ設定すれば、ほかの人は共有のリンクを開くだけで使えます。</p>'}
+      <button class="btn ${fb ? '' : 'pri'}" data-act="fbSetup">${fb ? '設定を見る・変える' : 'Firebase を設定する'}</button></div>
+  </div>`;
+}
+
+/* ---------- ダイアログ・メニュー ---------- */
+function modal(title, body, buttons, o = {}) {
+  return new Promise(res => {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal ${o.wide ? 'wide' : ''}" role="dialog"><h3>${esc(title)}</h3><div class="mb">${body}</div><div class="mf">${buttons.map((b, i) => `<button class="btn ${b.pri ? 'pri' : ''} ${b.dng ? 'dng' : ''}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></div>`;
+    document.body.append(bg);
+    const done = v => { bg.remove(); res(v); };
+    bg.addEventListener('click', e => {
+      const b = e.target.closest('.mf button');
+      if (b) { const bt = buttons[+b.dataset.i]; if (bt.v === 'ok' && o.read) { const v = o.read(); if (v === false) return; done(v); } else done(bt.v); }
+      else if (e.target === bg && !o.sticky) done(null);
+    });
+    bg.addEventListener('keydown', e => { if (e.key === 'Escape') done(null); if (e.key === 'Enter' && e.target.tagName === 'INPUT' && o.read) { e.preventDefault(); const v = o.read(); if (v !== false) done(v); } });
+    o.init?.(bg);
+    setTimeout(() => (o.focus ? $(o.focus, bg) : $('.mf .pri', bg))?.focus(), 30);
+  });
+}
+const confirmBox = (title, msg, ok = 'OK', dng) => modal(title, `<p style="margin:0">${msg}</p>`, [{ t: 'キャンセル', v: false }, { t: ok, v: true, pri: !dng, dng }]);
+const promptBox = (title, label, val = '', ph = '') => modal(title, `<label class="fld"><span>${esc(label)}</span><input id="pIn" value="${esc(val)}" placeholder="${esc(ph)}"></label>`, [{ t: 'キャンセル', v: null }, { t: 'OK', v: 'ok', pri: true }], { focus: '#pIn', read: () => $('#pIn').value });
+
+function openMenu(btn, items) {
+  const m = $('#menu');
+  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button data-i="${i}" class="${it.dng ? 'dng' : ''}">${esc(it.t)}</button>`).join('');
+  m.hidden = false;
+  const r = btn.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(innerWidth - mw - 6, r.left)) + 'px';
+  m.style.top = (r.bottom + mh + 6 < innerHeight ? r.bottom + 4 : Math.max(6, r.top - mh - 4)) + 'px';
+  m.onclick = e => { const b = e.target.closest('button'); if (!b) return; m.hidden = true; items[+b.dataset.i].f(); };
+}
+document.addEventListener('pointerdown', e => { const m = $('#menu'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('[data-act$="Menu"]')) m.hidden = true; }, true);
+
+/* ---------- 曲の作成・編集 ---------- */
+async function pieceDialog(p) {
+  const ps = pieceList(), isNew = !p;
+  const body = `<label class="fld"><span>曲名</span><input id="pT" value="${esc(p?.title || '')}" placeholder="例：転"></label>
+    <label class="fld"><span>調弦</span><input id="pU" value="${esc(p?.tuning || '')}" placeholder="例：C#-G#-C#"></label>
+    <label class="fld"><span>メモ</span><input id="pM" value="${esc(p?.memo || '')}" placeholder="例：イントロは4カン"></label>
+    ${isNew ? `<label class="fld"><span>席の並び</span><select id="pFrom"><option value="">段ごとの人数で作る</option>${ps.map((q, i) => `<option value="${q.id}">「${i + 1}.${esc(q.title || '')}」の並びを写す（人は入れない）</option><option value="${q.id}*">「${i + 1}.${esc(q.title || '')}」の並びと人を写す</option>`).join('')}</select></label>
+      <div id="pPat"><label class="fld"><span>段ごとの席の数（前の段から。「-」で区切る）</span><input id="pR" value="8-8" placeholder="例：10-8-8-8"></label>
+      <label style="font-size:14px"><input type="checkbox" id="pS"> 各段の左半分を「${esc(roles()[0]?.name || '')}」、右半分を「${esc(roles()[1]?.name || '')}」にする</label></div>` : ''}`;
+  const v = await modal(isNew ? '曲を追加' : '曲の情報', body, [{ t: 'キャンセル', v: null }, { t: isNew ? '追加' : '保存', v: 'ok', pri: true }], {
+    focus: '#pT', read: () => ({ title: $('#pT').value.trim(), tuning: $('#pU').value.trim(), memo: $('#pM').value.trim(), from: $('#pFrom')?.value || '', pat: $('#pR')?.value || '', split: $('#pS')?.checked }),
+    init: bg => { const sel = $('#pFrom', bg); sel?.addEventListener('change', () => $('#pPat', bg).hidden = !!sel.value); },
+  });
+  if (!v) return;
+  if (!isNew) { await pieceTx(p.id, OP.meta({ title: v.title, tuning: v.tuning, memo: v.memo })); return; }
+  let rows, groups = [];
+  if (v.from) { const src = S().pieces[v.from.replace('*', '')]; ({ rows, groups } = cloneLayout(src, v.from.endsWith('*'))); }
+  else { rows = makeRows(v.pat, v.split); if (v.split) { const rs = roles(); for (const r of rows) for (const s of r.seats) s.r = s.r === 'hon' ? rs[0]?.id ?? null : rs[1]?.id ?? null; } }
+  return addPiece({ title: v.title, tuning: v.tuning, memo: v.memo, rows, groups });
+}
+async function addPiece(data, afterId) {
+  const ps = pieceList(); let order = (ps.length ? Math.max(...ps.map(p => p.order ?? 0)) : 0) + 1;
+  if (afterId) { const i = ps.findIndex(p => p.id === afterId); if (i >= 0 && i < ps.length - 1) order = ((ps[i].order ?? 0) + (ps[i + 1].order ?? 0)) / 2; else if (i >= 0) order = (ps[i].order ?? 0) + 1; }
+  const id = rid(10);
+  await commit('pieces', id, () => ({ order, title: '', tuning: '', memo: '', rows: [], groups: [], ...data }));
+  ui.act = id; render();
+  setTimeout(() => $(`[data-card="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+}
+function pieceMenu(btn, pid) {
+  const p = S().pieces[pid], ps = pieceList(), i = ps.findIndex(x => x.id === pid);
+  openMenu(btn, [
+    { t: '曲の情報を編集', f: () => pieceDialog({ ...p, id: pid }) },
+    { t: '上へ移動', f: () => i > 0 && swapOrder(ps[i], ps[i - 1]) },
+    { t: '下へ移動', f: () => i < ps.length - 1 && swapOrder(ps[i], ps[i + 1]) },
+    '-',
+    { t: 'この曲を複製（人も写す）', f: () => { const { rows, groups } = cloneLayout(p, true); addPiece({ title: (p.title || '') + '（コピー）', tuning: p.tuning || '', memo: p.memo || '', rows, groups }, pid); } },
+    { t: '人をすべて空席にする', f: async () => { if (await confirmBox('空席にする', 'この曲の席から人をすべて外します（席の並びは残ります）。')) pieceTx(pid, p => { for (const x of allSeats(p)) x.s.m = null; }); } },
+    { t: '星（基準）をすべて外す', f: () => pieceTx(pid, p => { for (const x of allSeats(p)) x.s.star = false; }) },
+    '-',
+    { t: 'この曲を削除', dng: true, f: async () => { if (await confirmBox('曲を削除', `「${esc(p.title || '')}」を削除しますか？（「戻す」で元に戻せます）`, '削除', true)) commit('pieces', pid, () => null); } },
+  ]);
+}
+function swapOrder(a, b) {
+  let oa = a.order ?? 0, ob = b.order ?? 0; if (oa === ob) ob += 0.5;
+  commitMany([['pieces', a.id, p => p && { ...p, order: ob }], ['pieces', b.id, p => p && { ...p, order: oa }]]);
+}
+function rowMenu(btn, pid, ri) {
+  const p = S().pieces[pid], r = p.rows[ri], n = r.seats.length;
+  openMenu(btn, [
+    { t: '左へ半席ずらす', f: () => pieceTx(pid, OP.rowShift(ri, -1)) },
+    { t: '右へ半席ずらす', f: () => pieceTx(pid, OP.rowShift(ri, 1)) },
+    { t: '中央にそろえる', f: () => pieceTx(pid, OP.rowShift(ri, 0)) },
+    '-',
+    { t: '左端に席を追加', f: () => pieceTx(pid, OP.rowAddSeat(ri, true, rid(6))) },
+    { t: '右端に席を追加', f: () => pieceTx(pid, OP.rowAddSeat(ri, false, rid(6))) },
+    { t: 'この段の席をすべて選ぶ', f: () => { ui.sel = { pid, sids: new Set(r.seats.map(s => s.id)) }; render(); } },
+    '-',
+    { t: '前（上）に段を追加', f: () => pieceTx(pid, OP.rowAdd(ri, false, Array.from({ length: n || 6 }, () => rid(6)))) },
+    { t: '後ろ（下）に段を追加', f: () => pieceTx(pid, OP.rowAdd(ri, true, Array.from({ length: n || 6 }, () => rid(6)))) },
+    { t: 'この段を削除', dng: true, f: async () => { if (!r.seats.some(s => s.m) || await confirmBox('段を削除', `${ri + 1}段目には人が座っています。削除しますか？`, '削除', true)) pieceTx(pid, OP.rowDel(ri)); } },
+  ]);
+}
+async function groupDialog(pid, g) {
+  const isNew = !g.id;
+  const v = await modal(isNew ? '席を囲む' : '囲みを編集', `<label class="fld"><span>名前（囲みの上に出ます。なくてもかまいません）</span><input id="gL" value="${esc(g.label || '')}" placeholder="例：替手分岐、ソロ"></label>
+    <div class="fld"><span>色</span><div class="swatches">${GROUP_COLORS.map(c => `<label style="background:${c}"><input type="radio" name="gc" value="${c}" ${c === (g.color || GROUP_COLORS[0]) ? 'checked' : ''}></label>`).join('')}</div></div>`,
+    [...(isNew ? [] : [{ t: '囲みを消す', v: 'del', dng: true }]), { t: 'キャンセル', v: null }, { t: 'OK', v: 'ok', pri: true }],
+    { focus: '#gL', read: () => ({ label: $('#gL').value.trim(), color: $('input[name=gc]:checked')?.value || GROUP_COLORS[0] }) });
+  if (!v) return;
+  if (v === 'del') return pieceTx(pid, OP.groupDel(g.id));
+  if (isNew) return pieceTx(pid, OP.group({ id: rid(6), seats: g.seats, ...v }));
+  return pieceTx(pid, OP.groupEdit(g.id, v));
+}
+
+/* ---------- 部員 ---------- */
+async function bulkAdd() {
+  const lines = $('#bulk').value.split(/\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return toast('名前を書いてください');
+  const base = memberList().reduce((a, m) => Math.max(a, m.order ?? 0), 0);
+  const list = lines.map((l, i) => {
+    const parts = l.split(/[\s,，、\t　]+/).filter(Boolean);
+    let year = ''; if (parts.length > 1 && /^\d+(期)?$/.test(parts[parts.length - 1])) year = parts.pop().replace('期', '');
+    return ['members', rid(10), () => ({ name: parts.join(' '), year, alias: '', absent: false, order: base + i + 1 })];
+  });
+  await commitMany(list);
+  $('#bulk').value = ''; toast(`${list.length}人を追加しました`);
+}
+async function delMember(mid) {
+  const nm = nameMap(), ps = pieceList().filter(p => seatOfMember(p, mid));
+  if (!await confirmBox('部員を削除', `「${esc(nm[mid].full)}」を削除しますか？${ps.length ? `<br>座っている${ps.length}曲の席は空席になります。` : ''}`, '削除', true)) return;
+  await commitMany([...ps.map(p => ['pieces', p.id, q => { if (!q) return; for (const x of allSeats(q)) if (x.s.m === mid) x.s.m = null; return q; }]), ['members', mid, () => null]]);
+}
+
+/* ---------- コメント ---------- */
+async function needName() { return ME.name || await askName(true); }
+async function sendComment() {
+  const text = ui.draft.trim(); if (!text) return toast('コメントを書いてください');
+  if (!await needName()) return;
+  const one = ui.sel?.pid === ui.act && ui.sel.sids.size === 1 ? [...ui.sel.sids][0] : null;
+  await store.put('comments', rid(12), { piece: ui.act, seat: one && ui.draftSeat ? one : null, text, author: ME.name, at: Date.now(), resolved: false, parent: null });
+  ui.draft = ''; render();
+}
+async function sendReply(id) {
+  const text = ui.replyDraft.trim(); if (!text) return;
+  if (!await needName()) return;
+  const root = S().comments[id];
+  await store.put('comments', rid(12), { piece: root?.piece || ui.act, seat: null, text, author: ME.name, at: Date.now(), resolved: false, parent: id });
+  ui.reply = null; ui.replyDraft = ''; render();
+}
+async function delComment(id) {
+  if (!await confirmBox('コメントを削除', 'このコメントを削除しますか？', '削除', true)) return;
+  const reps = Object.entries(S().comments).filter(([, c]) => c.parent === id).map(([k]) => k);
+  await store.batch([{ op: 'del', coll: 'comments', id }, ...reps.map(k => ({ op: 'del', coll: 'comments', id: k }))]);
+}
+
+/* ---------- 版・控え ---------- */
+const dump = () => ({ format: 'seating-v1', meta: clone(S().meta), members: clone(S().members), pieces: clone(S().pieces), comments: clone(S().comments) });
+async function saveSnap(label, quiet) {
+  const d = dump(); delete d.comments;
+  const v = { label: label || `${new Date().toLocaleString('ja-JP')} の版`, at: Date.now(), author: ME.name || '', data: JSON.stringify(d) };
+  const id = rid(12); await store.put('snapshots', id, v);
+  if (snapCache) snapCache[id] = v;
+  if (!quiet) toast('版を保存しました');
+}
+async function loadData(d, withComments) {
+  const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { ...S().meta, ...d.meta, createdAt: S().meta?.createdAt || Date.now() } }];
+  for (const c of withComments ? COLLS : ['members', 'pieces']) {
+    const cur = S()[c], nx = d[c] || {};
+    for (const id of Object.keys(cur)) if (!nx[id]) ops.push({ op: 'del', coll: c, id });
+    for (const [id, v] of Object.entries(nx)) ops.push({ op: 'put', coll: c, id, v });
+  }
+  await store.batch(ops); UNDO.stack = []; UNDO.redo = [];
+}
+async function restoreSnap(id) {
+  const s = snapCache?.[id]; if (!s) return;
+  if (!await confirmBox('この版に戻す', `「${esc(s.label)}」の状態に戻します。今の状態は「戻す前の自動保存」という版で控えておきます。`, '戻す')) return;
+  await saveSnap('戻す前の自動保存', true);
+  await loadData(JSON.parse(s.data)); toast('版に戻しました'); render();
+}
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function pickFile() { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return res(null); try { const d = JSON.parse(await f.text()); if (d.format !== 'seating-v1') throw 0; res(d); } catch { toast('座席表の JSON ファイルではありません'); res(null); } }; i.click(); }); }
+
+/* 新しい公演を作る（data があれば中身を写す） */
+async function createConcert(kind, meta, data) {
+  const cid = rid(22), fb = fbConf();
+  let st;
+  if (kind === 'F') { if (!fb) return toast('先に Firebase を設定してください'); st = new FireStore({ c: cid, p: fb.p, k: fb.k, e: fb.e || '' }); await st.init(false); }
+  else st = new LocalStore(cid);
+  const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { roles: DEFAULT_ROLES, ...(data?.meta || {}), ...meta, createdAt: Date.now() } }];
+  if (data) for (const c of COLLS) for (const [id, v] of Object.entries(data[c] || {})) ops.push({ op: 'put', coll: c, id, v });
+  try { await st.batch(ops); }
+  catch (e) { return toast(e.code === 'permission-denied' ? 'Firebase のルールで書き込みが止められています。設定の手順を確かめてください' : '作れませんでした：' + (e.code || e.message), 6000); }
+  location.hash = kind === 'F' ? `c=${cid}&p=${encodeURIComponent(fb.p)}&k=${encodeURIComponent(fb.k)}${fb.e ? '&e=' + encodeURIComponent(fb.e) : ''}` : `l=${cid}`;
+}
+
+/* ---------- Firebase の設定 ---------- */
+const RULES = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /concerts/{cid} {
+      allow get, create, update: if cid.size() >= 20;
+      allow list, delete: if false;
+      match /{sub}/{id} {
+        allow read, write: if cid.size() >= 20
+          && sub in ['members', 'pieces', 'comments', 'presence', 'snapshots'];
+      }
+    }
+  }
+}`;
+async function fbSetup() {
+  const fb = fbConf();
+  const body = `<ol class="steps">
+    <li><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase コンソール</a>を開き、Google アカウントでログインして「プロジェクトを作成」を押します（名前は例えば <code>shamisen-seating</code>。Google アナリティクスはオフでかまいません）。</li>
+    <li>左のメニューの「構築」→「Firestore Database」→「データベースの作成」を押します。場所は <b>asia-northeast1（東京）</b>、モードは「本番環境モード」を選びます。</li>
+    <li>Firestore の「ルール」タブを開き、中身をすべて消して下のルールを貼り付け、「公開」を押します。<pre>${esc(RULES)}</pre><button class="btn sm" data-copyrules>ルールをコピー</button></li>
+    <li>左上の歯車 →「プロジェクトの設定」→「マイアプリ」で「&lt;/&gt;（ウェブ）」を押し、アプリを登録します（名前は何でもよく、Hosting は不要）。</li>
+    <li>表示される <code>const firebaseConfig = { … }</code> の部分をすべてコピーして、下に貼り付けます。</li></ol>
+    <label class="fld"><span>firebaseConfig</span><textarea id="fbC" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;…&quot;,&#10;  projectId: &quot;…&quot;,&#10;  …&#10;};">${fb ? esc(`apiKey: "${fb.k}",\nprojectId: "${fb.p}"`) : ''}</textarea></label>
+    <p class="hint">無料（Spark プラン）の範囲で十分に使えます。ここで入れた設定は、この端末に覚えます。共有のリンクにも入るので、ほかの人は設定しなくても使えます。</p>
+    <p id="fbMsg" class="err"></p>`;
+  const v = await modal('共有の設定（Firebase）', body, [...(fb ? [{ t: '設定を消す', v: 'del', dng: true }] : []), { t: 'キャンセル', v: null }, { t: '保存して確かめる', v: 'ok', pri: true }], {
+    wide: true, sticky: true,
+    init: bg => $('[data-copyrules]', bg).onclick = () => copyText(RULES),
+    read: () => {
+      const t = $('#fbC').value, k = /apiKey["']?\s*:\s*["']([^"']+)["']/.exec(t)?.[1], p = /projectId["']?\s*:\s*["']([^"']+)["']/.exec(t)?.[1];
+      if (!k || !p) { $('#fbMsg').textContent = 'apiKey と projectId が見つかりません。firebaseConfig の部分をそのまま貼り付けてください'; return false; }
+      return { k: k.trim(), p: p.trim() };
+    },
+  });
+  if (v === 'del') { if (await confirmBox('設定を消す', 'この端末の Firebase の設定を消します（共有の公演のデータは消えません）。')) { LS.del('seat.fb'); render(); } return; }
+  if (!v) return;
+  toast('Firebase につないでいます…', 8000);
+  try {
+    const st = new FireStore({ c: rid(22), p: v.p, k: v.k, e: fb?.e || '' }); await st.init(false);
+    await Promise.race([F.getDoc(st.ref('meta')), new Promise((_, rj) => setTimeout(() => rj({ code: 'timeout' }), 12000))]);
+    LS.set('seat.fb', { p: v.p, k: v.k, ...(fb?.e ? { e: fb.e } : {}) }); toast('Firebase につながりました。共有の公演を作れます'); render();
+  } catch (e) {
+    console.error(e);
+    const msg = e.code === 'permission-denied' ? 'ルールで止められました。手順3のルールを貼り付けて「公開」したか確かめてください' : e.code === 'timeout' || e.code === 'unavailable' ? 'Firebase につながりませんでした。手順2で Firestore のデータベースを作ったか、ネットの接続を確かめてください' : (e.code || e.message);
+    await modal('つながりませんでした', `<p class="err" style="margin:0">${esc(msg)}</p>`, [{ t: 'OK', v: 1, pri: true }]);
+  }
+}
+
+/* ---------- PDF（印刷） ---------- */
+async function pdfDialog() {
+  const ps = pieceList();
+  const v = await modal('PDF にする', `<label class="fld"><span>1ページに入れる曲の数</span><select id="pdN"><option value="1">1曲</option><option value="2" selected>2曲</option><option value="3">3曲</option><option value="4">4曲</option></select></label>
+    <div class="fld"><span>入れる曲</span>${ps.map((p, i) => `<label><input type="checkbox" class="pdP" value="${p.id}" checked> ${i + 1}.${esc(p.title || '')}</label>`).join('')}</div>
+    <label><input type="checkbox" id="pdPer"> 最後に「個人別の出番」の表を付ける</label>
+    <p class="hint">次に出る印刷の画面で、送信先（プリンター）を「PDF に保存」にしてください。iPhone では、印刷の画面で共有ボタン →「ファイルに保存」です。</p>`,
+    [{ t: 'キャンセル', v: null }, { t: 'PDF を作る', v: 'ok', pri: true }], { read: () => ({ n: +$('#pdN').value, ids: $$('.pdP').filter(c => c.checked).map(c => c.value), per: $('#pdPer').checked }) });
+  if (!v) return;
+  printOut(v.ids, v.n, v.per);
+}
+function printOut(ids, n, per) {
+  const nm = nameMap(), all = pieceList(), m = S().meta, pr = $('#print');
+  const PAGE_W = 720, PAGE_H = 1040; /* A4 の印刷できる範囲（だいたい、96dpi） */
+  const head = `<div class="ph"><span>${esc(m.title || '')}${m.date ? '　' + esc(m.date) : ''}</span><span>座席表</span></div>`;
+  const pages = [];
+  const sel = all.filter(p => ids.includes(p.id));
+  for (let i = 0; i < sel.length; i += n) pages.push(sel.slice(i, i + n));
+  const secH = (PAGE_H - 30) / n - 70;
+  let html = pages.map(pg => `<div class="pp">${head}${pg.map(p => { const L = layoutOf(p); const sc = Math.min(1, PAGE_W / L.w, secH / L.h); return `<div class="psec card">${pieceHeadHTML(p, all.findIndex(x => x.id === p.id), { print: true })}${p.memo ? `<div class="pmeta"><span class="memo">${esc(p.memo)}</span></div>` : ''}<div class="bw" style="height:${Math.ceil(L.h * sc)}px"><div class="board" style="width:${L.w}px;height:${L.h}px;transform:scale(${sc});margin:0 auto;transform-origin:top center">${boardHTML(p, nm, { print: true }).replace(/^<div class="bw"><div class="board"[^>]*>/, '').replace(/<\/div><\/div>$/, '')}</div></div></div>`; }).join('')}</div>`).join('');
+  if (per) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">個人別の出番</h3>${personTable(nm, true)}</div>`;
+  pr.innerHTML = html;
+  setTimeout(() => { print(); }, 80);
+}
+
+/* ---------- 操作（クリック） ---------- */
+function setSel(pid, sid, add) {
+  if (add && ui.sel?.pid === pid) { const s = new Set(ui.sel.sids); s.has(sid) ? s.delete(sid) : s.add(sid); ui.sel = s.size ? { pid, sids: s } : null; }
+  else ui.sel = ui.sel?.pid === pid && ui.sel.sids.size === 1 && ui.sel.sids.has(sid) ? null : { pid, sids: new Set([sid]) };
+}
+const selList = () => ui.sel ? [...ui.sel.sids] : [];
+let skipClick = false;
+
+app.addEventListener('click', async e => {
+  if (skipClick) { skipClick = false; return; }
+  const card = e.target.closest('[data-card]'); if (card && ui.act !== card.dataset.card) { ui.act = card.dataset.card; ui.reply = null; render(); }
+  const seat = e.target.closest('[data-seat]');
+  const a = e.target.closest('[data-act]');
+  if (seat && !a) {
+    const pid = seat.dataset.p, sid = seat.dataset.seat;
+    if (ui.pick) { const mid = ui.pick; ui.pick = null; await pieceTx(pid, OP.place(sid, mid)); render(); return; }
+    setSel(pid, sid, ui.multi || e.shiftKey || e.metaKey || e.ctrlKey); render(); return;
+  }
+  if (!a) { if (e.target.closest('.board') && ui.sel && !ui.multi) { ui.sel = null; render(); } return; }
+  const d = a.dataset, v = d.v;
+  switch (d.act) {
+    case 'tab': ui.tab = v; LS.set('seat.tab', v); ui.sel = null; ui.pick = null; scrollTo(0, 0); render(); break;
+    case 'side': ui.side = v; ui.sideMin = false; render(); break;
+    case 'sideMin': ui.sideMin = !ui.sideMin; render(); break;
+    case 'undo': undoRedo(true); break;
+    case 'redo': undoRedo(false); break;
+    case 'fit': ui.fit = !ui.fit; render(); break;
+    case 'pdf': pdfDialog(); break;
+    case 'pdfPerson': { const nm = nameMap(), m = S().meta; $('#print').innerHTML = `<div class="pp"><div class="ph"><span>${esc(m.title || '')}</span><span>個人別の出番</span></div>${personTable(nm, true)}</div>`; setTimeout(print, 80); break; }
+    case 'addPiece': pieceDialog(); break;
+    case 'pieceMenu': pieceMenu(a, d.p); break;
+    case 'rowMenu': rowMenu(a, d.p, +d.r); break;
+    case 'rowAddEnd': { const p = S().pieces[d.p], n = p.rows.length ? p.rows[p.rows.length - 1].seats.length : 8; pieceTx(d.p, OP.rowAdd(p.rows.length - 1, true, Array.from({ length: n || 8 }, () => rid(6)))); break; }
+    case 'diff': ui.diff[d.p] = !ui.diff[d.p]; render(); break;
+    case 'comments': ui.act = d.p; ui.side = 'comments'; ui.sideMin = false; render(); break;
+    case 'pick': ui.pick = v && ui.pick !== v ? v : null; ui.sel = null; render(); break;
+    case 'desel': ui.sel = null; ui.multi = false; render(); break;
+    case 'multi': ui.multi = !ui.multi; render(); break;
+    case 'role': pieceTx(ui.sel.pid, OP.role(selList(), v || null)); break;
+    case 'star': { const p = S().pieces[ui.sel.pid], on = !selList().every(s => findSeat(p, s)?.s.star); pieceTx(ui.sel.pid, OP.star(selList(), on)); break; }
+    case 'label': { const sid = selList()[0], t = findSeat(S().pieces[ui.sel.pid], sid); const pid = ui.sel.pid; const s = await promptBox('ラベル', '席の上に出す文字（例：中ソロ、イントロ。空にすると消えます）', t?.s.label || ''); if (s != null) pieceTx(pid, OP.label(sid, s.trim())); break; }
+    case 'group': groupDialog(ui.sel.pid, { seats: selList() }); break;
+    case 'groupEdit': { const g = (S().pieces[d.p].groups || []).find(g => g.id === d.g); if (g) groupDialog(d.p, g); break; }
+    case 'clear': pieceTx(ui.sel.pid, OP.clear(selList())); break;
+    case 'ins': { const nid = rid(6); await pieceTx(ui.sel.pid, OP.insert(selList()[0], +v, nid)); ui.sel = { pid: ui.sel.pid, sids: new Set([nid]) }; render(); break; }
+    case 'delSeat': { const p = S().pieces[ui.sel.pid], pid = ui.sel.pid, ids = selList(); if (ids.some(s => findSeat(p, s)?.s.m) && !await confirmBox('席を削除', '人が座っている席があります。削除しますか？', '削除', true)) break; await pieceTx(pid, OP.remove(ids)); ui.sel = null; render(); break; }
+    case 'selSeat': ui.act = d.p; ui.sel = { pid: d.p, sids: new Set([d.s]) }; render(); setTimeout(() => $(`[data-seat="${d.s}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); break;
+    case 'cSend': sendComment(); break;
+    case 'cReply': ui.reply = v || null; ui.replyDraft = ''; render(); setTimeout(() => $('[data-fk="reply"]')?.focus(), 30); break;
+    case 'cReplySend': sendReply(v); break;
+    case 'cRes': { const c = S().comments[v]; if (c) store.patch('comments', v, { resolved: !c.resolved }); break; }
+    case 'cDel': delComment(v); break;
+    case 'showRes': ui.showRes = !ui.showRes; render(); break;
+    case 'bulkAdd': bulkAdd(); break;
+    case 'delMember': delMember(v); break;
+    case 'snapSave': saveSnap($('#snapLabel').value.trim()).then(render); break;
+    case 'snapRestore': restoreSnap(v); break;
+    case 'snapDel': if (await confirmBox('版を削除', 'この版を削除しますか？', '削除', true)) { await store.del('snapshots', v); delete snapCache[v]; render(); } break;
+    case 'roleAdd': commit('meta', 'main', m => ({ ...m, roles: [...roles(), { id: rid(5), name: '新しいパート', color: ROLE_SWATCH[roles().length % ROLE_SWATCH.length] }] })); break;
+    case 'roleDel': { const r = roles()[+v]; const used = pieceList().some(p => allSeats(p).some(x => x.s.r === r.id)); if (used && !await confirmBox('パートを削除', `「${esc(r.name)}」の席は色なしになります。削除しますか？`, '削除', true)) break; commit('meta', 'main', m => ({ ...m, roles: roles().filter((_, i) => i !== +v) })); break; }
+    case 'roleUp': { const i = +v; commit('meta', 'main', m => { const rs = [...roles()];[rs[i - 1], rs[i]] = [rs[i], rs[i - 1]]; return { ...m, roles: rs }; }); break; }
+    case 'copyShare': copyText(shareURL()); break;
+    case 'toShared': if (!fbConf()) { await fbSetup(); if (!fbConf()) break; } if (await confirmBox('共有する', 'この公演を Firebase に写して、共有の公演を作ります（この端末の公演も残ります）。', '共有する')) createConcert('F', {}, dump()); break;
+    case 'name': askName(true); break;
+    case 'export': download(`${S().meta.title || '座席表'}.json`, JSON.stringify(dump(), null, 1)); break;
+    case 'import': { const dd = await pickFile(); if (dd && await confirmBox('読み込む', '今の公演の中身を、ファイルの中身で置き換えます。今の状態は版として控えておきます。', '置き換える')) { await saveSnap('読み込む前の自動保存', true); await loadData(dd, true); toast('読み込みました'); } break; }
+    case 'dupConcert': { const t = await promptBox('公演を複製', '新しい公演の名前', (S().meta.title || '') + '（コピー）'); if (t != null) { const dd = dump(); dd.comments = {}; createConcert(store.kind === 'F' && fbConf() ? 'F' : 'L', { title: t.trim(), date: '' }, dd); } break; }
+    /* ホーム */
+    case 'create': { const t = $('#nTitle').value.trim(); if (!t) { toast('公演名を入れてください'); $('#nTitle').focus(); break; } createConcert($('#nKind').value, { title: t, date: $('#nDate').value }); break; }
+    case 'importNew': { const dd = await pickFile(); if (dd) createConcert(fbConf() ? (await modal('保存先', '<p style="margin:0">どこに作りますか？</p>', [{ t: 'この端末だけ', v: 'L' }, { t: '共有', v: 'F', pri: true }])) || 'L' : 'L', {}, dd); break; }
+    case 'openRecent': { const r = LS.get('seat.recent', [])[+v]; if (!r) break; location.hash = r.kind === 'F' ? `c=${r.cid}&p=${encodeURIComponent(r.p)}&k=${encodeURIComponent(r.k)}${r.e ? '&e=' + encodeURIComponent(r.e) : ''}` : `l=${r.cid}`; break; }
+    case 'forget': { e.stopPropagation(); const l = LS.get('seat.recent', []), r = l[+v]; if (r?.kind === 'L' && !await confirmBox('一覧から外す', 'この端末だけに保存した公演です。一覧から外すと開けなくなり、データも消えます。', '消す', true)) break; if (r?.kind === 'L') LS.del('seat.L.' + r.cid); l.splice(+v, 1); LS.set('seat.recent', l); render(); break; }
+    case 'fbSetup': fbSetup(); break;
+  }
+});
+
+/* 入力欄 */
+app.addEventListener('input', e => {
+  const t = e.target, k = t.dataset.input; if (!k) return;
+  if (k === 'draftSeat') ui.draftSeat = t.checked; else ui[k] = t.value;
+  if (k === 'search') render();
+});
+app.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.bind) { const k = t.dataset.bind, mid = t.dataset.m, val = t.type === 'checkbox' ? t.checked : t.value.trim(); commit('members', mid, m => m && m[k] !== val ? { ...m, [k]: val } : undefined); }
+  else if (t.dataset.bindmeta) { const k = t.dataset.bindmeta, val = t.value.trim(); commit('meta', 'main', m => m && m[k] !== val ? { ...m, [k]: val } : undefined); }
+  else if (t.dataset.role != null) { const i = +t.dataset.role, k = t.dataset.rk, val = t.value; commit('meta', 'main', m => { const rs = clone(roles()); if (!rs[i] || rs[i][k] === val) return; rs[i][k] = val; return { ...m, roles: rs }; }); }
+});
+
+/* キーボード */
+document.addEventListener('keydown', e => {
+  if (ui.view !== 'concert' || $('.modal-bg')) return;
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undoRedo(!e.shiftKey); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); undoRedo(false); return; }
+  if (typing) return;
+  if (e.key === 'Escape') { ui.sel = null; ui.pick = null; ui.multi = false; $('#menu').hidden = true; render(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && ui.sel) { e.preventDefault(); pieceTx(ui.sel.pid, OP.clear(selList())); }
+});
+
+/* ---------- ドラッグ（マウスでも指でも） ---------- */
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-drag]'); if (!el || e.button > 0 || !app.contains(el)) return;
+  drag = { el, kind: el.dataset.drag, mid: el.dataset.m, sid: el.dataset.seat, pid: el.dataset.p, x: e.clientX, y: e.clientY, started: false, id: e.pointerId, target: null };
+});
+document.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.started) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    drag.started = true;
+    const g = drag.el.cloneNode(true); g.classList.add('ghost'); g.classList.remove('sel', 'drop', 'placed');
+    const r = drag.el.getBoundingClientRect(); g.style.width = r.width + 'px'; g.style.height = r.height + 'px'; g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+    if (drag.kind === 'seat') g.style.position = 'fixed';
+    document.body.append(g); drag.ghost = g; drag.el.style.opacity = .35;
+    scrollLoop();
+  }
+  e.preventDefault();
+  drag.cx = e.clientX; drag.cy = e.clientY;
+  drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const t = under?.closest('[data-seat]') || (drag.kind === 'seat' ? under?.closest('[data-dropzone]') : null);
+  if (t !== drag.target) { drag.target?.classList.remove('drop'); drag.target = t; t?.classList.add('drop'); }
+}, { passive: false });
+function endDrag(drop) {
+  const d = drag; drag = null; if (!d) return;
+  if (!d.started) return;
+  skipClick = true; setTimeout(() => skipClick = false, 50);
+  d.ghost.remove(); d.el.style.opacity = ''; d.target?.classList.remove('drop');
+  const t = d.target;
+  if (drop && t) {
+    if (t.dataset.seat) { if (t.dataset.seat !== d.sid) pieceTx(t.dataset.p, OP.place(t.dataset.seat, d.mid)); ui.act = t.dataset.p; }
+    else if (t.dataset.dropzone === 'roster' && d.kind === 'seat') pieceTx(d.pid, OP.clear([d.sid]));
+  }
+  render();
+}
+document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endDrag(true); });
+document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(false); });
+function scrollLoop() {
+  if (!drag?.started) return;
+  const y = drag.cy ?? 0, edge = 50;
+  if (y && y < edge + (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topH')) || 50)) scrollBy(0, -12);
+  else if (y > innerHeight - edge) scrollBy(0, 12);
+  requestAnimationFrame(scrollLoop);
+}
+
+/* 画面をスクロールしたら、見えている曲を対象にする */
+let scT = 0;
+addEventListener('scroll', () => {
+  clearTimeout(scT); scT = setTimeout(() => {
+    if (ui.view !== 'concert' || ui.tab !== 'board' || drag) return;
+    const cards = $$('[data-card]'); if (!cards.length) return;
+    const line = innerHeight * 0.3; let best = null, bd = 1e9;
+    for (const c of cards) { const r = c.getBoundingClientRect(); const dd = r.top <= line && r.bottom >= line ? 0 : Math.min(Math.abs(r.top - line), Math.abs(r.bottom - line)); if (dd < bd) { bd = dd; best = c.dataset.card; } }
+    if (best && best !== ui.act) { ui.act = best; ui.reply = null; render(); }
+  }, 180);
+}, { passive: true });
+
+boot();

@@ -1,0 +1,16 @@
+rules_version = '2';
+// 座席表アプリ用の Firestore のルール。
+// 公演ごとの長いランダムな ID（共有リンクに入っている）を知っている人だけが読み書きできます。
+// 公演の一覧を取ることはできないので、リンクを知らない人には見つけられません。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /concerts/{cid} {
+      allow get, create, update: if cid.size() >= 20;
+      allow list, delete: if false;
+      match /{sub}/{id} {
+        allow read, write: if cid.size() >= 20
+          && sub in ['members', 'pieces', 'comments', 'presence', 'snapshots'];
+      }
+    }
+  }
+}

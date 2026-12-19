@@ -13,6 +13,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  /* 座席表メーカー（seating/）は別のアプリ。いつもネットから読む（三味線譜エディタの保存分を上書きしないように） */
+  if (url.origin === location.origin && url.pathname.startsWith(new URL('./seating/', self.registration.scope).pathname)) return;
   /* ページ本体：ネットにつながっていれば最新、なければ保存しておいたもの */
   /* （説明書の PDF などページ以外のファイルを開いたときは、下の「同じサイトのファイル」として扱う） */
   if (req.mode === 'navigate' && url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname)) {

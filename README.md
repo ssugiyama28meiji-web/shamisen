@@ -30,6 +30,11 @@
 - 三味線だけの演奏がいちばん正確です。歌や他の楽器が入っていると、余計な音を拾います。
 - YouTube などの動画サイトの URL には対応していません。自分で録音・録画したファイルを使ってください。
 
+## 座席表メーカー
+
+定期演奏会の曲ごとの座席表を作るアプリも入っています：**https://ssugiyama28meiji-web.github.io/shamisen/seating/**
+複数人で同時に編集したり、コメントを付けたりできます。くわしくは [`seating/README.md`](seating/README.md) を見てください。
+
 ## ファイル構成
 
 | ファイル | 役目 |
@@ -41,6 +46,7 @@
 | `icons/` | アイコン |
 | `bp/` | 音声から譜面を作る AI（Basic Pitch とそのモデル。`bp/LICENSE` を参照） |
 | `src/index.html` | アプリの元のファイル（ここを直す） |
+| `seating/` | 座席表メーカー（別のアプリ。`seating/README.md` を参照） |
 | `tools/build.py` | `src/index.html` から公開用の `index.html` と `sw.js` を作る |
 
 ## 更新のしかた
