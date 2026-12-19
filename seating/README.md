@@ -4,7 +4,7 @@
 
 ## できること
 
-- 部員の登録（期と名前を分けた入力表。同じ名字は「小林(12)」「山崎(琴)」のように自動で区別）
+- 部員の登録（期と名前を分けた入力表。フルネームで入れても自動で名字だけにする。同じ名字は期で「小林(12)」、期も同じなら下の名前の頭の字で「山崎(琴)」のように自動で区別）
 - Google スプレッドシート（URL）・Excel / CSV ファイル・セルの貼り付けから部員を取り込み（すでにいる人は重ねない。もう一度取り込めば増えた人だけ追加）
 - 曲ごとの座席表（段ごとの席の数、半席ずらし、本手・替手などの色分け、★＝着席の基準となる人、席の上のラベル、席の囲み）
 - ドラッグ＆ドロップ（マウス・指）か、名前→席の順に押して座らせる
@@ -32,6 +32,7 @@
 | `index.html` / `style.css` / `app.js` | アプリ本体（ビルドはいりません。直せばそのまま反映されます） |
 | `firebase.js` | Firebase の SDK（app と firestore だけをまとめたもの。Apache License 2.0） |
 | `xlsx.core.min.js` | Excel を読む SheetJS 0.18.5（Apache License 2.0。取り込むときだけ読み込む） |
+| `namesplit.js` | フルネームを名字と下の名前に分ける（[NameDivider](https://github.com/rskmoi/namedivider-python) の BasicNameDivider を移したもの。MIT License） |
 | `firestore.rules` | Firestore に貼り付けるルール（アプリの設定画面にも同じものが出ます） |
 
 ### firebase.js の作り方

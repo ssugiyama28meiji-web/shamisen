@@ -4,13 +4,15 @@
 
    データの形（公演 1 つぶん）
      meta                  { title, date, roles:[{id,name,color}], createdAt }
-     members/{id}          { name, year, alias, absent, order }
+     members/{id}          { name（名字）, given（下の名前）, year, alias, absent, order }
      pieces/{id}           { order, title, tuning, memo, rows:[{off, seats:[{id, m, r, star, label}]}], groups:[{id, seats:[席id], label, color}] }
      comments/{id}         { piece, seat, text, author, at, resolved, parent }
      snapshots/{id}        { label, at, author, data }   （版。data は JSON の文字列）
      presence/{id}         { name, at }                  （今開いている人。共有のときだけ）
    曲の座席は 1 つのドキュメントにまとめ、変更はトランザクション（読んで→直して→書く）で行うので、
    同時に同じ曲を直しても、どちらかの変更が消えることはない。 */
+
+import { splitName } from './namesplit.js';
 
 /* ---------- 小さな道具 ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -179,11 +181,25 @@ const roles = () => (S().meta?.roles?.length ? S().meta.roles : DEFAULT_ROLES);
 const roleOf = id => roles().find(r => r.id === id) || null;
 const pieceList = () => Object.entries(S().pieces).map(([id, p]) => ({ ...p, id })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 const memberList = () => Object.entries(S().members).map(([id, m]) => ({ ...m, id })).sort((a, b) => yearNum(a.year) - yearNum(b.year) || (a.order ?? 0) - (b.order ?? 0) || String(a.name).localeCompare(String(b.name), 'ja'));
+/* 表示する名前。同じ名字の人は期で、期も同じなら下の名前の頭の字で区別する（小林(12)・山崎(琴)）。「区別」を入れた人はそれを使う */
 function nameMap() {
-  const ms = memberList(), cnt = {};
-  for (const m of ms) cnt[m.name] = (cnt[m.name] || 0) + 1;
+  const ms = memberList(), by = {};
+  for (const m of ms) (by[m.name] ||= []).push(m);
   const o = {};
-  for (const m of ms) { const s = m.alias ? m.alias : cnt[m.name] > 1 ? (m.year ?? '') : ''; o[m.id] = { n: m.name || '（名前なし）', s: String(s || ''), full: (m.name || '') + (s ? `(${s})` : '') }; }
+  for (const m of ms) {
+    const same = by[m.name]; let s = '';
+    if (m.alias) s = m.alias;
+    else if (same.length > 1) {
+      const sy = same.filter(x => String(x.year ?? '') === String(m.year ?? ''));
+      if (sy.length === 1 && m.year) s = m.year;
+      else if (m.given) {
+        const gs = Array.from(m.given), head = (x, k) => Array.from(x.given || '').slice(0, k).join('');
+        let k = 1; while (k < gs.length && sy.some(x => x.id !== m.id && head(x, k) === gs.slice(0, k).join(''))) k++;
+        s = gs.slice(0, k).join('');
+      } else s = m.year ?? '';
+    }
+    o[m.id] = { n: m.name || '（名前なし）', s: String(s || ''), full: (m.name || '') + (s ? `(${s})` : '') };
+  }
   return o;
 }
 const allSeats = p => (p?.rows || []).flatMap((r, ri) => (r.seats || []).map((s, ci) => ({ s, ri, ci })));
@@ -539,14 +555,15 @@ function membersHTML() {
   const cnt = {}; for (const p of ps) for (const m of new Set(allSeats(p).map(x => x.s.m).filter(Boolean))) cnt[m] = (cnt[m] || 0) + 1;
   return `<div class="page">
   <div class="panel"><h2>部員を追加</h2>
-    <p class="hint" style="margin-top:0">期と名前を入れて「追加する」を押します。最後の行に名前を入れると下に行が増え、期は上の行と同じものが入ります。同じ名字の人は自動で「小林(12)」のように期を付けて区別し、期も同じときは「区別」に「琴」などを入れると「山崎(琴)」になります。</p>
+    <p class="hint" style="margin-top:0">期と名前を入れて「追加する」を押します。最後の行に名前を入れると下に行が増え、期は上の行と同じものが入ります。フルネームで入れても、自動で名字だけにします（下の名前は一覧に残ります）。同じ名字の人は「小林(12)」のように期で、期も同じなら「山崎(琴)」のように下の名前の頭の字で区別します。「区別」に入れた字があればそれを使います。</p>
     <div class="addgrid" id="addgrid"><span class="ah">期</span><span class="ah">名前</span><span class="ah">区別</span><span></span>${ui.addRows.map(addRowHTML).join('')}</div>
     <p style="margin-bottom:0"><button class="btn pri" data-act="addRows">追加する</button> <button class="btn" data-act="arMore">＋ 行を増やす</button></p></div>
   ${importPanelHTML()}
   <div class="panel"><h2>部員の一覧（${ms.length}人）</h2>
-    ${ms.length ? `<div class="tbw" data-ks="mt"><table class="tb"><thead><tr><th>期</th><th>名前</th><th>区別</th><th>表示</th><th>不参加</th><th>出る曲</th><th></th></tr></thead><tbody>
+    ${ms.length ? `<div class="tbw" data-ks="mt"><table class="tb"><thead><tr><th>期</th><th>名字</th><th>下の名前</th><th>区別</th><th>表示</th><th>不参加</th><th>出る曲</th><th></th></tr></thead><tbody>
     ${ms.map(m => `<tr class="${m.absent ? 'abs' : ''}"><td><input class="tin" data-defer data-bind="year" data-m="${m.id}" value="${esc(m.year ?? '')}" style="width:58px" inputmode="numeric"></td>
-      <td><input class="tin" data-defer data-bind="name" data-m="${m.id}" value="${esc(m.name)}" style="min-width:90px"></td>
+      <td><input class="tin" data-defer data-bind="name" data-m="${m.id}" value="${esc(m.name)}" style="min-width:80px"></td>
+      <td><input class="tin" data-defer data-bind="given" data-m="${m.id}" value="${esc(m.given ?? '')}" style="min-width:70px" placeholder="—"></td>
       <td><input class="tin" data-defer data-bind="alias" data-m="${m.id}" value="${esc(m.alias ?? '')}" style="width:70px" placeholder="—"></td>
       <td>${esc(nm[m.id].full)}</td>
       <td><input type="checkbox" data-bind="absent" data-m="${m.id}" ${m.absent ? 'checked' : ''}></td>
@@ -736,16 +753,18 @@ function addRowDOM(y = '') {
   return i;
 }
 async function addRows() {
-  const rows = ui.addRows.map(r => ({ n: normName(r.n), y: normYear(r.y), a: normName(r.a) })).filter(r => r.n);
+  const known = new Set(memberList().map(m => m.name));
+  const rows = ui.addRows.map(r => ({ ...splitName(r.n, known), y: normYear(r.y), a: normName(r.a) })).filter(r => r.n);
   if (!rows.length) return toast('名前を入れてください');
   await addMembers(rows);
+  const cv = rows.filter(r => r.g);
   ui.addRows = [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }];
   if (document.activeElement && app.contains(document.activeElement)) document.activeElement.blur();
-  render(); toast(`${rows.length}人を追加しました`);
+  render(); toast(`${rows.length}人を追加しました${cv.length ? `。フルネームは名字だけにしました（${cv.slice(0, 3).map(r => `${r.n} ${r.g}→${r.n}`).join('、')}${cv.length > 3 ? ' ほか' : ''}）` : ''}`, cv.length ? 6000 : 2600);
 }
 function addMembers(rows) {
   const base = memberList().reduce((a, m) => Math.max(a, m.order ?? 0), 0);
-  return commitMany(rows.map((r, i) => ['members', rid(10), () => ({ name: r.n, year: r.y, alias: r.a || '', absent: false, order: base + i + 1 })]));
+  return commitMany(rows.map((r, i) => ['members', rid(10), () => ({ name: r.n, given: r.g || '', year: r.y, alias: r.a || '', absent: false, order: base + i + 1 })]));
 }
 
 /* ---------- スプレッドシート・Excel から取り込む ---------- */
@@ -833,45 +852,55 @@ async function gsImport() {
   if (ok) commit('meta', 'main', m => m && { ...m, sheetUrl: url, sheetAt: Date.now(), sheetBy: ME.name || '' }, false);
 }
 function detectCols(rows) {
-  const N1 = /名前|氏名|なまえ|^name$/i, N2 = /名字|苗字|^姓$|^せい$/i, Y = /期|学年|^year$/i, A = /区別|呼び名|表示名|^alias$/i;
+  const N1 = /名前|氏名|なまえ|^name$/i, N2 = /名字|苗字|^姓$|^せい$/i, Y = /期|学年|^year$/i, A = /区別|呼び名|表示名|^alias$/i, G = /^名$|下の名前|^めい$|^given/i;
   for (let r = 0; r < Math.min(10, rows.length); r++) {
     const c = rows[r].map(normName);
-    let n = c.findIndex(x => N1.test(x)); if (n < 0) n = c.findIndex(x => N2.test(x));
-    if (n >= 0) return { hdr: r, n, y: c.findIndex(x => Y.test(x)), a: c.findIndex(x => A.test(x)) };
+    let n = c.findIndex(x => N2.test(x)), g = -1;
+    if (n >= 0) g = c.findIndex(x => G.test(x)); else n = c.findIndex(x => N1.test(x) && !G.test(x));
+    if (n >= 0) return { hdr: r, n, g, y: c.findIndex(x => Y.test(x)), a: c.findIndex(x => A.test(x)) };
   }
   const nc = Math.max(0, ...rows.map(r => r.length)), body = rows.slice(0, 50);
   const ratio = (ci, f) => { const v = body.map(r => normName(r[ci])).filter(Boolean); return v.length ? v.filter(f).length / v.length : 0; };
   let y = -1, n = -1;
   for (let ci = 0; ci < nc; ci++) if (y < 0 && ratio(ci, v => /^\d{1,3}期?$/.test(v)) > 0.6) y = ci;
   for (let ci = 0; ci < nc; ci++) if (n < 0 && ci !== y && ratio(ci, v => !/^[\d.\-\/:]+$/.test(v)) > 0.6) n = ci;
-  return { hdr: -1, n, y, a: -1 };
+  return { hdr: -1, n, g: -1, y, a: -1 };
 }
 /* 取り込む前の確認。取り込んだら true */
 async function openImport(sheets, source) {
   let si = 0, cfg = detectCols(sheets[0].rows), del = false;
   const colName = (ci) => { const s = sheets[si], h = cfg.hdr >= 0 ? normName(s.rows[cfg.hdr]?.[ci]) : ''; return `${String.fromCharCode(65 + (ci % 26))}${ci >= 26 ? Math.floor(ci / 26) : ''}列${h ? '「' + h + '」' : ''}`; };
   const plan = () => {
-    const s = sheets[si], data = s.rows.slice(cfg.hdr + 1).map(r => ({ n: cfg.n >= 0 ? normName(r[cfg.n]) : '', y: cfg.y >= 0 ? normYear(r[cfg.y]) : '', a: cfg.a >= 0 ? normName(r[cfg.a]) : '' })).filter(r => r.n);
-    const key = (n, y) => normName(n) + '|' + normYear(y), pool = {}, used = {};
+    const known = new Set(memberList().map(m => m.name));
+    const s = sheets[si], data = s.rows.slice(cfg.hdr + 1).map(r => {
+      const raw = cfg.n >= 0 ? normName(r[cfg.n]) : '', gi = cfg.g >= 0 ? normName(r[cfg.g]) : '';
+      /* 下の名前の列があればそれを使い、なければフルネームを名字と下の名前に分ける */
+      const sp = cfg.g >= 0 ? { n: raw.split(' ')[0], g: gi || raw.split(' ').slice(1).join(' ') } : splitName(raw, known);
+      return { n: sp.n, g: sp.g, y: cfg.y >= 0 ? normYear(r[cfg.y]) : '', a: cfg.a >= 0 ? normName(r[cfg.a]) : '' };
+    }).filter(r => r.n);
+    const key = (n, y) => normName(n) + '|' + normYear(y), pool = {};
     for (const m of memberList()) (pool[key(m.name, m.year)] ||= []).push(m);
-    const adds = [], alias = [], seen = new Set();
+    const adds = [], alias = [], givens = [], seen = new Set();
     for (const r of data) {
-      const k = key(r.n, r.y), i = used[k] || 0, m = pool[k]?.[i];
-      if (m) { used[k] = i + 1; seen.add(m.id); r.st = 'same'; if (r.a && !m.alias) alias.push([m.id, r.a]); }
+      /* 期と名字が同じ人のうち、下の名前が同じ人、なければ下の名前が分からない人を同じ人とみなす */
+      const cands = (pool[key(r.n, r.y)] || []).filter(m => !seen.has(m.id));
+      const m = (r.g && cands.find(x => x.given === r.g)) || cands.find(x => !x.given || !r.g);
+      if (m) { seen.add(m.id); r.st = 'same'; if (r.a && !m.alias) alias.push([m.id, r.a]); if (r.g && !m.given) givens.push([m.id, r.g]); }
       else { r.st = 'new'; adds.push(r); }
     }
     const gone = memberList().filter(m => !seen.has(m.id));
-    return { data, adds, alias, gone };
+    return { data, adds, alias, givens, gone };
   };
   const nm = nameMap();
   const bodyHTML = () => {
     const s = sheets[si], nc = Math.max(0, ...s.rows.map(r => r.length)), P = plan();
     const opt = (sel, none) => `${none ? `<option value="-1" ${sel < 0 ? 'selected' : ''}>なし</option>` : ''}${Array.from({ length: nc }, (_, ci) => `<option value="${ci}" ${ci === sel ? 'selected' : ''}>${esc(colName(ci))}</option>`).join('')}`;
     return `${sheets.length > 1 ? `<label class="fld"><span>シート</span><select id="imS">${sheets.map((x, i) => `<option value="${i}" ${i === si ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
-      <div class="row2"><label class="fld"><span>期の列</span><select id="imY">${opt(cfg.y, true)}</select></label><label class="fld"><span>名前の列</span><select id="imN">${opt(cfg.n, false)}</select></label><label class="fld"><span>区別の列</span><select id="imA">${opt(cfg.a, true)}</select></label></div>
+      <div class="row2"><label class="fld"><span>期の列</span><select id="imY">${opt(cfg.y, true)}</select></label><label class="fld"><span>名前（名字）の列</span><select id="imN">${opt(cfg.n, false)}</select></label><label class="fld"><span>下の名前の列</span><select id="imG">${opt(cfg.g, true)}</select></label><label class="fld"><span>区別の列</span><select id="imA">${opt(cfg.a, true)}</select></label></div>
+      ${cfg.g < 0 ? '<p class="hint" style="margin:0 0 6px">フルネームは自動で名字と下の名前（灰色）に分けます。違っていたら、取り込んだあとに部員の一覧で直せます。</p>' : ''}
       <label class="fld"><span>見出しの行</span><select id="imH"><option value="-1" ${cfg.hdr < 0 ? 'selected' : ''}>なし（1行目から部員）</option>${s.rows.slice(0, 10).map((r, i) => `<option value="${i}" ${i === cfg.hdr ? 'selected' : ''}>${i + 1}行目：${esc(r.filter(Boolean).slice(0, 4).join('・').slice(0, 30))}</option>`).join('')}</select></label>
       ${cfg.n < 0 ? '<p class="err">名前の列を選んでください。</p>' : `<p style="margin:4px 0 8px"><b>新しく追加：${P.adds.length}人</b>　<span class="hint">すでにいる：${P.data.length - P.adds.length}人${P.alias.length ? `（うち区別を入れる：${P.alias.length}人）` : ''}</span></p>
-      <div class="tbw" style="max-height:38vh"><table class="tb"><thead><tr><th>期</th><th>名前</th><th>区別</th><th></th></tr></thead><tbody>${P.data.slice(0, 200).map(r => `<tr${r.st === 'same' ? ' class="abs"' : ''}><td>${esc(r.y)}</td><td>${esc(r.n)}</td><td>${esc(r.a)}</td><td>${r.st === 'new' ? '<span class="badge sh">追加</span>' : '<span class="badge">すでにいる</span>'}</td></tr>`).join('')}</tbody></table></div>
+      <div class="tbw" style="max-height:38vh"><table class="tb"><thead><tr><th>期</th><th>名字 <span class="hint">下の名前</span></th><th>区別</th><th></th></tr></thead><tbody>${P.data.slice(0, 200).map(r => `<tr${r.st === 'same' ? ' class="abs"' : ''}><td>${esc(r.y)}</td><td><b>${esc(r.n)}</b>${r.g ? ` <span class="hint">${esc(r.g)}</span>` : ''}</td><td>${esc(r.a)}</td><td>${r.st === 'new' ? '<span class="badge sh">追加</span>' : '<span class="badge">すでにいる</span>'}</td></tr>`).join('')}</tbody></table></div>
       ${P.gone.length ? `<label style="display:block;margin-top:10px;font-size:14px"><input type="checkbox" id="imDel" ${del ? 'checked' : ''}> 表にいない部員（${P.gone.length}人：${P.gone.slice(0, 8).map(m => esc(nm[m.id].full)).join('、')}${P.gone.length > 8 ? ' ほか' : ''}）を削除する<br><span class="hint">座っている席は空席になります。</span></label>` : ''}`}`;
   };
   const v = await modal(`取り込む（${source}）`, `<div id="imBody">${bodyHTML()}</div>`, [{ t: 'キャンセル', v: null }, { t: '取り込む', v: 'ok', pri: true }], {
@@ -879,7 +908,7 @@ async function openImport(sheets, source) {
     init: bg => bg.addEventListener('change', e => {
       const t = e.target;
       if (t.id === 'imS') { si = +t.value; cfg = detectCols(sheets[si].rows); }
-      else if (t.id === 'imY') cfg.y = +t.value; else if (t.id === 'imN') cfg.n = +t.value; else if (t.id === 'imA') cfg.a = +t.value;
+      else if (t.id === 'imY') cfg.y = +t.value; else if (t.id === 'imN') cfg.n = +t.value; else if (t.id === 'imA') cfg.a = +t.value; else if (t.id === 'imG') cfg.g = +t.value;
       else if (t.id === 'imH') cfg.hdr = +t.value; else if (t.id === 'imDel') { del = t.checked; return; }
       $('#imBody', bg).innerHTML = bodyHTML();
     }),
@@ -888,8 +917,9 @@ async function openImport(sheets, source) {
   if (!v) return false;
   const ops = [];
   const base = memberList().reduce((a, m) => Math.max(a, m.order ?? 0), 0);
-  v.adds.forEach((r, i) => ops.push(['members', rid(10), () => ({ name: r.n, year: r.y, alias: r.a || '', absent: false, order: base + i + 1 })]));
+  v.adds.forEach((r, i) => ops.push(['members', rid(10), () => ({ name: r.n, given: r.g || '', year: r.y, alias: r.a || '', absent: false, order: base + i + 1 })]));
   for (const [id, a] of v.alias) ops.push(['members', id, m => m && !m.alias ? { ...m, alias: a } : undefined]);
+  for (const [id, g] of v.givens) ops.push(['members', id, m => m && !m.given ? { ...m, given: g } : undefined]);
   if (del && v.gone.length) {
     const ids = new Set(v.gone.map(m => m.id));
     for (const p of pieceList()) if (allSeats(p).some(x => ids.has(x.s.m))) ops.push(['pieces', p.id, q => { if (!q) return; for (const x of allSeats(q)) if (ids.has(x.s.m)) x.s.m = null; return q; }]);
