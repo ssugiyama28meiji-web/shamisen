@@ -168,7 +168,7 @@ class FireStore {
 let store = null;
 const ui = {
   view: 'home', tab: LS.get('seat.tab', 'board'), side: 'roster', sideMin: false,
-  addRows: [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }, { y: '', n: '', a: '' }],
+  addRows: [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }],
   act: null, sel: null, pick: null, multi: false, fit: true, diff: {}, search: '', draft: '', draftSeat: true, showRes: false, reply: null, replyDraft: '',
 };
 const ME = { get name() { return LS.get('seat.name', ''); }, set name(v) { LS.set('seat.name', v); } };
@@ -739,7 +739,7 @@ async function addRows() {
   const rows = ui.addRows.map(r => ({ n: normName(r.n), y: normYear(r.y), a: normName(r.a) })).filter(r => r.n);
   if (!rows.length) return toast('名前を入れてください');
   await addMembers(rows);
-  ui.addRows = [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }, { y: '', n: '', a: '' }];
+  ui.addRows = [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }];
   if (document.activeElement && app.contains(document.activeElement)) document.activeElement.blur();
   render(); toast(`${rows.length}人を追加しました`);
 }
