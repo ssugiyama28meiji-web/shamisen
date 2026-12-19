@@ -147,6 +147,9 @@ table.tb tr.abs td { color: var(--mute); }
 .tbw { overflow: auto; max-height: 70vh; border: 1px solid #eceef2; border-radius: 8px; }
 .grid-pers td.c { white-space: nowrap; font-size: 13px; }
 .grid-pers td.no { color: #bbb; }
+.addgrid { display: grid; grid-template-columns: 64px minmax(0, 1fr) 84px 28px; gap: 6px; align-items: center; max-width: 520px; }
+.addgrid .ah { font-size: 12px; font-weight: 600; color: var(--mute); }
+.addgrid .tin { padding: 6px 8px; }
 .rlist { display: flex; flex-direction: column; gap: 6px; }
 .ritem { display: flex; gap: 8px; align-items: center; }
 .ritem input[type=color] { width: 38px; height: 32px; border: 1px solid var(--line); border-radius: 6px; padding: 1px; background: #fff; }

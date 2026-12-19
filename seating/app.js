@@ -168,6 +168,7 @@ class FireStore {
 let store = null;
 const ui = {
   view: 'home', tab: LS.get('seat.tab', 'board'), side: 'roster', sideMin: false,
+  addRows: [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }, { y: '', n: '', a: '' }],
   act: null, sel: null, pick: null, multi: false, fit: true, diff: {}, search: '', draft: '', draftSeat: true, showRes: false, reply: null, replyDraft: '',
 };
 const ME = { get name() { return LS.get('seat.name', ''); }, set name(v) { LS.set('seat.name', v); } };
@@ -536,14 +537,15 @@ function membersHTML() {
   const ms = memberList(), nm = nameMap(), ps = pieceList();
   const cnt = {}; for (const p of ps) for (const m of new Set(allSeats(p).map(x => x.s.m).filter(Boolean))) cnt[m] = (cnt[m] || 0) + 1;
   return `<div class="page">
-  <div class="panel"><h2>部員をまとめて追加</h2>
-    <p class="hint" style="margin-top:0">1行に1人ずつ書きます。「名前 期」の形で、期は省いてもかまいません。同じ名字の人は自動で「小林(12)」のように期を付けて区別します。期も同じときは、下の表の「区別」に「琴」などを入れると「山崎(琴)」になります。</p>
-    <label class="fld"><textarea id="bulk" placeholder="大野 12&#10;小林 12&#10;小林 13&#10;本間 11"></textarea></label>
-    <button class="btn pri" data-act="bulkAdd">追加する</button></div>
+  <div class="panel"><h2>部員を追加</h2>
+    <p class="hint" style="margin-top:0">期と名前を入れて「追加する」を押します。最後の行に名前を入れると下に行が増え、期は上の行と同じものが入ります。同じ名字の人は自動で「小林(12)」のように期を付けて区別し、期も同じときは「区別」に「琴」などを入れると「山崎(琴)」になります。</p>
+    <div class="addgrid" id="addgrid"><span class="ah">期</span><span class="ah">名前</span><span class="ah">区別</span><span></span>${ui.addRows.map(addRowHTML).join('')}</div>
+    <p style="margin-bottom:0"><button class="btn pri" data-act="addRows">追加する</button> <button class="btn" data-act="arMore">＋ 行を増やす</button></p></div>
+  ${importPanelHTML()}
   <div class="panel"><h2>部員の一覧（${ms.length}人）</h2>
-    ${ms.length ? `<div class="tbw" data-ks="mt"><table class="tb"><thead><tr><th>名前</th><th>期</th><th>区別</th><th>表示</th><th>不参加</th><th>出る曲</th><th></th></tr></thead><tbody>
-    ${ms.map(m => `<tr class="${m.absent ? 'abs' : ''}"><td><input class="tin" data-defer data-bind="name" data-m="${m.id}" value="${esc(m.name)}" style="min-width:90px"></td>
-      <td><input class="tin" data-defer data-bind="year" data-m="${m.id}" value="${esc(m.year ?? '')}" style="width:58px"></td>
+    ${ms.length ? `<div class="tbw" data-ks="mt"><table class="tb"><thead><tr><th>期</th><th>名前</th><th>区別</th><th>表示</th><th>不参加</th><th>出る曲</th><th></th></tr></thead><tbody>
+    ${ms.map(m => `<tr class="${m.absent ? 'abs' : ''}"><td><input class="tin" data-defer data-bind="year" data-m="${m.id}" value="${esc(m.year ?? '')}" style="width:58px" inputmode="numeric"></td>
+      <td><input class="tin" data-defer data-bind="name" data-m="${m.id}" value="${esc(m.name)}" style="min-width:90px"></td>
       <td><input class="tin" data-defer data-bind="alias" data-m="${m.id}" value="${esc(m.alias ?? '')}" style="width:70px" placeholder="—"></td>
       <td>${esc(nm[m.id].full)}</td>
       <td><input type="checkbox" data-bind="absent" data-m="${m.id}" ${m.absent ? 'checked' : ''}></td>
@@ -726,17 +728,177 @@ async function groupDialog(pid, g) {
 }
 
 /* ---------- 部員 ---------- */
-async function bulkAdd() {
-  const lines = $('#bulk').value.split(/\n/).map(l => l.trim()).filter(Boolean);
-  if (!lines.length) return toast('名前を書いてください');
+const addRowHTML = (r, i) => `<input class="tin" data-defer data-ar="${i}" data-ak="y" data-fk="ar-y-${i}" value="${esc(r.y)}" inputmode="numeric" placeholder="期"><input class="tin" data-defer data-ar="${i}" data-ak="n" data-fk="ar-n-${i}" value="${esc(r.n)}" placeholder="名前"><input class="tin" data-defer data-ar="${i}" data-ak="a" data-fk="ar-a-${i}" value="${esc(r.a)}" placeholder="—"><button class="ibtn" data-act="arDel" data-v="${i}" title="この行を消す" tabindex="-1">✕</button>`;
+function addRowDOM(y = '') {
+  const i = ui.addRows.length; ui.addRows.push({ y, n: '', a: '' });
+  const g = $('#addgrid'); if (g) g.insertAdjacentHTML('beforeend', addRowHTML(ui.addRows[i], i));
+  return i;
+}
+async function addRows() {
+  const rows = ui.addRows.map(r => ({ n: normName(r.n), y: normYear(r.y), a: normName(r.a) })).filter(r => r.n);
+  if (!rows.length) return toast('名前を入れてください');
+  await addMembers(rows);
+  ui.addRows = [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }, { y: '', n: '', a: '' }];
+  if (document.activeElement && app.contains(document.activeElement)) document.activeElement.blur();
+  render(); toast(`${rows.length}人を追加しました`);
+}
+function addMembers(rows) {
   const base = memberList().reduce((a, m) => Math.max(a, m.order ?? 0), 0);
-  const list = lines.map((l, i) => {
-    const parts = l.split(/[\s,，、\t　]+/).filter(Boolean);
-    let year = ''; if (parts.length > 1 && /^\d+(期)?$/.test(parts[parts.length - 1])) year = parts.pop().replace('期', '');
-    return ['members', rid(10), () => ({ name: parts.join(' '), year, alias: '', absent: false, order: base + i + 1 })];
+  return commitMany(rows.map((r, i) => ['members', rid(10), () => ({ name: r.n, year: r.y, alias: r.a || '', absent: false, order: base + i + 1 })]));
+}
+
+/* ---------- スプレッドシート・Excel から取り込む ---------- */
+const normName = s => String(s ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+const normYear = s => normName(s).replace(/期$/, '').trim();
+function importPanelHTML() {
+  const m = S().meta || {};
+  return `<div class="panel"><h2>スプレッドシート・Excel から取り込む</h2>
+    <p class="hint" style="margin-top:0">「期」「名前」の列がある表から、まとめて取り込めます。すでにいる人（期と名前が同じ人）は重ねて追加しないので、名簿を直したあとにもう一度取り込めば、増えた人だけが追加されます。</p>
+    <h3>Google スプレッドシート</h3>
+    <p class="hint" style="margin:0 0 6px">シートの右上の「共有」で、一般的なアクセスを「リンクを知っている全員（閲覧者）」にして、アドレスバーの URL を貼り付けます。下の段のタブ（シート）を開いた状態の URL なら、そのシートを読みます。</p>
+    <div class="row2"><label class="fld" style="flex:4;margin:0"><input id="gsUrl" data-fk="gsUrl" value="${esc(m.sheetUrl || '')}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><div style="flex:0"><button class="btn pri" data-act="gsImport">${m.sheetUrl ? 'シートから更新' : '取り込む'}</button></div></div>
+    ${m.sheetUrl && m.sheetAt ? `<p class="hint" style="margin:4px 0 0">前回の取り込み：${fmtTime(m.sheetAt)}${m.sheetBy ? '（' + esc(m.sheetBy) + '）' : ''}</p>` : ''}
+    <h3>Excel・CSV のファイル</h3>
+    <p style="margin:0"><button class="btn" data-act="fileImport">ファイルを選ぶ</button> <span class="hint">.xlsx .xls .csv .ods（Google スプレッドシートは「ファイル」→「ダウンロード」でも作れます）</span></p>
+    <h3>セルをコピーして貼り付け</h3>
+    <textarea id="pasteT" class="tin" style="min-height:64px" placeholder="スプレッドシートや Excel で表のセルを選んでコピーし、ここに貼り付けます"></textarea>
+  </div>`;
+}
+/* 区切り文字の表（CSV・タブ区切り）を2次元の配列にする */
+function parseDelimited(text) {
+  text = String(text).replace(/^\uFEFF/, '');
+  const first = text.split('\n', 1)[0], d = first.includes('\t') ? '\t' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"' && cell === '') q = true;
+    else if (c === d) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim()));
+}
+function decodeText(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { }
+  try { return new TextDecoder('shift_jis').decode(buf); } catch { return new TextDecoder().decode(buf); }
+}
+let XLP = null;
+const loadXLSX = () => XLP || (XLP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'xlsx.core.min.js'; sc.onload = () => res(window.XLSX); sc.onerror = () => { XLP = null; rej(new Error('Excel を読む部品を読み込めませんでした。ネットの接続を確かめてください')); }; document.head.append(sc); }));
+async function fileImport() {
+  const f = await new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt'; i.onchange = () => res(i.files[0] || null); i.click(); });
+  if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    if (/\.(csv|tsv|txt)$/i.test(f.name)) return openImport([{ name: f.name, rows: parseDelimited(decodeText(buf)) }], f.name);
+    toast('ファイルを読んでいます…');
+    const X = await loadXLSX(), wb = X.read(buf, { type: 'array' });
+    const sheets = wb.SheetNames.map(n => ({ name: n, rows: X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '', blankrows: false }).map(r => r.map(c => String(c ?? ''))) })).filter(s => s.rows.length);
+    if (!sheets.length) return toast('ファイルに表が見つかりませんでした');
+    openImport(sheets, f.name);
+  } catch (e) { console.error(e); toast('ファイルを読めませんでした：' + (e.message || e), 5000); }
+}
+function sheetCsvUrls(url) {
+  const u = String(url).trim(), gid = /[#&?]gid=(\d+)/.exec(u)?.[1];
+  const pub = /\/spreadsheets\/d\/e\/([\w-]+)/.exec(u);
+  if (pub) return [`https://docs.google.com/spreadsheets/d/e/${pub[1]}/pub?output=csv${gid ? '&gid=' + gid : ''}`];
+  const id = /\/spreadsheets\/d\/([\w-]+)/.exec(u)?.[1];
+  if (!id) return null;
+  return [`https://docs.google.com/spreadsheets/d/${id}/export?format=csv${gid ? '&gid=' + gid : ''}`, `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv${gid ? '&gid=' + gid : ''}`];
+}
+async function gsImport() {
+  const url = $('#gsUrl').value.trim();
+  const urls = sheetCsvUrls(url);
+  if (!urls) return toast('Google スプレッドシートの URL（https://docs.google.com/spreadsheets/d/… の形）を貼り付けてください', 5000);
+  toast('シートを読んでいます…', 8000);
+  let text = null, why = '';
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { credentials: 'omit' });
+      const t = await r.text();
+      if (r.ok && !/^\s*</.test(t)) { text = t; break; }
+      why = 'share';
+    } catch (e) { why = why || 'net'; }
+  }
+  if (text == null) {
+    await modal('シートを読めませんでした', why === 'share' || navigator.onLine
+      ? '<p style="margin-top:0">シートが公開されていないようです。シートの右上の「共有」→「一般的なアクセス」を「<b>リンクを知っている全員</b>」（役割は閲覧者）にしてから、もう一度押してください。</p><p class="hint">名簿を公開したくないときは、「ファイル」→「ダウンロード」→「Microsoft Excel (.xlsx)」で保存して「ファイルを選ぶ」から読むか、セルをコピーして貼り付けてください。</p>'
+      : '<p style="margin:0">ネットにつながっていません。</p>', [{ t: 'OK', v: 1, pri: true }]);
+    return;
+  }
+  $('#toast').hidden = true;
+  const ok = await openImport([{ name: 'Google スプレッドシート', rows: parseDelimited(text) }], 'Google スプレッドシート');
+  if (ok) commit('meta', 'main', m => m && { ...m, sheetUrl: url, sheetAt: Date.now(), sheetBy: ME.name || '' }, false);
+}
+function detectCols(rows) {
+  const N1 = /名前|氏名|なまえ|^name$/i, N2 = /名字|苗字|^姓$|^せい$/i, Y = /期|学年|^year$/i, A = /区別|呼び名|表示名|^alias$/i;
+  for (let r = 0; r < Math.min(10, rows.length); r++) {
+    const c = rows[r].map(normName);
+    let n = c.findIndex(x => N1.test(x)); if (n < 0) n = c.findIndex(x => N2.test(x));
+    if (n >= 0) return { hdr: r, n, y: c.findIndex(x => Y.test(x)), a: c.findIndex(x => A.test(x)) };
+  }
+  const nc = Math.max(0, ...rows.map(r => r.length)), body = rows.slice(0, 50);
+  const ratio = (ci, f) => { const v = body.map(r => normName(r[ci])).filter(Boolean); return v.length ? v.filter(f).length / v.length : 0; };
+  let y = -1, n = -1;
+  for (let ci = 0; ci < nc; ci++) if (y < 0 && ratio(ci, v => /^\d{1,3}期?$/.test(v)) > 0.6) y = ci;
+  for (let ci = 0; ci < nc; ci++) if (n < 0 && ci !== y && ratio(ci, v => !/^[\d.\-\/:]+$/.test(v)) > 0.6) n = ci;
+  return { hdr: -1, n, y, a: -1 };
+}
+/* 取り込む前の確認。取り込んだら true */
+async function openImport(sheets, source) {
+  let si = 0, cfg = detectCols(sheets[0].rows), del = false;
+  const colName = (ci) => { const s = sheets[si], h = cfg.hdr >= 0 ? normName(s.rows[cfg.hdr]?.[ci]) : ''; return `${String.fromCharCode(65 + (ci % 26))}${ci >= 26 ? Math.floor(ci / 26) : ''}列${h ? '「' + h + '」' : ''}`; };
+  const plan = () => {
+    const s = sheets[si], data = s.rows.slice(cfg.hdr + 1).map(r => ({ n: cfg.n >= 0 ? normName(r[cfg.n]) : '', y: cfg.y >= 0 ? normYear(r[cfg.y]) : '', a: cfg.a >= 0 ? normName(r[cfg.a]) : '' })).filter(r => r.n);
+    const key = (n, y) => normName(n) + '|' + normYear(y), pool = {}, used = {};
+    for (const m of memberList()) (pool[key(m.name, m.year)] ||= []).push(m);
+    const adds = [], alias = [], seen = new Set();
+    for (const r of data) {
+      const k = key(r.n, r.y), i = used[k] || 0, m = pool[k]?.[i];
+      if (m) { used[k] = i + 1; seen.add(m.id); r.st = 'same'; if (r.a && !m.alias) alias.push([m.id, r.a]); }
+      else { r.st = 'new'; adds.push(r); }
+    }
+    const gone = memberList().filter(m => !seen.has(m.id));
+    return { data, adds, alias, gone };
+  };
+  const nm = nameMap();
+  const bodyHTML = () => {
+    const s = sheets[si], nc = Math.max(0, ...s.rows.map(r => r.length)), P = plan();
+    const opt = (sel, none) => `${none ? `<option value="-1" ${sel < 0 ? 'selected' : ''}>なし</option>` : ''}${Array.from({ length: nc }, (_, ci) => `<option value="${ci}" ${ci === sel ? 'selected' : ''}>${esc(colName(ci))}</option>`).join('')}`;
+    return `${sheets.length > 1 ? `<label class="fld"><span>シート</span><select id="imS">${sheets.map((x, i) => `<option value="${i}" ${i === si ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
+      <div class="row2"><label class="fld"><span>期の列</span><select id="imY">${opt(cfg.y, true)}</select></label><label class="fld"><span>名前の列</span><select id="imN">${opt(cfg.n, false)}</select></label><label class="fld"><span>区別の列</span><select id="imA">${opt(cfg.a, true)}</select></label></div>
+      <label class="fld"><span>見出しの行</span><select id="imH"><option value="-1" ${cfg.hdr < 0 ? 'selected' : ''}>なし（1行目から部員）</option>${s.rows.slice(0, 10).map((r, i) => `<option value="${i}" ${i === cfg.hdr ? 'selected' : ''}>${i + 1}行目：${esc(r.filter(Boolean).slice(0, 4).join('・').slice(0, 30))}</option>`).join('')}</select></label>
+      ${cfg.n < 0 ? '<p class="err">名前の列を選んでください。</p>' : `<p style="margin:4px 0 8px"><b>新しく追加：${P.adds.length}人</b>　<span class="hint">すでにいる：${P.data.length - P.adds.length}人${P.alias.length ? `（うち区別を入れる：${P.alias.length}人）` : ''}</span></p>
+      <div class="tbw" style="max-height:38vh"><table class="tb"><thead><tr><th>期</th><th>名前</th><th>区別</th><th></th></tr></thead><tbody>${P.data.slice(0, 200).map(r => `<tr${r.st === 'same' ? ' class="abs"' : ''}><td>${esc(r.y)}</td><td>${esc(r.n)}</td><td>${esc(r.a)}</td><td>${r.st === 'new' ? '<span class="badge sh">追加</span>' : '<span class="badge">すでにいる</span>'}</td></tr>`).join('')}</tbody></table></div>
+      ${P.gone.length ? `<label style="display:block;margin-top:10px;font-size:14px"><input type="checkbox" id="imDel" ${del ? 'checked' : ''}> 表にいない部員（${P.gone.length}人：${P.gone.slice(0, 8).map(m => esc(nm[m.id].full)).join('、')}${P.gone.length > 8 ? ' ほか' : ''}）を削除する<br><span class="hint">座っている席は空席になります。</span></label>` : ''}`}`;
+  };
+  const v = await modal(`取り込む（${source}）`, `<div id="imBody">${bodyHTML()}</div>`, [{ t: 'キャンセル', v: null }, { t: '取り込む', v: 'ok', pri: true }], {
+    wide: true,
+    init: bg => bg.addEventListener('change', e => {
+      const t = e.target;
+      if (t.id === 'imS') { si = +t.value; cfg = detectCols(sheets[si].rows); }
+      else if (t.id === 'imY') cfg.y = +t.value; else if (t.id === 'imN') cfg.n = +t.value; else if (t.id === 'imA') cfg.a = +t.value;
+      else if (t.id === 'imH') cfg.hdr = +t.value; else if (t.id === 'imDel') { del = t.checked; return; }
+      $('#imBody', bg).innerHTML = bodyHTML();
+    }),
+    read: () => cfg.n < 0 ? false : plan(),
   });
-  await commitMany(list);
-  $('#bulk').value = ''; toast(`${list.length}人を追加しました`);
+  if (!v) return false;
+  const ops = [];
+  const base = memberList().reduce((a, m) => Math.max(a, m.order ?? 0), 0);
+  v.adds.forEach((r, i) => ops.push(['members', rid(10), () => ({ name: r.n, year: r.y, alias: r.a || '', absent: false, order: base + i + 1 })]));
+  for (const [id, a] of v.alias) ops.push(['members', id, m => m && !m.alias ? { ...m, alias: a } : undefined]);
+  if (del && v.gone.length) {
+    const ids = new Set(v.gone.map(m => m.id));
+    for (const p of pieceList()) if (allSeats(p).some(x => ids.has(x.s.m))) ops.push(['pieces', p.id, q => { if (!q) return; for (const x of allSeats(q)) if (ids.has(x.s.m)) x.s.m = null; return q; }]);
+    for (const id of ids) ops.push(['members', id, () => null]);
+  }
+  if (!ops.length) { toast('新しく追加する人はいませんでした'); return true; }
+  await commitMany(ops);
+  toast(`${v.adds.length}人を追加しました${del && v.gone.length ? `（${v.gone.length}人を削除）` : ''}`);
+  const pt = $('#pasteT'); if (pt) pt.value = '';
+  return true;
 }
 async function delMember(mid) {
   const nm = nameMap(), ps = pieceList().filter(p => seatOfMember(p, mid));
@@ -932,7 +1094,11 @@ app.addEventListener('click', async e => {
     case 'cRes': { const c = S().comments[v]; if (c) store.patch('comments', v, { resolved: !c.resolved }); break; }
     case 'cDel': delComment(v); break;
     case 'showRes': ui.showRes = !ui.showRes; render(); break;
-    case 'bulkAdd': bulkAdd(); break;
+    case 'addRows': addRows(); break;
+    case 'arMore': { const i = addRowDOM(ui.addRows[ui.addRows.length - 1]?.y || ''); $(`[data-fk="ar-y-${i}"]`)?.focus(); break; }
+    case 'arDel': { ui.addRows.splice(+v, 1); if (!ui.addRows.length) ui.addRows.push({ y: '', n: '', a: '' }); if (document.activeElement && app.contains(document.activeElement)) document.activeElement.blur(); render(); break; }
+    case 'gsImport': gsImport(); break;
+    case 'fileImport': fileImport(); break;
     case 'delMember': delMember(v); break;
     case 'snapSave': saveSnap($('#snapLabel').value.trim()).then(render); break;
     case 'snapRestore': restoreSnap(v); break;
@@ -957,7 +1123,15 @@ app.addEventListener('click', async e => {
 
 /* 入力欄 */
 app.addEventListener('input', e => {
-  const t = e.target, k = t.dataset.input; if (!k) return;
+  const t = e.target;
+  if (t.dataset.ar != null) {
+    const i = +t.dataset.ar, r = ui.addRows[i]; if (!r) return; r[t.dataset.ak] = t.value;
+    /* 期が空の行に名前を入れたら、上の行の期を入れる */
+    if (t.dataset.ak === 'n' && t.value.trim() && !r.y && i > 0 && ui.addRows[i - 1]?.y) { r.y = ui.addRows[i - 1].y; const yi = $(`[data-fk="ar-y-${i}"]`); if (yi) yi.value = r.y; }
+    if (t.dataset.ak === 'n' && i === ui.addRows.length - 1 && t.value.trim()) addRowDOM(r.y);
+    return;
+  }
+  const k = t.dataset.input; if (!k) return;
   if (k === 'draftSeat') ui.draftSeat = t.checked; else ui[k] = t.value;
   if (k === 'search') render();
 });
@@ -966,6 +1140,25 @@ app.addEventListener('change', e => {
   if (t.dataset.bind) { const k = t.dataset.bind, mid = t.dataset.m, val = t.type === 'checkbox' ? t.checked : t.value.trim(); commit('members', mid, m => m && m[k] !== val ? { ...m, [k]: val } : undefined); }
   else if (t.dataset.bindmeta) { const k = t.dataset.bindmeta, val = t.value.trim(); commit('meta', 'main', m => m && m[k] !== val ? { ...m, [k]: val } : undefined); }
   else if (t.dataset.role != null) { const i = +t.dataset.role, k = t.dataset.rk, val = t.value; commit('meta', 'main', m => { const rs = clone(roles()); if (!rs[i] || rs[i][k] === val) return; rs[i][k] = val; return { ...m, roles: rs }; }); }
+});
+
+/* 追加の表：Enter で下の行へ。表をまるごと貼り付けたら取り込みの確認を出す */
+app.addEventListener('keydown', e => {
+  const t = e.target; if (t.dataset?.ar == null || e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  const i = +t.dataset.ar, k = t.dataset.ak;
+  if (i === ui.addRows.length - 1) { if (!ui.addRows[i].n.trim()) { addRows(); return; } addRowDOM(ui.addRows[i].y); }
+  $(`[data-fk="ar-${k}-${i + 1}"]`)?.focus();
+});
+app.addEventListener('paste', e => {
+  const t = e.target; if (t.id !== 'pasteT' && t.dataset?.ar == null) return;
+  const text = e.clipboardData?.getData('text/plain') || '';
+  if (t.id !== 'pasteT' && !/[\t\n]/.test(text.trim())) return;
+  e.preventDefault();
+  const rows = parseDelimited(text);
+  if (!rows.length) return;
+  if (t.id === 'pasteT') t.value = text;
+  openImport([{ name: '貼り付け', rows }], '貼り付け');
 });
 
 /* キーボード */
