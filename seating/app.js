@@ -672,17 +672,26 @@ function openMenu(btn, items) {
 document.addEventListener('pointerdown', e => { const m = $('#menu'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('[data-act$="Menu"]')) m.hidden = true; }, true);
 
 /* ---------- 曲の作成・編集 ---------- */
+const TUNINGS = ['C-G-C', 'C#-G#-C#', 'D-A-D'];
+const normTuning = t => String(t ?? '').normalize('NFKC').replace(/♯/g, '#').trim().replace(/[\s,、・\-–—]+/g, '-');
 async function pieceDialog(p) {
   const ps = pieceList(), isNew = !p;
+  /* 調弦は決まったものから選ぶ。それ以外のときだけ手で入れる（新しい曲は、前の曲と同じ調弦から始める） */
+  const t0 = isNew ? (ps.length ? normTuning(ps[ps.length - 1].tuning) : 'C#-G#-C#') : normTuning(p.tuning);
+  const sel0 = !t0 ? 'none' : TUNINGS.includes(t0) ? t0 : 'other';
   const body = `<label class="fld"><span>曲名</span><input id="pT" value="${esc(p?.title || '')}" placeholder="例：転"></label>
-    <label class="fld"><span>調弦</span><input id="pU" value="${esc(p?.tuning || '')}" placeholder="例：C#-G#-C#"></label>
-    <label class="fld"><span>メモ</span><input id="pM" value="${esc(p?.memo || '')}" placeholder="例：イントロは4カン"></label>
+    <label class="fld"><span>調弦</span><select id="pUs">${TUNINGS.map(t => `<option value="${t}" ${sel0 === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="other" ${sel0 === 'other' ? 'selected' : ''}>それ以外（手で入れる）</option><option value="none" ${sel0 === 'none' ? 'selected' : ''}>なし（書かない）</option></select></label>
+    <label class="fld" id="pUo" ${sel0 === 'other' ? '' : 'hidden'}><span>調弦（手で入れる）</span><input id="pU" value="${esc(sel0 === 'other' ? (isNew ? '' : p.tuning) : '')}" placeholder="例：C-F-C"></label>
+    ${!isNew && p.memo ? `<label class="fld"><span>メモ</span><input id="pM" value="${esc(p.memo)}"></label>` : ''}
     ${isNew ? `<label class="fld"><span>席の並び</span><select id="pFrom"><option value="">段ごとの人数で作る</option>${ps.map((q, i) => `<option value="${q.id}">「${i + 1}.${esc(q.title || '')}」の並びを写す（人は入れない）</option><option value="${q.id}*">「${i + 1}.${esc(q.title || '')}」の並びと人を写す</option>`).join('')}</select></label>
       <div id="pPat"><label class="fld"><span>段ごとの席の数（前の段から。「-」で区切る）</span><input id="pR" value="8-8" placeholder="例：10-8-8-8"></label>
       <label style="font-size:14px"><input type="checkbox" id="pS"> 各段の左半分を「${esc(roles()[0]?.name || '')}」、右半分を「${esc(roles()[1]?.name || '')}」にする</label></div>` : ''}`;
   const v = await modal(isNew ? '曲を追加' : '曲の情報', body, [{ t: 'キャンセル', v: null }, { t: isNew ? '追加' : '保存', v: 'ok', pri: true }], {
-    focus: '#pT', read: () => ({ title: $('#pT').value.trim(), tuning: $('#pU').value.trim(), memo: $('#pM').value.trim(), from: $('#pFrom')?.value || '', pat: $('#pR')?.value || '', split: $('#pS')?.checked }),
-    init: bg => { const sel = $('#pFrom', bg); sel?.addEventListener('change', () => $('#pPat', bg).hidden = !!sel.value); },
+    focus: '#pT', read: () => { const ts = $('#pUs').value; return { title: $('#pT').value.trim(), tuning: ts === 'other' ? $('#pU').value.trim() : ts === 'none' ? '' : ts, memo: $('#pM') ? $('#pM').value.trim() : (p?.memo || ''), from: $('#pFrom')?.value || '', pat: $('#pR')?.value || '', split: $('#pS')?.checked }; },
+    init: bg => {
+      const sel = $('#pFrom', bg); sel?.addEventListener('change', () => $('#pPat', bg).hidden = !!sel.value);
+      const ts = $('#pUs', bg); ts.addEventListener('change', () => { $('#pUo', bg).hidden = ts.value !== 'other'; if (ts.value === 'other') $('#pU', bg).focus(); });
+    },
   });
   if (!v) return;
   if (!isNew) { await pieceTx(p.id, OP.meta({ title: v.title, tuning: v.tuning, memo: v.memo })); return; }
