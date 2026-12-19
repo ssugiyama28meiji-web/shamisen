@@ -405,7 +405,8 @@ function boardHTML(p, nm, opt = {}) {
   const L = layoutOf(p), st = opt.print ? null : pieceStats(p), dif = !opt.print && ui.diff[p.id] ? diffInfo(p) : null;
   const sel = !opt.print && ui.sel?.pid === p.id ? ui.sel.sids : null;
   const cmSeat = {}; if (!opt.print) for (const c of openComments(p.id)) if (c.seat) cmSeat[c.seat] = (cmSeat[c.seat] || 0) + 1;
-  let h = '';
+  /* 客席側から見た中央の線（盤面は中央をはさんで左右同じ幅にしてあるので、真ん中が舞台の中央） */
+  let h = `<div class="cline" style="left:${L.w / 2}px"></div><div class="cmark" style="left:${L.w / 2}px">✚ 中央</div>`;
   for (const g of p.groups || []) {
     const ps = g.seats.map(x => L.pos[x]).filter(Boolean); if (!ps.length) continue;
     const x1 = Math.min(...ps.map(q => q.l)) - 6, x2 = Math.max(...ps.map(q => q.l)) + SEAT_W + 6, y1 = Math.min(...ps.map(q => q.t)) - LABEL_H - 3, y2 = Math.max(...ps.map(q => q.t)) + SEAT_H + 6;
