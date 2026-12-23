@@ -76,3 +76,27 @@ def test_keeps_old_version_on_trouble(world, monkeypatch, trouble):
         monkeypatch.setattr(launch.subprocess, "run", fail)
     assert launch.update() is None
     assert not (app / "current.txt").exists()
+
+
+def test_icon(tmp_path, monkeypatch):
+    import base64
+    import shortcut
+    code, app = Path(launch.__file__).parent, tmp_path / "it's 杉"
+    app.mkdir()
+    monkeypatch.setattr(shortcut.store, "APP", app)
+    monkeypatch.setattr(shortcut, "MARK", app / "shortcut.txt")
+    ran = []
+    monkeypatch.setattr(shortcut.subprocess, "run", lambda cmd, **k: ran.append(cmd))
+    shortcut.windows(app / "start.bat", app / "icon.ico")
+    script = base64.b64decode(ran[0][-1]).decode("utf-16-le")
+    assert "it''s 杉" in script and "議事録メーカー.lnk" in script and "{{" not in script
+    shortcut.mac(app / "start.command", code / "icon.icns", tmp_path)
+    import plistlib
+    box = tmp_path / "議事録メーカー.app/Contents"
+    assert plistlib.loads((box / "Info.plist").read_bytes())["CFBundleExecutable"] == "run"
+    assert "it'\\''s" in (box / "MacOS/run").read_text(encoding="utf-8")
+
+
+def test_start_bat_is_plain_ascii_with_crlf():
+    data = (Path(launch.__file__).parent / "start.bat").read_bytes()
+    assert data.isascii() and data.count(b"\n") == data.count(b"\r\n")

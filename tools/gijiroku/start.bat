@@ -16,9 +16,16 @@ if not defined PY (
 )
 set "CODE="
 if exist "%GIJIROKU_HOME%\app\current.txt" set /p CODE=<"%GIJIROKU_HOME%\app\current.txt"
-if defined CODE if exist "%GIJIROKU_HOME%\app\versions\%CODE%\tools\gijiroku\launch.py" cd /d "%GIJIROKU_HOME%\app\versions\%CODE%\tools\gijiroku"
-%PY% launch.py || goto stop
-exit /b 0
+set "VERS=%GIJIROKU_HOME%\app\versions"
+if defined CODE if exist "%VERS%\%CODE%\tools\gijiroku\launch.py" cd /d "%VERS%\%CODE%\tools\gijiroku"
+if not exist launch.py if exist "%VERS%\first\tools\gijiroku\launch.py" cd /d "%VERS%\first\tools\gijiroku"
+rem One block, so cmd reads it all at once (an update may replace this file while it runs).
+(
+  %PY% launch.py && exit /b 0
+  echo.
+  pause
+  exit /b 1
+)
 :stop
 echo.
 pause

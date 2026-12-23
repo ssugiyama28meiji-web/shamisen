@@ -12,5 +12,6 @@ done
 [ -n "$py" ] || stop "Python 3.13 が必要です。https://www.python.org/downloads/ から入れてください。"
 app="${GIJIROKU_HOME:-$HOME/ShamisenGijiroku}/app"
 code="$app/versions/$(cat "$app/current.txt" 2>/dev/null)/tools/gijiroku"
-[ -f "$code/launch.py" ] && cd "$code"
+[ -f "$app/current.txt" ] && [ -f "$code/launch.py" ] && cd "$code"
+[ -f launch.py ] || cd "$app/versions/first/tools/gijiroku" || stop "アプリが見つかりません。もう一度ダウンロードしてください。"
 "$py" launch.py || stop "止まりました。上の案内を見てください。"
