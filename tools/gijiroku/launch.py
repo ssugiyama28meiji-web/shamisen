@@ -44,7 +44,9 @@ def install(code):
 def fetch(url, timeout=8):
     import certifi  # Mac の Python は、はじめは証明書を持っていないことがある
     req = urllib.request.Request(url, headers={"User-Agent": "gijiroku-updater"})
-    with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context(cafile=certifi.where())) as r:
+    trust = ssl.create_default_context()
+    trust.load_verify_locations(certifi.where())
+    with urllib.request.urlopen(req, timeout=timeout, context=trust) as r:
         return r.read()
 
 
