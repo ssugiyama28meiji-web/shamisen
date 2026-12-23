@@ -35,6 +35,10 @@
 定期演奏会の曲ごとの座席表を作るアプリも入っています：**https://ssugiyama28meiji-web.github.io/shamisen/seating/**
 複数人で同時に編集したり、コメントを付けたりできます。くわしくは [`seating/README.md`](seating/README.md) を見てください。
 
+## 議事録メーカー
+
+会議を録音すると、議事録の PDF を自動で作るアプリも入っています。個人情報を守るため、サイトではなく係の PC に入れて使います（録音も議事録も外に送りません）。くわしくは [`tools/gijiroku/README.md`](tools/gijiroku/README.md) を見てください。
+
 ## ファイル構成
 
 | ファイル | 役目 |
@@ -48,6 +52,7 @@
 | `src/index.html` | アプリの元のファイル（ここを直す） |
 | `seating/` | 座席表メーカー（別のアプリ。`seating/README.md` を参照） |
 | `tools/build.py` | `src/index.html` から公開用の `index.html` と `sw.js` を作る |
+| `tools/gijiroku/` | 議事録メーカー（サイトとは別のアプリ）。[使い方](tools/gijiroku/README.md) |
 | `tools/transcribe/` | 録音の文字起こし（サイトとは別の道具）。[使い方](tools/transcribe/README.md) |
 
 ## 更新のしかた
