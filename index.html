@@ -3526,6 +3526,8 @@ function start(d){
   if(!STOR.get('shamifu.gb1')){STOR.set('shamifu.gb1',1);setTimeout(()=>toast('新しい曲から始めます。見本の曲はメニュー（≡）の「見本『六段（一段）』」から開けます'),600);}
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+/* 自動の確認（tests/check.js）だけで使う入り口：中の変数や関数を読めるようにする。ふつうに開いたときは何もしない */
+if(window.__SHAMI_TEST)window.__SHAMI_TEST.ev=c=>eval(c);
 }
 </script>
 </body>
