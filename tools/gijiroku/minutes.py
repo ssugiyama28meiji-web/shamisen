@@ -45,9 +45,9 @@ SYSTEM = """あなたは大学の三味線サークルの書記です。会議�
 - 雑談や相づちは入れない。"""
 
 GUIDE = """次の項目に分けてください。
-- topics: 話し合った議題。title は短い見出し、points は要点（1つ1文、「〜する」「〜した」の形）
-- decisions: はっきり決まったことだけ
-- todos: 誰かがこれからやる作業。what は作業、who は担当者（名前が出ていなければ ""）、when は期限の言い方（発言のまま）、date は期限の日付
+- topics: 実際に話し合った用件ごとに1つずつ。title は用件の名前（「議題」とは書かない）、points は出た意見・金額・人数・理由などの中身（1つ1文）。議題の読み上げだけの所は入れない
+- decisions: はっきり決まったことだけ。日にち・場所・金額などの中身まで書く（悪い例「日程を決定」、良い例「練習は6月5日に体育館で行う」）
+- todos: これからやると言った作業をすべて。連絡・確認・準備・買い物なども入れる。担当者の名前が出ていない作業も落とさない。what は何をどうするか、who は担当者（名前が出ていなければ ""）、when は期限の言い方（発言のまま）、date は期限の日付
 - schedule: これからの予定（練習・合宿・演奏会・次の会議・締め切りなど、日にちの話が出たもの）。what は予定の名前、when は日にちの言い方（発言のまま）、date は日付、time は時刻（例 13:00〜17:00）、place は場所
 - pending: 決まらずに持ち越したこと
 - line は、もとになった発言の [ ] の中の番号
@@ -131,6 +131,28 @@ def to_date(text):
         return ""
 
 
+def span(when, day):
+    """「来週」「今月中」などが指す期間（初日, 最終日）。そういう言葉がなければ None"""
+    m = re.search(r"再来週|来週|今週|再来月|来月|今月", when)
+    if not m:
+        return None
+    n = {"今": 0, "来": 1, "再": 2}[m[0][0]]
+    if m[0].endswith("週"):
+        monday = day + timedelta(days=7 * n - day.weekday())
+        return monday, monday + timedelta(days=6)
+    first = day.replace(day=1)
+    for _ in range(n):
+        first = (first + timedelta(days=31)).replace(day=1)
+    return first, (first + timedelta(days=31)).replace(day=1) - timedelta(days=1)
+
+
+def deadline(when, day):
+    """「今週中」「来月末」のように、期間の最後の日と分かる言い方を日付にする。違えば "" """
+    if re.fullmatch(r"(再来|来|今)(週|月)(中|いっぱい|末)(まで)?に?", when) and not when.startswith(("今週末", "来週末", "再来週末")):
+        return span(when, day)[1].isoformat()
+    return ""
+
+
 def doubtful(when, iso, day):
     """AI が出した日付が、発言の曜日・日にちと食い違っていないか"""
     if not iso:
@@ -140,7 +162,9 @@ def doubtful(when, iso, day):
     weekdays = re.findall(rf"([{WEEK}])曜", when)
     days = re.findall(r"(\d{1,2})日(?!間|後|前)", when)
     months = re.findall(r"(\d{1,2})月", when)
-    return bool(d < day or (weekdays and WEEK[d.weekday()] not in weekdays)
+    term = span(when, day)
+    return bool(d < day or (term and not term[0] <= d <= term[1])
+                or (weekdays and WEEK[d.weekday()] not in weekdays)
                 or (days and str(d.day) not in [str(int(x)) for x in days])
                 or (months and str(d.month) not in [str(int(x)) for x in months]))
 
@@ -162,7 +186,7 @@ def tidy(raw, times, day):
         for x in raw.get(kind, []):
             if not text(x, "what"):
                 continue
-            iso = to_date(x["date"])
+            iso = deadline(text(x, "when"), day) or to_date(x["date"])
             row = {"what": text(x, "what"), "when": text(x, "when"), "date": iso,
                    "check": doubtful(text(x, "when"), iso, day), "t": times.get(x["line"])}
             row.update({"who": text(x, "who")} if kind == "todos" else {"time": text(x, "time"), "place": text(x, "place")})

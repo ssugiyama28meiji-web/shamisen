@@ -154,6 +154,17 @@ def test_dates():
     assert ok("2日間", "2027-02-27") and not ok("2月6日", "2026-02-06") and ok("未定", "")
 
 
+def test_relative_dates_are_worked_out_by_code():
+    day = date(2027, 1, 9)
+    for when, iso in (("今週中に", "2027-01-10"), ("来週中", "2027-01-17"), ("今月末まで", "2027-01-31"), ("来月いっぱい", "2027-02-28"),
+                      ("来週末", ""), ("来週の金曜日まで", ""), ("1月末まで", "")):
+        assert minutes.deadline(when, day) == iso, when
+    assert minutes.deadline("来月末", date(2026, 12, 31)) == "2027-01-31"
+    assert minutes.doubtful("来週の金曜日", "2027-01-22", day) and minutes.doubtful("今週の日曜", "2027-01-31", day)
+    raw = {"todos": [{"line": 1, "what": "アンケート", "who": "佐藤", "when": "今週中に", "date": "2027-01-31"}]}
+    assert minutes.tidy(raw, {1: 0}, day)["todos"][0]["date"] == "2027-01-10"
+
+
 def test_chunks_cover_everything():
     lines = [(i, "あ" * 40) for i in range(1, 1000)]
     parts = minutes.chunks(lines)
