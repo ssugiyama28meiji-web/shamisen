@@ -26,6 +26,15 @@
 
 メモリーが 8GB の PC では、先にターミナルで `ollama pull qwen3:4b` を実行し、「設定」の「要約用の AI」で `qwen3:4b` を選んでください。速くなりますが、まとめの正確さは下がります。
 
+## 更新
+
+起動したときに新しい版があると「更新しますか？」と聞かれます。Enter キーを押すと入れ替わります（ダウンロードし直す必要はありません）。
+
+- 録音・議事録・設定・AI のモデルはそのまま残ります
+- GitHub から新しい版を受け取るだけで、録音や議事録は送りません。ネットがないときや、更新に失敗したときは、今の版で開きます
+- 新しい版は `ShamisenGijiroku/app/versions` に入ります。調子が悪いときは `ShamisenGijiroku/app/current.txt` を消すと、最初にダウンロードした版に戻ります
+- 更新されるのは、このリポジトリの `main` に入った内容です。**書き込める人は、信頼できる人だけにしてください**
+
 ## 使い方
 
 1. 会議の名前・日付・出席者を入れる
@@ -80,7 +89,8 @@
 | `minutes.py` | 議事録づくり |
 | `pdf.py` | PDF（書体は BIZ UDゴシック。`fonts/OFL.txt`） |
 | `store.py` | データの保存 |
-| `setup_models.py` / `start.*` | 初回の準備と起動 |
+| `start.*` / `launch.py` | 起動・部品の用意・自動更新 |
+| `setup_models.py` | AI のモデルのダウンロード |
 | `static/` | 画面 |
 
 テスト：`python -m pytest tools/gijiroku/tests`（`requirements.txt` と pytest が必要。AI のモデルはいりません）
