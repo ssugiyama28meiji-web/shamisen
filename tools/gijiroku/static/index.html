@@ -27,8 +27,10 @@
       <div class="row">
         <button class="btn pri big" type="submit">● 録音を始める</button>
         <button class="btn big" type="button" id="pick">録音したファイルから作る</button>
-        <input type="file" id="file" accept="audio/*,video/mp4,video/quicktime,.m4a,.mp3,.wav,.aac,.flac,.ogg,.webm" hidden>
+        <input type="file" id="file" multiple accept="audio/*,video/mp4,video/quicktime,.m4a,.mp3,.wav,.aac,.flac,.ogg,.opus,.webm,.wma,.amr,.3gp,.caf" hidden>
       </div>
+      <p id="sendNote" class="hint" role="status"></p>
+      <p class="hint">急な話し合いは、スマホなどで録音したファイルをこの画面に置くだけで作れます。何も入力しなくてかまいません（日付はファイルから入ります）。一度にいくつでも置けます。</p>
       <p class="hint">録音の前に、録音することを出席者に伝えてください。</p>
     </form>
   </section>

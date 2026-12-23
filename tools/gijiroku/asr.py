@@ -2,6 +2,7 @@
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 
 os.environ["HF_HUB_OFFLINE"] = "1"  # 動いている間は、モデルの確認のためにもネットを見に行かない
@@ -63,6 +64,20 @@ def decode(src):
     if not out:
         raise ValueError("音声を読み取れませんでした")
     return np.concatenate(out).astype(np.float32)
+
+
+def recorded_on(src):
+    """録音アプリがファイルの中に書いた日（この PC の時刻で）。なければ "" """
+    with av.open(str(src)) as f:
+        stamps = [f.metadata.get("creation_time"), *(s.metadata.get("creation_time") for s in f.streams)]
+    for text in filter(None, stamps):
+        try:
+            at = datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone()
+        except (ValueError, OverflowError, OSError):
+            continue
+        if at.year >= 2010 and at <= datetime.now().astimezone():  # 時計の合っていない機器の日付は使わない
+            return at.date().isoformat()
+    return ""
 
 
 def write_player(audio, path):

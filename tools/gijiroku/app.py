@@ -17,7 +17,7 @@ import pdf
 import store
 
 PORT = int(os.environ.get("GIJIROKU_PORT", 8765))
-AUDIO = {"webm", "m4a", "mp3", "wav", "mp4", "mov", "aac", "ogg", "flac"}
+AUDIO = {"webm", "m4a", "mp3", "wav", "mp4", "mov", "aac", "ogg", "opus", "flac", "wma", "amr", "3gp", "caf"}
 
 app = Flask(__name__, static_folder=None)
 jobs = queue.Queue()
@@ -93,6 +93,8 @@ def process(mid):
         if not src:
             raise ValueError("録音がありません")
         audio = asr.decode(src)
+        if store.get(mid).get("date_auto") == "file" and (day := asr.recorded_on(src)):
+            store.update(mid, date=day)
         asr.write_player(audio, d / "play.m4a")
         meeting = store.get(mid)
         hint = "、".join(x for x in (meeting["attendees"], s["terms"]) if x).replace("\n", "、")
@@ -266,7 +268,7 @@ def save(mid):
     idle(mid)
     data, d = request.get_json(), store.folder(mid)
     meta = store.clean_meta(data["meeting"])
-    store.update(mid, **meta)
+    store.update(mid, **meta, date_auto="")  # 人が見て保存した
     if data.get("minutes"):
         store.write(d / "minutes.json", clean_minutes(data["minutes"], date.fromisoformat(meta["date"])))
         write_pdf(mid)

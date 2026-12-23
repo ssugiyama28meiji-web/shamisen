@@ -94,6 +94,32 @@ def test_whole_flow_resumes_where_it_stopped(client, monkeypatch):
     assert "田中" in text(r.data) and "attachment" in r.headers["Content-Disposition"] and "%2F" not in r.headers["Content-Disposition"]
 
 
+def test_date_comes_from_the_recording(client, monkeypatch, tmp_path):
+    import av
+
+    def record(stamp):
+        path = tmp_path / "r.m4a"
+        with av.open(str(path), "w") as f:
+            f.metadata["creation_time"] = stamp
+            s = f.add_stream("aac", rate=16000, layout="mono")
+            fr = av.AudioFrame.from_ndarray(np.zeros((1, 16000), np.float32), format="fltp", layout="mono")
+            fr.sample_rate = 16000
+            f.mux(s.encode(fr))
+            f.mux(s.encode(None))
+        return path.read_bytes()
+    assert asr.recorded_on((tmp_path / "x", record("1970-01-01T00:00:00Z"))[0].with_name("r.m4a")) == ""
+    monkeypatch.setattr(asr, "transcribe", lambda *a: [{"t": 0, "text": "合宿", "unsure": False}])
+    monkeypatch.setattr(minutes, "models", lambda: ["qwen3:8b"])
+    seen = []
+    monkeypatch.setattr(minutes, "make", lambda t, meeting, *a: seen.append(meeting["date"]) or MINUTES)
+    for auto, expect in (("file", "2026-03-05"), ("name", MEETING["date"]), ("", MEETING["date"])):
+        mid = client("POST", "meetings", json={**MEETING, "date_auto": auto}).json["id"]
+        client("POST", f"meetings/{mid}/audio?ext=m4a&offset=0", data=record("2026-03-05T03:00:00Z"))
+        client("POST", f"meetings/{mid}/start")
+        web.process(web.jobs.get())
+        assert seen[-1] == expect == store.get(mid)["date"]
+
+
 def test_edit_rebuilds_pdf_with_password(client):
     mid = make(client)
     client("PUT", "settings", json={"pdf_password": "撥2027"})

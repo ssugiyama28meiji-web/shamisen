@@ -50,9 +50,9 @@ async function list() {
   };
   await tick();
 }
-function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+const today = () => day(new Date());
 const form = () => Object.fromEntries(new FormData($('new')));
-function resetForm() { $('new').reset(); $('new').elements.date.value = today(); }
+function resetForm() { $('new').reset(); $('new').elements.date.value = today(); dateTouched = false; }
 
 /* ---- 録音をアプリ本体へ送る（少しずつ保存するので、途中で落ちてもそこまでは残る） ---- */
 async function send(id, ext, blob, offset, tries = 6) {
@@ -61,25 +61,55 @@ async function send(id, ext, blob, offset, tries = 6) {
     catch (e) { if (i >= tries || (e.status && e.status < 500)) throw e; await new Promise(r => setTimeout(r, 1000 * i)); }
   }
 }
-$('pick').onclick = () => { if ($('new').reportValidity()) $('file').click(); };
-$('file').onchange = act(async () => {
-  const f = $('file').files[0];
-  if (!f) return;
-  $('file').value = '';
-  const ext = f.name.split('.').pop().toLowerCase(), meta = form();
-  meta.title ||= f.name.replace(/\.[^.]*$/, '');
-  const { id } = await api('meetings', 'POST', meta);
+let dateTouched = false, sending = false;
+$('new').elements.date.oninput = () => { dateTouched = true; };
+const day = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+/* 録音した日。ファイル名にあればそれを、なければ更新日を使う（あとで本体が、録音アプリの記録した日時も見る） */
+function recordedOn(f) {
+  for (const [, y, m, d] of f.name.matchAll(/(?<!\d)(20\d\d)[-_.年 ]?(\d{1,2})[-_.月 ]?(\d{1,2})(?=\D|\d{4}(?:\d\d)?(?:\D|$))/g)) {
+    const at = new Date(+y, m - 1, +d);
+    if (at.getMonth() === m - 1 && at.getDate() === +d && at <= new Date()) return { date: day(at), date_auto: 'name' };
+  }
+  return { date: day(new Date(Math.min(f.lastModified, Date.now()))), date_auto: 'file' };
+}
+async function sendFiles(files) {
+  if (sending || rec || !files.length) return;
+  sending = true;
   $('pick').disabled = true;
+  const base = form(), many = files.length > 1, done = [], failed = [];
   try {
-    for (let at = 0; at < f.size;) at = await send(id, ext, f.slice(at, at + STEP), at);
-    await api(`meetings/${id}/start`, 'POST');
-  } catch (e) { await api('meetings/' + id, 'DELETE').catch(() => {}); throw e; } finally { $('pick').disabled = false; }
-  resetForm();
-  await open(id);
-});
+    for (const [i, f] of files.entries()) {
+      const name = f.name.replace(/\.[^.]*$/, ''), ext = f.name.split('.').pop().toLowerCase();
+      const meta = { ...base, ...(dateTouched && base.date ? {} : recordedOn(f)), title: base.title ? base.title + (many ? `（${name}）` : '') : name };
+      let id = null;
+      try {
+        if (!f.size) throw new Error('中身が空です');
+        id = (await api('meetings', 'POST', meta)).id;
+        for (let at = 0; at < f.size;) {
+          $('sendNote').textContent = `読み込んでいます ${i + 1}/${files.length}（${Math.floor(100 * at / f.size)}%）`;
+          at = await send(id, ext, f.slice(at, at + STEP), at);
+        }
+        await api(`meetings/${id}/start`, 'POST');
+        done.push(id);
+      } catch (e) {
+        if (id) await api('meetings/' + id, 'DELETE').catch(() => {});
+        failed.push(`${f.name}：${e.message}`);
+      }
+    }
+  } finally { sending = false; $('pick').disabled = false; $('sendNote').textContent = ''; }
+  if (done.length) resetForm();
+  if (done.length === 1 && !failed.length) await open(done[0]); else if (done.length) await list();
+  if (failed.length) say('読み込めなかったファイルがあります\n' + failed.join('\n'));
+}
+$('pick').onclick = () => $('file').click();
+$('file').onchange = act(async () => { const files = [...$('file').files]; $('file').value = ''; await sendFiles(files); });
+/* 画面のどこに置いてもよい。一覧以外では、ブラウザがファイルを開いてしまうのだけ防ぐ */
+addEventListener('dragover', e => { e.preventDefault(); $('list').classList.toggle('drop', !$('list').hidden); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('list').classList.remove('drop'); });
+addEventListener('drop', e => { e.preventDefault(); $('list').classList.remove('drop'); if (!$('list').hidden) sendFiles([...e.dataTransfer.files]).catch(x => say(x.message)); });
 
 /* ---- 録音 ---- */
-$('new').onsubmit = ev => { ev.preventDefault(); if (!rec) startRec().catch(e => { say(e.message); }); };
+$('new').onsubmit = ev => { ev.preventDefault(); if (!rec && !sending) startRec().catch(e => { say(e.message); }); };
 async function startRec() {
   say('');
   if (rec) return;
@@ -164,7 +194,7 @@ async function finish() {
   await open(r.id).catch(e => say(e.message));
 }
 $('stop').onclick = finish;
-addEventListener('beforeunload', e => { if (rec || dirty) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (rec || dirty || sending) e.preventDefault(); });
 
 /* ---- 会議 1 つ ---- */
 async function open(id) {
@@ -195,7 +225,8 @@ async function open(id) {
   const field = (o, k, label, type = 'text') => { o[k] = el('input', { value: m[k] || '', type, oninput: touch }); return el('label', {}, label, o[k]); };
   parts.push(el('section', { cls: 'card' }, el('div', { cls: 'grid' }, field(head, 'title', '会議の名前'), field(head, 'date', '日付', 'date'), field(head, 'place', '場所'),
     el('div', { cls: 'wide' }, field(head, 'attendees', '出席者'))),
-    el('p', { cls: 'hint', textContent: 'AI の聞き取りとまとめには間違いがあります。▶ で元の発言を聞きながら、名前と日付は特に確かめてください。' })));
+    el('p', { cls: 'hint', textContent: 'AI の聞き取りとまとめには間違いがあります。▶ で元の発言を聞きながら、名前と日付は特に確かめてください。' }),
+    m.date_auto ? el('p', { cls: 'hint loud', textContent: '会議の日付は、録音ファイルから自動で入れました。違うときは直して保存し、「議事録だけ作り直す」を押してください（「来週」などの期限の計算に使います）。' }) : null));
 
   const summary = el('textarea', { value: d.minutes.summary, rows: 3, oninput: touch, label: 'まとめ' });
   parts.push(el('section', { cls: 'card' }, el('h2', { textContent: 'まとめ' }), summary));
@@ -285,6 +316,6 @@ $('settings').onclose = act(async () => {
   await api('settings', 'PUT', Object.fromEntries(new FormData($('settings').querySelector('form'))));
   if (!rec && !$('list').hidden) await list();
 });
-$('home').onclick = act(async () => { if (rec) return say('録音を終えてから移ってください'); if (leave()) await list(); });
+$('home').onclick = act(async () => { if (rec) return say('録音を終えてから移ってください'); if (sending) return; if (leave()) await list(); });
 resetForm();
 list().catch(e => say(e.message));

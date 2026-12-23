@@ -80,7 +80,8 @@ def create(data):
     d = MEETINGS / mid
     d.mkdir()
     now = datetime.now().isoformat(timespec="seconds")
-    write(d / "meeting.json", {"id": mid, **meta, "created": now, "state": "recording", "step": "", "progress": 0, "error": ""})
+    auto = data.get("date_auto") if data.get("date_auto") in ("name", "file") else ""  # 日付をファイルから入れたとき
+    write(d / "meeting.json", {"id": mid, **meta, "created": now, "date_auto": auto, "state": "recording", "step": "", "progress": 0, "error": ""})
     return mid
 
 
