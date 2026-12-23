@@ -204,6 +204,12 @@ def test_tasks_are_not_lost_or_mixed_with_postponed():
     assert got["time"] == "" and got["date"] == "2027-02-27"
 
 
+def test_wrong_person_is_marked():
+    talk = [{"t": 1, "text": "私、"}, {"t": 2, "text": "鈴木がやります。"}, {"t": 3, "text": "会計からです。"}, {"t": 4, "text": "もう一度連絡します。"}]
+    assert minutes.named_nearby("鈴木さん", 1, talk) and minutes.named_nearby("鈴木", 2, talk)
+    assert not minutes.named_nearby("鈴木", 4, talk) and not minutes.named_nearby("鈴木、田中", 2, talk)
+
+
 def test_chunks_cover_everything():
     lines = [(i, "あ" * 40) for i in range(1, 1000)]
     parts = minutes.chunks(lines)

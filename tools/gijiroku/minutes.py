@@ -45,7 +45,7 @@ SYSTEM = """あなたは大学の三味線サークルの書記です。会議�
 - 雑談や相づちは入れない。"""
 
 GUIDE = """次の項目に分けてください。
-- topics: 実際に話し合った用件ごとに1つずつ。title は用件の名前（「議題」とは書かない）、points は出た意見・金額・人数・理由などの中身（1つ1文）。議題の読み上げだけの所は入れない。話の途中で変わったことは、変わったあとの内容だけを書く
+- topics: 実際に話し合った用件ごとに1つずつ。title は用件の名前（「議題」とは書かない）、points は出た意見・金額・人数・理由などの中身（1つ1文。悪い例「練習の日程を決定」、良い例「練習は6月5日に体育館で行う」「体育館は1日3000円かかる」）。line はその用件の話が始まった番号。議題の読み上げだけの所は入れない。話の途中で変わったことは、変わったあとの内容だけを書く
 - decisions: はっきり決まったことだけ。日にち・場所・金額などの中身まで書く（悪い例「日程を決定」、良い例「練習は6月5日に体育館で行う」）
 - todos: これからやると言った作業をすべて。連絡・確認・準備・買い物なども入れる。担当者の名前が出ていない作業も落とさない。次回決めることは入れない（pending に書く）。what は何のために何をどうするか、who は担当者（名前が出ていなければ ""）、when は期限の言い方（発言のまま）、date は期限の日付
 - schedule: これからの予定（練習・合宿・演奏会・次の会議・締め切りなど、日にちの話が出たもの）。what は予定の名前、when は日にちの言い方（発言のまま）、date は日付、time は時刻（例 13:00〜17:00）、place は場所
@@ -286,6 +286,15 @@ def postponed(todo, pending):
                                    for p in pending)
 
 
+def named_nearby(who, t, transcript):
+    """担当者の名前が、もとの発言かその前後 1 つに出ているか（AI が近くの別の人を入れることがある）"""
+    at = next((i for i, r in enumerate(transcript) if r["t"] == t), None)
+    if at is None:
+        return False
+    near = "".join(r["text"] for r in transcript[max(0, at - 1):at + 2])
+    return all(name in near for name in re.split(r"[、,・と\s]+", re.sub(r"(さん|くん|君|先輩|ちゃん)(?=$|[、,・と\s])", "", who)) if name)
+
+
 def add_missed(todos, more):
     """もう一度探して見つかった作業を足す。同じ発言から取ったもの・似たものは足さない"""
     for x in more:
@@ -336,8 +345,15 @@ def make(transcript, meeting, terms, model, progress):
     found = merge(parts)
     prune(model, found, alive)
     found["todos"] = [x for x in found["todos"] if not postponed(x, found["pending"])]
+    taken = {x["t"] for x in found["todos"] if x["who"]}
+    found["pending"] = [x for x in found["pending"] if x["t"] not in taken]  # 引き受けた人がいるなら、持ち越しではない
+    for x in found["todos"]:
+        if x["who"] and not named_nearby(x["who"], x["t"], transcript):
+            x["who"] += "（要確認）"
     memo = "\n".join([f"議題: {t['title']}。" + " ".join(t["points"]) for t in found["topics"]] +
-                     [f"決定: {x['text']}" for x in found["decisions"]])[:9000]
+                     [f"決定: {x['text']}" for x in found["decisions"]] +
+                     [f"予定: {x['what']} " + " ".join(x[k] for k in ("when", "time", "place") if x[k]) for x in found["schedule"]] +
+                     [f"次回に持ち越し: {x['text']}" for x in found["pending"]])[-9000:]
     found["summary"] = ""
     if memo:
         found["summary"] = ask(model, f"{head}\n会議のメモ\n{memo}\n\nこの会議の要約を、欠席した部員にも分かるように2〜4文で書いてください。"
