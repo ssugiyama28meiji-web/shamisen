@@ -11,9 +11,11 @@ import socket
 import ssl
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path, PurePosixPath
 
+import shortcut
 import store
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +27,7 @@ SHARED = "tools/transcribe/transcribe.py"
 VENV = store.APP / "venv"
 PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 VERSIONS = store.APP / "versions"
+FIRST = VERSIONS / "first"  # 最初にダウンロードした版の写し
 CURRENT = store.APP / "current.txt"  # start.command / start.bat も読む
 
 
@@ -130,10 +133,62 @@ def update():
     tmp.write_text(commit[:12], encoding="ascii")
     os.replace(tmp, CURRENT)
     for old in VERSIONS.iterdir():  # 今の版と、1 つ前の版だけ残す
-        if old != code.parent.parent and old not in HERE.parents:
+        if old not in (code.parent.parent, FIRST) and old not in HERE.parents:
             shutil.rmtree(old, ignore_errors=True)
     print("更新しました")
     return code
+
+
+def keep_first():
+    """ダウンロードしたフォルダを消しても動くよう、写しを置く"""
+    if VERSIONS in HERE.parents and FIRST.exists():
+        return
+    tmp = VERSIONS / "first.tmp"
+    for d in (tmp, FIRST):
+        if d.exists():
+            shutil.rmtree(d)
+    skip = shutil.ignore_patterns("__pycache__", "tests", "out")
+    shutil.copytree(HERE, tmp / "tools" / "gijiroku", ignore=skip)
+    (tmp / "tools" / "transcribe").mkdir()
+    shutil.copyfile(HERE.parent / "transcribe" / "transcribe.py", tmp / SHARED)
+    tmp.rename(FIRST)
+
+
+def make_icon():
+    try:
+        keep_first()
+        shortcut.make(HERE)
+    except (OSError, subprocess.SubprocessError) as e:  # アイコンがなくても、アプリは使える
+        print(f"アイコンを作れませんでした。いつもの起動用ファイルから開いてください（{e}）")
+
+
+def open_ollama():
+    """要約用の AI が止まっていたら開く"""
+    def ready():
+        with socket.socket() as s:
+            s.settimeout(1)
+            return s.connect_ex(("127.0.0.1", 11434)) == 0
+
+    if ready():
+        return
+    try:
+        if os.name == "nt":
+            exe = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama app.exe"
+            if not exe.exists():
+                return
+            subprocess.Popen([str(exe)])
+        elif sys.platform == "darwin":
+            if subprocess.run(["open", "-g", "-a", "Ollama"], capture_output=True).returncode:
+                return
+        else:
+            return
+    except OSError:
+        return
+    print("要約用の AI（Ollama）を開いています…", flush=True)
+    for _ in range(30):
+        if ready():
+            return
+        time.sleep(1)
 
 
 def running():
@@ -152,6 +207,9 @@ def main():
         new = None if "--updated" in args else update()
         if new:
             return subprocess.run([str(PYTHON), str(new / "launch.py"), "--ready", "--updated"], cwd=new).returncode
+        if not (HERE.parent.parent / ".git").exists():
+            make_icon()
+        open_ollama()
         code = subprocess.run([str(PYTHON), str(HERE / "setup_models.py")], cwd=HERE).returncode
         if code:
             return code
