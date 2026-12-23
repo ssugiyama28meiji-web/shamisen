@@ -48,6 +48,7 @@
 | `src/index.html` | アプリの元のファイル（ここを直す） |
 | `seating/` | 座席表メーカー（別のアプリ。`seating/README.md` を参照） |
 | `tools/build.py` | `src/index.html` から公開用の `index.html` と `sw.js` を作る |
+| `tools/transcribe/` | 録音の文字起こし（サイトとは別の道具）。[使い方](tools/transcribe/README.md) |
 
 ## 更新のしかた
 
