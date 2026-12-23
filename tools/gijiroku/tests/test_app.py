@@ -19,7 +19,7 @@ BASE = f"http://127.0.0.1:{web.PORT}"
 MEETING = {"title": "1月/定例会議", "date": "2027-01-09", "place": "部室", "attendees": "鈴木、田中、佐藤"}
 MINUTES = {"summary": "合宿の日程を決めた。", "decisions": [{"text": "合宿は<b>河口湖</b> & 2泊", "t": 3.0}],
            "todos": [{"what": "宿の予約", "who": "田中", "when": "来週の金曜", "date": "2027-01-15", "check": False, "t": 5.0}],
-           "schedule": [{"what": "春合宿", "when": "2月27日", "date": "2027-02-27", "time": "", "place": "河口湖", "check": True, "t": 3.0}],
+           "schedule": [{"what": "春合宿", "when": "2月27日から3月1日まで", "date": "2027-02-27", "time": "", "place": "河口湖", "check": True, "t": 3.0}],
            "pending": [], "topics": [{"title": "春合宿", "points": ["参加費は二万五千円"], "t": 3.0}]}
 
 
@@ -164,7 +164,7 @@ def test_delete_while_working(client):
 
 def test_pdf_shows_everything_and_escapes_html():
     body = text(pdf.build(MEETING, MINUTES, "三味線サークル")).replace("\n", "")
-    for word in ("<b>河口湖</b> & 2泊", "宿の予約", "1月15日(金)", "2月27日(土)※", "参加費は二万五千円"):
+    for word in ("<b>河口湖</b> & 2泊", "宿の予約", "1月15日(金)", "2月27日(土)※", "3月1日まで", "参加費は二万五千円"):
         assert word in body
     many = {**MINUTES, "topics": [{"title": f"議題{i}", "points": ["長い話" * 80] * 3, "t": 0} for i in range(20)]}
     many["todos"] = [{**MINUTES["todos"][0], "what": "とても長い作業" * 300}] * 2
@@ -183,12 +183,25 @@ def test_dates():
 def test_relative_dates_are_worked_out_by_code():
     day = date(2027, 1, 9)
     for when, iso in (("今週中に", "2027-01-10"), ("来週中", "2027-01-17"), ("今月末まで", "2027-01-31"), ("来月いっぱい", "2027-02-28"),
-                      ("来週末", ""), ("来週の金曜日まで", ""), ("1月末まで", "")):
+                      ("来週末", ""), ("来週の金曜日まで", "2027-01-15"), ("1月末まで", "2027-01-31"),
+                      ("2月27日から3月1日まで", "2027-02-27"), ("12月３日", "2027-12-03"), ("1月5日", "2028-01-05"), ("2月30日", ""), ("17日の土曜日", "")):
         assert minutes.deadline(when, day) == iso, when
     assert minutes.deadline("来月末", date(2026, 12, 31)) == "2027-01-31"
     assert minutes.doubtful("来週の金曜日", "2027-01-22", day) and minutes.doubtful("今週の日曜", "2027-01-31", day)
     raw = {"todos": [{"line": 1, "what": "アンケート", "who": "佐藤", "when": "今週中に", "date": "2027-01-31"}]}
     assert minutes.tidy(raw, {1: 0}, day)["todos"][0]["date"] == "2027-01-10"
+
+
+def test_tasks_are_not_lost_or_mixed_with_postponed():
+    todo = lambda what, t, who="": {"what": what, "who": who, "t": t}  # noqa: E731
+    todos = [todo("春合宿の宿の予約", 1, "田中")]
+    minutes.add_missed(todos, [todo("合宿の宿を予約する", 2), todo("別の言い方", 1), todo("会場の申し込み", 9, "鈴木")])
+    assert [x["what"] for x in todos] == ["春合宿の宿の予約", "会場の申し込み"]
+    pending = [{"text": "糸と撥の買い替えは次回の会議で決定"}]
+    assert minutes.postponed(todo("糸と撥の買い替え", 3), pending) and not minutes.postponed(todo("会場の申し込み", 9), pending)
+    raw = {"schedule": [{"line": 1, "what": "合宿", "when": "2月27日から", "date": "", "time": "2月27日から3月1日まで", "place": ""}]}
+    got = minutes.tidy(raw, {}, date(2027, 1, 9))["schedule"][0]
+    assert got["time"] == "" and got["date"] == "2027-02-27"
 
 
 def test_chunks_cover_everything():

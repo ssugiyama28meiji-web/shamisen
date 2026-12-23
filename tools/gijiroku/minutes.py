@@ -45,9 +45,9 @@ SYSTEM = """あなたは大学の三味線サークルの書記です。会議�
 - 雑談や相づちは入れない。"""
 
 GUIDE = """次の項目に分けてください。
-- topics: 実際に話し合った用件ごとに1つずつ。title は用件の名前（「議題」とは書かない）、points は出た意見・金額・人数・理由などの中身（1つ1文）。議題の読み上げだけの所は入れない
+- topics: 実際に話し合った用件ごとに1つずつ。title は用件の名前（「議題」とは書かない）、points は出た意見・金額・人数・理由などの中身（1つ1文）。議題の読み上げだけの所は入れない。話の途中で変わったことは、変わったあとの内容だけを書く
 - decisions: はっきり決まったことだけ。日にち・場所・金額などの中身まで書く（悪い例「日程を決定」、良い例「練習は6月5日に体育館で行う」）
-- todos: これからやると言った作業をすべて。連絡・確認・準備・買い物なども入れる。担当者の名前が出ていない作業も落とさない。what は何をどうするか、who は担当者（名前が出ていなければ ""）、when は期限の言い方（発言のまま）、date は期限の日付
+- todos: これからやると言った作業をすべて。連絡・確認・準備・買い物なども入れる。担当者の名前が出ていない作業も落とさない。次回決めることは入れない（pending に書く）。what は何のために何をどうするか、who は担当者（名前が出ていなければ ""）、when は期限の言い方（発言のまま）、date は期限の日付
 - schedule: これからの予定（練習・合宿・演奏会・次の会議・締め切りなど、日にちの話が出たもの）。what は予定の名前、when は日にちの言い方（発言のまま）、date は日付、time は時刻（例 13:00〜17:00）、place は場所
 - pending: 決まらずに持ち越したこと
 - line は、もとになった発言の [ ] の中の番号
@@ -147,7 +147,30 @@ def span(when, day):
 
 
 def deadline(when, day):
-    """「今週中」「来月末」のように、期間の最後の日と分かる言い方を日付にする。違えば "" """
+    """「1月15日」「来週の金曜日」「今月中」「1月末」のように、計算で決まる言い方を日付にする。違えば "" """
+    when = when.translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+
+    def future(month, last=False, dom=1):
+        for year in (day.year, day.year + 1):  # 過ぎた月日は、次の年のこと
+            try:
+                d = date(year, month, 1 if last else dom)
+            except ValueError:
+                continue
+            if last:
+                d = (d + timedelta(days=31)).replace(day=1) - timedelta(days=1)
+            if d >= day:
+                return d.isoformat()
+        return ""
+
+    exact = re.search(r"(\d{1,2})月(\d{1,2})日", when)
+    if exact:
+        return future(int(exact[1]), dom=int(exact[2]))
+    end = re.search(r"(\d{1,2})月(?:末|いっぱい|中)", when)
+    if end:
+        return future(int(end[1]), last=True)
+    week = re.search(rf"(再来週|来週|今週)の?([{WEEK}])曜", when)
+    if week:
+        return (span(week[1], day)[0] + timedelta(days=WEEK.index(week[2]))).isoformat()
     if re.fullmatch(r"(再来|来|今)(週|月)(中|いっぱい|末)(まで)?に?", when) and not when.startswith(("今週末", "来週末", "再来週末")):
         return span(when, day)[1].isoformat()
     return ""
@@ -189,7 +212,8 @@ def tidy(raw, times, day):
             iso = deadline(text(x, "when"), day) or to_date(x["date"])
             row = {"what": text(x, "what"), "when": text(x, "when"), "date": iso,
                    "check": doubtful(text(x, "when"), iso, day), "t": times.get(x["line"])}
-            row.update({"who": text(x, "who")} if kind == "todos" else {"time": text(x, "time"), "place": text(x, "place")})
+            clock = text(x, "time") if re.search(r"時|:|：|午前|午後|朝|昼|夕|夜|終日", text(x, "time")) else ""  # 日付が入ることがある
+            row.update({"who": text(x, "who")} if kind == "todos" else {"time": clock, "place": text(x, "place")})
             out[kind].append(row)
     return out
 
@@ -198,10 +222,14 @@ def words(x):
     return x.get("text") or x["what"]
 
 
+def alike(a, b):
+    return difflib.SequenceMatcher(None, words(a), words(b)).ratio()
+
+
 def same(a, b):
     if any(a.get(k) and b.get(k) and a[k] != b[k] for k in ("date", "who", "time", "place")):
         return False
-    return difflib.SequenceMatcher(None, words(a), words(b)).ratio() > 0.85
+    return alike(a, b) > 0.85
 
 
 def merge(parts):
@@ -244,11 +272,25 @@ def prune(model, found, alive):
     gone = set()
     for p in got["pairs"]:
         a, b = numbered.get(p["drop"]), numbered.get(p["keep"])
-        if a and b and p["drop"] != p["keep"] and a[0] == b[0] and p["keep"] not in gone:
+        # AI が別の用件を選ぶことがあるので、言葉が似ている組だけ認める（大事な作業が黙って消えないように）
+        if a and b and p["drop"] != p["keep"] and a[0] == b[0] and p["keep"] not in gone and alike(a[1], b[1]) > 0.5:
             gone.add(p["drop"])
     for n in gone:
         kind, x = numbered[n]
         found[kind] = [y for y in found[kind] if y is not x]
+
+
+def postponed(todo, pending):
+    """次回に決めることにした用件が、作業にも入っているか"""
+    return not todo["who"] and any(difflib.SequenceMatcher(None, todo["what"], p["text"]).find_longest_match().size >= max(4, len(todo["what"]) * 0.7)
+                                   for p in pending)
+
+
+def add_missed(todos, more):
+    """もう一度探して見つかった作業を足す。同じ発言から取ったもの・似たものは足さない"""
+    for x in more:
+        if not any(alike(x, y) > 0.5 or (x["t"] is not None and x["t"] == y["t"]) for y in todos):
+            todos.append(x)
 
 
 def make(transcript, meeting, terms, model, progress):
@@ -270,8 +312,17 @@ def make(transcript, meeting, terms, model, progress):
     def extract(part):
         body = "\n".join(f"[{i}] {t}" for i, t in part)
         try:
-            raw = ask(model, f"{head}\nカレンダー（週は月曜から）\n{calendar(day)}\n\n文字起こし\n{body}\n\n{GUIDE}", EXTRACT, alive)
-            return [tidy(raw, times, day)]
+            base = f"{head}\nカレンダー（週は月曜から）\n{calendar(day)}\n\n文字起こし\n{body}\n\n"
+            got = tidy(ask(model, base + GUIDE, EXTRACT, alive), times, day)
+            # 作業の抜けがいちばん困るので、もう一度それだけを探す（同じ文章の続きなので、読み直しの時間はかからない）
+            known = "\n".join(f"- {x['what']}" for x in got["todos"]) or "（なし）"
+            more = ask(model, base + f"次の作業は、もう書き出しました。\n{known}\n\n文字起こしの中で「〜します」「〜やります」「お願いします」などと"
+                       "引き受けた・頼まれた作業のうち、上の一覧にないものだけを todos に書いてください。なければ空の配列にしてください。"
+                       "次回決めることは入れません。what は作業、who は担当者（名前が出ていなければ \"\"）、when は期限の言い方（発言のまま）、"
+                       "date は YYYY-MM-DD（分からなければ \"\"）、line は発言の番号です。",
+                       {"type": "object", "properties": {"todos": EXTRACT["properties"]["todos"]}, "required": ["todos"]}, alive, limit=1500)
+            add_missed(got["todos"], tidy(more, times, day)["todos"])
+            return [got]
         except TooLong:
             if len(part) < 2:
                 raise LocalAIError("AI の答えが長くなりすぎました。もう一度試してください") from None
@@ -284,6 +335,7 @@ def make(transcript, meeting, terms, model, progress):
         alive()
     found = merge(parts)
     prune(model, found, alive)
+    found["todos"] = [x for x in found["todos"] if not postponed(x, found["pending"])]
     memo = "\n".join([f"議題: {t['title']}。" + " ".join(t["points"]) for t in found["topics"]] +
                      [f"決定: {x['text']}" for x in found["decisions"]])[:9000]
     found["summary"] = ""

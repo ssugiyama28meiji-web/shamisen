@@ -1,5 +1,6 @@
 """議事録の PDF を作る。"""
 import io
+import re
 from datetime import date
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -45,6 +46,12 @@ def when_text(x, year):
     return day_text(x["date"], year) + ("※" if x.get("check") else "")
 
 
+def plan_when(x, year):
+    """予定の日にち。何日か続くときは、終わりの日も分かるように発言の言い方も添える"""
+    long = x.get("date") and len(re.findall(r"[0-9０-９]日", x.get("when") or "")) > 1
+    return "\n".join(t for t in (when_text(x, year), x["when"] if long else "", x["time"]) if t)
+
+
 def para(text, st=CELL):
     return Paragraph(escape(str(text)).replace("\n", "<br/>"), st)
 
@@ -79,7 +86,7 @@ def build(meeting, m, club, password=""):
     section("まとめ", [para(m["summary"], BODY)] if m["summary"] else [])
     section("決まったこと", bullets(x["text"] for x in m["decisions"]))
     todos = [["□ " + x["what"], x["who"] or "未定", when_text(x, held.year)] for x in m["todos"]]
-    plans = [[when_text(x, held.year) + (f"\n{x['time']}" if x["time"] else ""), x["what"], x["place"]] for x in m["schedule"]]
+    plans = [[plan_when(x, held.year), x["what"], x["place"]] for x in m["schedule"]]
     # 表は大きいので KeepTogether に入れず、見出しだけ次の行と離れないようにする
     for title, head, rows, widths in (("やること", ("内容", "担当", "期限"), todos, (100, 34, 40)),
                                       ("今後のスケジュール", ("日にち", "予定", "場所"), plans, (44, 90, 40))):
