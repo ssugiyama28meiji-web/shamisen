@@ -752,7 +752,8 @@ function drawStaff(o){
       for(let k=0;k<n;k++)fg+=ln(cx-uw/2,y+fs*0.62+k*3.4*u,cx+uw/2,y+fs*0.62+k*3.4*u,1.6*u,pal.ink);
       for(let k=0;k<ndots(it);k++)fg+=`<circle cx="${cx+tw/2+4*u+k*5*u}" cy="${y-fs*0.35}" r="${1.8*u}" fill="${col}"/>`;
       if(it.tu){const g=it.tu===3?it.d*3:it.d*it.tu,grp=tupGroup(it),gs=it.tg?grp[0].t:it.t-((it.t%g)+g)%g,key=it.tg||gs+'_'+g+'_'+it.tu;if(!tups.has(key)){tups.add(key);
-        const top=Math.min(...grp.map(x=>x.k==='note'?L[x.s]-(x.fin?11:0):L[1]))-fs*0.75-4,xa=XC(gs)+2,xb=XC(gs)+Math.max(XC(gs+g)-XC(gs),slot(it.d)*it.tu*sk(gs))-2;
+        const top=Math.min(...grp.map(x=>x.k==='note'?L[x.s]-(x.fin?11:0):L[1]))-fs*0.75-4,xa=XC(gs)+2,nx=!MS.some(m=>m.t===gs+g)&&S.items.some(x=>(x.k==='note'||x.k==='rest')&&x.t===gs+g), /* すぐ次に音があれば、その手前まで（となりのかっこと重ねない） */
+          xb=XC(gs)+(nx?XC(gs+g)-XC(gs):Math.max(XC(gs+g)-XC(gs),slot(it.d)*it.tu*sk(gs)))-2;
         fg+=`<path d="M${xa} ${top+4}V${top}H${(xa+xb)/2-5}M${(xa+xb)/2+5} ${top}H${xb}V${top+4}" fill="none" stroke="${pal.ink}" stroke-width="1"/>`+tx((xa+xb)/2,top,it.tu,9,pal.ink,'text-anchor="middle"');}}
       if(it.k==='note'){
         if(it.tech==='oshi'){ /* オシ: ひとつ前の音に「を立て、オシの音まで横棒をつなぐ */
