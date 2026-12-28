@@ -838,7 +838,7 @@ function settingsHTML() {
 /* --- ホーム --- */
 function homeHTML() {
   const list = LS.get('seat.recent', []), fb = fbConf();
-  return `<header class="top"><h1 class="ttl">座席表メーカー</h1><a class="btn sm" href="../">三味線譜エディタ</a></header>
+  return `<header class="top"><h1 class="ttl">座席表メーカー</h1></header>
   <div class="page">
     <div class="panel"><h2>新しい公演を作る</h2>
       <div class="row2"><label class="fld" style="flex:3"><span>公演名</span><input id="nTitle" placeholder="例：第12回 定期演奏会"></label><label class="fld"><span>日付</span><input type="date" id="nDate"></label></div>
