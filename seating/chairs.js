@@ -1,7 +1,7 @@
 /* 曲と曲の間で、椅子をどう動かすかの計算。画面には触らない。
    段ごとに前の並びと次の並びを左から順に組み合わせ、動かす長さがいちばん短くなるようにして、
    余った椅子（片付ける）と足りない椅子（出す）を決める。 */
-function matchRow(A, B, pitch) {
+export function matchRow(A, B, pitch) {
   A = [...A].sort((p, q) => p.x - q.x); B = [...B].sort((p, q) => p.x - q.x);
   const swap = A.length > B.length, S = swap ? B : A, L = swap ? A : B, n = S.length, m = L.length, far = Math.max(pitch, ...L.map(q => Math.abs(q.x)));
   /* 組にならない椅子は、同じ長さなら端のものを選ぶ */

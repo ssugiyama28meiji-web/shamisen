@@ -7,6 +7,7 @@
    椅子の列は通り抜けられないので、ちがう段へ移るときは列の端を回る。
    入場・退場の順番はスライドごとの rankIn・rankOut（段ごとの数。小さい段から。同じ数はいっしょに）。なければ前の段から。
    退場は全員がいっせいに立ってから、順番に出る（stand が 'each' のスライドは、出る番の人から立つ）。
+   袖に入る間隔は入場と同じ（gapIn 秒に 1 人）。段が替わるところも同じ間隔でつながる。
    入場は着いた人から座り、前の組の全員が座ってから次の組が座る（sit が 'all' のスライドは、全員そろってから座る）。
    clear のスライドの前では、続けて出る人も含めて全員がいったん袖へはけてから入り直す。
    そうでなければ、残る人は舞台の上で席を移る。席移動は前の段から少しずつ遅らせる。
@@ -24,7 +25,7 @@ export const sideOf = (dir, x) => dir === 'L' || dir === 'R' ? dir : x <= 0 ? 'L
 
 /* slides: [{ seats:[{ sid, m, x, ri, ci, in, out }], rankIn, rankOut, half, clear, sit, stand, tasks }]（m は人。空席は入れない。half＝段ごとの、中央から端の席までの長さ） */
 export function buildSim(slides, o = {}) {
-  const { pitch = 78, rowH = 74, speed = 100, gapIn = 1, gapOut = .6, gapRow = 1.2, stand = .4, hold = 2, order = 'seq', mode = 'people' } = o;
+  const { pitch = 78, rowH = 74, speed = 100, gapIn = 1, gapRow = 1.2, stand = .4, hold = 2, order = 'seq', mode = 'people' } = o;
   const maxX = slides.reduce((a, s) => s.seats.reduce((b, q) => Math.max(b, Math.abs(q.x)), a), Math.max(pitch, o.maxX || 0));
   const edge = maxX + pitch * .8, wing = edge + pitch * .7; /* edge＝舞台の端の通路、wing＝袖（見えない所） */
   const Y = ri => ri * rowH, lane = ri => Y(ri) - rowH / 2; /* lane＝その段の前（観客側）の通路。ここに立ってから座る */
@@ -103,11 +104,16 @@ export function buildSim(slides, o = {}) {
     }
     for (const [k, b] of B) if (clear || !A.has(k)) ins.push({ key: k, m: b.m, seat: b, side: sideOf(b.in, b.x), auto: !b.in });
     const fo = files(outs, false, slides[from]?.rankOut), fi = files(ins, true, slides[to]?.rankIn), phases = [];
-    let end = t0, st = t0, r0 = 0; /* r0＝その組が歩き出すまでの秒数 */
+    let end = t0, st = t0, last = -Infinity; /* last＝前の組の最後の人が袖に入る時刻 */
     const each = slides[from]?.stand === 'each';
+    const pout = (f, q, sec) => [[q.x, Y(q.ri)], ...front(q.x, q.ri, sec), [sgn(f.side) * wing, lane(q.ri)]];
     for (const row of byRank(fo)) {
-      for (const f of row) f.list.forEach((e, i) => { const q = e.seat, wait = r0 + i * gapOut; end = Math.max(end, walk(e.key, 'out', [[q.x, Y(q.ri)], ...front(q.x, q.ri, each ? .3 : .8 + wait), [sgn(f.side) * wing, lane(q.ri)]], each ? st + wait : st, q, from)); });
-      r0 += Math.max(...row.map(f => f.list.length)) * gapOut;
+      /* 袖に入る時刻から逆に数えて、歩き出すまで待つ秒数を決める。どの人も、待つ秒数が 0 より小さくならないようにする */
+      const need = f => f.list.map(e => lenOf(pout(f, e.seat, each ? .3 : .8)) / speed), fs = row.map(f => ({ f, n: need(f) })), prev = last;
+      for (const { f, n } of fs) {
+        const a0 = Math.max(prev + gapIn, ...n.map((x, i) => x - i * gapIn));
+        f.list.forEach((e, i) => { const wait = a0 + i * gapIn - n[i], q = e.seat; last = Math.max(last, a0 + i * gapIn); end = Math.max(end, walk(e.key, 'out', pout(f, q, each ? .3 : .8 + wait), each ? st + wait : st, q, from)); });
+      }
     }
     if (outs.length) phases.push({ kind: 'out', n: outs.length, t0: st, t1: end });
     if (seq) st = end + (clear && outs.length && ins.length ? .5 : 0);
