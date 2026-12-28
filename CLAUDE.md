@@ -8,3 +8,7 @@
 - `src/index.html` と `index.html`・`sw.js` は、開発用リポジトリの `tools/deploy.sh` が作ります。**ここで直接直さないでください**（次に公開したときに上書きされます）。
 - 開発用リポジトリがこのセッションに無いときは、直し始める前に、頼んだ人に「`shamisen-dev` もセッションに加えてください」と伝えてください。
 - ここにだけあるもの：`bp/`（音を拾う AI モデル Basic Pitch）、`icons/`、`manifest.webmanifest`、`tools/build.py`、`tools/sw.template.js`、`manual.pdf`（開発用リポジトリの説明書から deploy.sh が入れる）。
+
+## 画面のあるものを作る・直すとき
+
+持ち主の決まりです。**アプリやソフトの画面を作る・直すときは、始める前に必ず `.claude/skills/ui-design/SKILL.md`（スキル `ui-design`）を読み、その進め方で作って点検してください。** 持ち主が選んだ10個のUIデザインのスキルの使い分けをまとめたものです。
