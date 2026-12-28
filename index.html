@@ -165,6 +165,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .durrow{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:8px}
 .durrow span{min-width:8em;text-align:center;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.fld textarea.txt{min-height:92px}.ytp{margin:8px 0;border-radius:var(--r1);overflow:hidden;background:#000}.ytp iframe{display:block;width:100%;height:200px;border:0}
 .fck{display:flex;gap:10px;align-items:center;margin:8px 0;font-size:14px;color:var(--ink)}.fck input{width:20px;height:20px;flex:none;accent-color:var(--note)}
 .imode{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}.imode label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--edge);border-radius:var(--r2);cursor:pointer}.imode label:has(input:checked){border-color:var(--note);background:color-mix(in srgb,var(--note) 10%,transparent)}.imode input{margin-top:3px;accent-color:var(--note);flex:none}.imode b{display:block}.imode small{color:var(--mut);font-size:12px}
 .chips button,.rnd{min-height:40px;min-width:44px;padding:0 12px;border-radius:999px;border:1px solid var(--edge);background:var(--bg)}
@@ -1293,7 +1294,7 @@ function help(){
   <li><b>右クリック</b>（スマホは長押しして動かさずに離す）でメニューが出ます。押した位置は赤い線で示します。音符の上では切り取り・コピー・削除、何もない所では貼り付け・拍子・テンポ・調律、範囲選択中は時間の挿入/削除・繰り返し記号が使えます。連符はいつでも入れられます。音符を<b>ダブルクリック</b>すると、同じ糸の次の音まで長さを合わせます（すき間は伸ばし、間に休符があれば休符の手前まで。重なりは縮めます）。休符をダブルクリックすると、次の音（どの糸でも）か次の休符まで長さを合わせます。</li>
   <li>一・二・三の糸の音を<b>同じ位置・同じ長さ</b>で入れると（000 や 030 など）、自動で<b>和音</b>になり、縦の線でつながります。和音はまとめて選ばれ、まとめて動き、1つの長さを変えるとほかの音も同じ長さになります（上下に動かすと、糸はそのままで3音とも同じだけ高く・低くなります）。設定の「和音を解除」で1音ずつに戻せます。</li>
     <li>範囲を選んで<b>「ハモリ作成」</b>（下の選択中のバー、または右クリックのメニュー）を押すと、選んだ音にハモる音（3度上・6度下・5度上など）を作れます。作った音はコピーするか、好きなパートの同じ列にそのまま入れられます。関係のボタンを長押しすると、どんな関係かの説明と、できる音の例が出ます。</li>
-  <li><b>AI の機能</b>：メニューの「AI で作曲」で、雰囲気や構成を書くと AI が新しい曲の下書きを作ります。範囲を選んで右クリック（スマホは長押し）の「AI で作り直す…」で、その小節だけを作り直せます。${IN_CLAUDE?'':'「YouTube から作る（AI）」では動画の URL から譜面の下書きを作り、「音声・動画から作る」では AI がテンポ・調子の判断や拾った音の整理を手伝います。これらは Google の Gemini を使うので、先にメニューの「AI の設定（Google と連携）」で、画面の手順どおりに Google と連携してください（無料・数分）。モデルは「おすすめ」「正確さ重視」「速さ重視」から選べます。'}</li>
+  <li><b>AI の機能</b>：メニューの「AI で作曲」で、雰囲気や構成を書くと AI が新しい曲の下書きを作ります（1〜4パート）。範囲を選んで右クリック（スマホは長押し）の「AI で作り直す…」で、その小節だけを作り直せます。${IN_CLAUDE?'':'「YouTube から作る（AI）」では動画の URL から譜面の下書きを作り（何もしなければ動画の最初から最後まで。範囲を決めることもできます）、「音声・動画から作る」では AI がテンポ・調子の判断や拾った音の整理を手伝います。これらは Google の Gemini を使うので、先にメニューの「AI の設定（Google と連携）」で、画面の手順どおりに Google と連携してください（無料・数分）。モデルは「おすすめ」「正確さ重視」「速さ重視」から選べます。'}</li>
   <li><b>ユニゾン編集</b>：「他パート」で並べたとき、左の一覧の「ユニゾン編集」を押すと、編集中のパートに入れた音・演奏技法・記号がパート一覧に出る「編集」で選んだパートにも同じように入ります。変える・消すのは、相手に同じ音がある所だけです。元に戻すは両方いっしょに戻ります。</li>
   <li><b>自分の手付</b>：範囲を選んで右クリック（スマホは長押し）の「手付として保存…」で、よく使うフレーズを保存できます。右クリックの「手付を呼び出す」で、その位置に入れます。メニューの「自分の手付」で一覧・編集・名前の変更・削除と、提案（保存した手付と同じ音の並びを入力したときに、記号を付けるか聞く）のオン・オフができます。</li>
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。コメントは小さな丸で表し、長さはありません。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
@@ -2909,7 +2910,7 @@ function playDraft(r,done){
   return stop;
 }
 async function draftDialog(r,o){
-  const room=16-S.parts.length,m1=STOR.get('shamifu.dmode'),m0=['song','part','app','copy'].includes(m1)&&!(m1==='part'&&room<=0)?m1:'song';
+  const np=r.parts?r.parts.length:1,room=17-np-S.parts.length,m1=STOR.get('shamifu.dmode'),m0=['song','part','app','copy'].includes(m1)&&!(m1==='part'&&room<=0)&&!(np>1&&(m1==='app'||m1==='copy'))?m1:'song';
   let pages=[];try{pages=draftPages(r.song);}catch(e){console.error(e);}
   const rad=(v,b,sm,ex='')=>`<label><input type="radio" name="dmode" value="${v}" ${v===m0?'checked':''} ${v==='part'&&room<=0?'disabled':''}><span><b>${b}</b><small>${sm}</small>${ex}</span></label>`;
   const html=`<p class="note" style="margin-top:0">${r.msg||`音声から${r.count}個の音を見つけました（テンポ ♩=${r.bpm}）。`}下書きを聞いて確かめてから、入れ方を選んでください。${r.shifted?'三味線で出せない高さの音はオクターブを変えています。':''}</p>
@@ -2917,9 +2918,9 @@ async function draftDialog(r,o){
     <button type="button" class="btn" id="dPlay">▶ 下書きを聞く</button>${o.regen?' <button type="button" class="btn" id="dRe">↻ もう一度作る</button>':''}
     <div class="dpages">${pages.length?pages.map(p=>`<div class="page">${p}</div>`).join(''):'<p class="note">譜面を表示できませんでした。</p>'}</div>
     <div class="imode">${rad('song','新しい曲にする','下書きを新しい曲として開きます（今の曲は保存されたまま残ります）。')}
-    ${rad('part','今の曲に新しいパートとして追加',room>0?`「${esc(S.title)}」の拍子に合わせて、新しいパートを作って入れます。`:'パートが16個あるので追加できません。')}
-    ${rad('app','今の曲のパートの一番後ろに貼り付け','選んだパートの最後の小節のあとに続けて入れます（そのパートの調律で並べます）。',`<select id="dP" style="margin-top:6px;width:100%">${S.parts.map((q,i)=>`<option value="${i}" ${i===S.pi?'selected':''}>${esc(q.name)}</option>`).join('')}</select>`)}
-    ${rad('copy','コピーだけする','下書きの音をコピーします。好きな所で貼り付けてください。')}</div>`;
+    ${rad('part','今の曲に新しいパートとして追加',room>0?`「${esc(S.title)}」の拍子に合わせて、新しいパートを${np>1?np+'つ':''}作って入れます。`:np>1?'パートは全部で16個までなので追加できません。':'パートが16個あるので追加できません。')}
+    ${np>1?'':rad('app','今の曲のパートの一番後ろに貼り付け','選んだパートの最後の小節のあとに続けて入れます（そのパートの調律で並べます）。',`<select id="dP" style="margin-top:6px;width:100%">${S.parts.map((q,i)=>`<option value="${i}" ${i===S.pi?'selected':''}>${esc(q.name)}</option>`).join('')}</select>`)}
+    ${np>1?'':rad('copy','コピーだけする','下書きの音をコピーします。好きな所で貼り付けてください。')}</div>`;
   const box=$('#modal .mbox');box.classList.add('wide');let stopP=null;
   const setB=()=>{const b=$('#dPlay');if(b)b.textContent=stopP?'■ 止める':'▶ 下書きを聞く';};
   let regen=false;
@@ -2930,8 +2931,13 @@ async function draftDialog(r,o){
   if(!ok){toast(o.pname?'下書きは入れませんでした':'下書きは入れませんでした（もう一度使うときは、録音やファイルを開き直してください）');return;}
   STOR.set('shamifu.dmode',mode);
   const sh=r.shifted?'。三味線で出せない高さの音はオクターブを変えています':'';
-  const mk=into=>songFromNotes(o.title,o.num,4,()=>r.bpm,[],[],[{name:'三味線',tun:into.tun,notes:r.notes}],{into});
+  const mk=(into,ns)=>songFromNotes(o.title,o.num,4,()=>r.bpm,[],[],[{name:'三味線',tun:into.tun,notes:ns||r.notes}],{into});
   if(mode==='song'){saveNow();loadSong(r.song);toast(`下書きを新しい曲にしました（テンポ ♩=${r.bpm}）。聞き比べながら直してください`+sh);return;}
+  if(mode==='part'&&room>0&&np>1){
+    const into={num:S.num,den:S.den,ev:S.ev.filter(e=>e.type==='ts').map(e=>({...e})),tun:o.tun},names=new Set(S.parts.map(q=>q.name)),made=r.parts.map(q=>{const p=mk(into,q.notes).song.parts[0];let nm=q.name,k=2;while(names.has(nm))nm=`${q.name}(${k++})`;names.add(nm);
+      return{id:uid(),name:nm,kind:'bunka',tun:normTun(p.tun),mute:false,lyr:0,items:p.items.map(i=>({...i,id:uid()}))};});
+    edit(()=>{const at=S.parts.length;S.parts.push(...made);S.pi=at;sel=null;SEL.clear();sheetOpen=false;});
+    renderPartSel();requestAnimationFrame(scrollToFirst);toast(`下書きを${np}つのパート（${made.map(p=>p.name).join('・')}）に入れました（テンポ ♩=${r.bpm}で並べました）`+sh);return;}
   if(mode==='part'&&room>0){
     const x=mk({num:S.num,den:S.den,ev:S.ev.filter(e=>e.type==='ts').map(e=>({...e})),tun:o.tun}),p=x.song.parts[0],names=new Set(S.parts.map(q=>q.name));const nb=o.pname||'音声から';let nm=nb,k=2;while(names.has(nm))nm=`${nb}(${k++})`;
     edit(()=>{S.parts.push({id:uid(),name:nm,kind:'bunka',tun:normTun(p.tun),mute:false,lyr:0,items:p.items.map(i=>({...i,id:uid()}))});S.pi=S.parts.length-1;sel=null;SEL.clear();sheetOpen=false;});
@@ -3089,7 +3095,7 @@ C:`
 `,
 D:`
 ## 今回の仕事
-利用者の希望に合わせて、三味線一挺のための新しい曲を作曲してください。既存の曲をそのまま写すのではなく、オリジナルの旋律にしてください。
+利用者の希望に合わせて、三味線のための新しい曲を作曲してください。既存の曲をそのまま写すのではなく、オリジナルの旋律にしてください。
 
 ## 三味線らしい曲にするための指針
 - 音階: 雰囲気に合わせて選んでください。
@@ -3103,6 +3109,8 @@ D:`
 - 同じ型の繰り返しと少しの変化（変奏）を組み合わせ、覚えやすい旋律にしてください。
 - 奏法（スクイ・ハジキ・ウチ・スリ）は、三味線として自然な所にだけ付けてください。難しさが「やさしい」なら控えめにしてください。
 - 手の位置を不自然に飛ばさないでください。勘所はおおむね fret 0〜15 の範囲にしてください。
+- 和音は、となり合う糸（一と二、二と三）か3本全部で作り、押さえる糸は1本だけにして、ほかは開放（fret 0）にしてください。
+  一の糸と三の糸だけを同時に弾く和音は使わないでください。
 
 ## 形の決まり
 - 曲の長さは、ちょうど totalMeasures 小節にしてください。最後の音は最後の小節の中で終わるようにしてください。
@@ -3111,6 +3119,22 @@ D:`
 - sections には、構成の部分ごとの名前と始まりの拍を書いてください。
 - title: 曲の雰囲気に合う日本語の題名（20文字以内）。
 - comment: どんな曲にしたかの短い説明（日本語、80文字以内）。
+`,
+/* 音を短い文字列で書いてもらうときの説明（動画の採譜と、複数パートの作曲。音が多いと答えが途中で切れるため） */
+N:`
+## notes の書き方
+notes は、音1つを「beat,dur,string,fret,tech」の順にカンマで区切った文字列にした配列です。空白は入れないでください。
+例: ["0,0.5,2,3,none","0.5,0.5,2,5,sukui","1,1,1,0,none"]
+`,
+/* 複数のパートの曲を作るときの追加の指針 */
+DP:n=>`
+## 複数のパートの決まり
+- 三味線 ${n} 挺の合奏曲です。parts に、ちょうど ${n} つのパートを書いてください。どのパートも、調子・本数・拍子・テンポ・小節数は同じです。
+- 1つ目のパートは「本手」で、主な旋律を受け持ちます。ほかのパートは、本手に合わせて次の役割にしてください。
+  2つ目「替手」: 本手に3度・6度・オクターブなどで寄りそったり、本手が伸ばしているすき間に合いの手を入れたりする
+${n>2?'  3つ目「低音」: 一の糸と二の糸の低い音や開放弦を中心に、拍をはっきり支える\n':''}${n>3?'  4つ目「上調子」: 高い勘所で、細かい飾りや掛け合いを入れる。休む所を多めにする\n':''}- どのパートも、1人で弾いて自然な手にしてください。全員がずっと同じ動きにならないよう、掛け合い・休み・そろえる所を作ってください。
+- 同じ拍で鳴る音どうしが、強い拍で半音でぶつからないようにしてください。区切りと終わりでは、全パートが同じ主要な音か、その5度・オクターブに落ち着かせてください。
+- name には、パートの名前（本手・替手 など、8文字以内）を書いてください。
 `};
 /* responseSchema（Gemini の形）。enum は文字列にしか付けられないので、数の候補は説明に書く。空の文字は enum に入れられない（400 になる）ので、奏法なしは none */
 const AIS=(()=>{const O=(p,req)=>({type:'OBJECT',properties:p,...(req?{required:req}:{})}),A=i=>({type:'ARRAY',items:i}),N={type:'NUMBER'},I={type:'INTEGER'},T={type:'STRING'},B={type:'BOOLEAN'};
@@ -3120,8 +3144,9 @@ const AIS=(()=>{const O=(p,req)=>({type:'OBJECT',properties:p,...(req?{required:
     A:O({tempo:N,tempoChanges:A(O({sec:N,tempo:N},['sec','tempo'])),beatsPerMeasure:BPM,firstBeatSec:N,tuning:TUNE,base:I,sections:A(O({name:T,startSec:N},['name','startSec'])),
       hasVoiceOrOtherInstruments:B,confidence:O({tempo:N,meter:N,tuning:N}),comment:T},['tempo','beatsPerMeasure','firstBeatSec','tuning','base','sections','comment']),
     B:O({drop:A(I),assign:A(O({i:I,string:STR,fret:I,tech:TECHE},['i','string','fret','tech'])),comment:T},['drop','assign','comment']),
-    C:O({title:T,tempo:N,beatsPerMeasure:BPM,firstBeatSec:N,tuning:TUNE,base:I,sections:SEC,notes:A(NOTE),uncertainRanges:A(O({fromBeat:N,toBeat:N})),comment:T},['tempo','beatsPerMeasure','firstBeatSec','tuning','base','notes','comment']),
-    D:O({title:T,tempo:N,beatsPerMeasure:BPM,totalMeasures:I,tuning:TUNE,base:I,sections:SEC,notes:A(NOTE),comment:T},['title','tempo','beatsPerMeasure','totalMeasures','tuning','base','sections','notes','comment'])};})();
+    C:O({title:T,tempo:N,beatsPerMeasure:BPM,firstBeatSec:N,tuning:TUNE,base:I,sections:SEC,notes:A(T),uncertainRanges:A(O({fromBeat:N,toBeat:N})),comment:T},['tempo','beatsPerMeasure','firstBeatSec','tuning','base','notes','comment']),
+    D:O({title:T,tempo:N,beatsPerMeasure:BPM,totalMeasures:I,tuning:TUNE,base:I,sections:SEC,notes:A(NOTE),comment:T},['title','tempo','beatsPerMeasure','totalMeasures','tuning','base','sections','notes','comment']),
+    DP:O({title:T,tempo:N,beatsPerMeasure:BPM,totalMeasures:I,tuning:TUNE,base:I,sections:SEC,parts:A(O({name:T,notes:A(T)},['name','notes'])),comment:T},['title','tempo','beatsPerMeasure','totalMeasures','tuning','base','sections','parts','comment'])};})();
 /* モデルの3つの種類。名前は Google がいつも最新のモデルを指してくれる別名（-latest）を使い、使えないときは一覧からいちばん新しいものを選ぶ */
 const GTIER=[
   {k:'std',alias:'gemini-flash-latest',t:'おすすめ（標準）',d:'速さと正確さのバランスがよく、無料でもたくさん使えます。迷ったらこれを選んでください。'},
@@ -3159,7 +3184,7 @@ const aiName=()=>IN_CLAUDE?'Claude':'Gemini';
 const TECHK=new Set(TECH.map(x=>x[0]));
 async function gemini(sys,user,schema,o={}){
   const parts=[];if(o.audio)parts.push({inlineData:{mimeType:'audio/wav',data:o.audio}});
-  if(o.video){const p={fileData:{fileUri:o.video.uri}};if(o.video.end>o.video.start)p.videoMetadata={startOffset:Math.floor(o.video.start)+'s',endOffset:Math.ceil(o.video.end)+'s'};parts.push(p);}
+  if(o.video){const p={fileData:{fileUri:o.video.uri}};const v={};if(o.video.start>0)v.startOffset=Math.floor(o.video.start)+'s';if(o.video.end>0)v.endOffset=Math.ceil(o.video.end)+'s';if(Object.keys(v).length)p.videoMetadata=v;parts.push(p);}
   parts.push({text:user});
   const body=JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts}],generationConfig:{temperature:o.temp??0.2,responseMimeType:'application/json',responseSchema:schema}});
   let fixed=false;
@@ -3175,7 +3200,7 @@ async function gemini(sys,user,schema,o={}){
     const j=await r.json(),c=(j.candidates||[])[0],txt=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||'').join(''):'';
     if(!txt&&j.promptFeedback&&j.promptFeedback.blockReason)throw new Error('Gemini が答えられない内容でした（'+j.promptFeedback.blockReason+'）');
     try{const v=JSON.parse(txt);if(v&&typeof v==='object')return v;}catch(e){}
-    if(k>=1)throw new Error(c&&c.finishReason==='MAX_TOKENS'?'AI の返事が長すぎて途中で切れました（範囲や長さを短くしてください）':'AI の返事を読めませんでした（もう一度お試しください）');
+    if(k>=1||(c&&c.finishReason==='MAX_TOKENS'))throw new Error(c&&c.finishReason==='MAX_TOKENS'?'AI の返事が長すぎて途中で切れました（範囲や長さを短くしてください）':'AI の返事を読めませんでした（もう一度お試しください）');
   }
 }
 /* AI に頼んで JSON を受け取る。読めない返事のときは一度だけやり直す */
@@ -3299,44 +3324,90 @@ async function aiRefine(r,o,audio,signal){
   const kept=notes.filter((n,i)=>!(useDrop&&drop.has(i)));
   return{notes:kept,dropped:useDrop?drop.size:0,overDrop:!useDrop&&drop.size>0,assigned:na,comment:cm[0]||''};
 }
+const PNAME=['本手','替手','低音','上調子'];
+/* 音1つ。「拍,長さ,糸,勘所,奏法」の文字列でも、{beat,dur,…} でも受け取る */
+function aiNote(n){if(n&&typeof n==='object')return n;if(typeof n!=='string')return null;const a=n.split(',').map(x=>x.trim());if(a.length<4||a.slice(0,4).some(x=>x===''))return null;return{beat:+a[0],dur:+a[1],string:+a[2],fret:+a[3],tech:a[4]||''};}
 /* C・D の答え（拍で書いた音の一覧）→ 下書き。ov: 利用者が指定した値（こちらを優先） */
 function aiToDraft(res,ov,title){
   const num=ov.num||([2,3,4].includes(res.beatsPerMeasure)?res.beatsPerMeasure:4);
   const kind=ov.kind||(TUN[res.tuning]&&res.tuning!=='custom'?res.tuning:'niage'),base=ov.base!=null?ov.base:(Number.isInteger(res.base)&&res.base>=0&&res.base<=11?res.base:4);
   const tun={kind,base},op=s=>45+base+TUN[kind].o[s],bpm=ov.bpm||Math.max(30,Math.min(300,Math.round(+res.tempo||100))),maxB=ov.meas?ov.meas*num:Infinity;
-  const seen=new Set(),notes=[];
-  for(const n of (Array.isArray(res.notes)?res.notes:[]).filter(n=>n&&typeof n==='object').sort((a,b)=>a.beat-b.beat)){
-    const b=+n.beat,d=+n.dur,s=n.string,f=n.fret;
-    if(!(b>=0)||!(d>0)||![0,1,2].includes(s)||!Number.isInteger(f)||f<0||f>24||b>=maxB)continue;
-    const k=Math.round(b*TQ)+'|'+s;if(seen.has(k))continue;seen.add(k); /* 同じ時刻・同じ糸の音は後の方を捨てる */
-    notes.push({t:b*TQ,e:Math.min(b+d,maxB)*TQ,m:op(s)+f,s,f,tech:n.tech&&TECHK.has(n.tech)?n.tech:''});}
+  const clean=list=>{const seen=new Set(),notes=[];
+    for(const n of (Array.isArray(list)?list:[]).map(aiNote).filter(Boolean).sort((a,b)=>a.beat-b.beat)){
+      const b=+n.beat,d=+n.dur,s=n.string,f=n.fret;
+      if(!(b>=0)||!(d>0)||![0,1,2].includes(s)||!Number.isInteger(f)||f<0||f>24||b>=maxB)continue;
+      const k=Math.round(b*TQ)+'|'+s;if(seen.has(k))continue;seen.add(k); /* 同じ時刻・同じ糸の音は後の方を捨てる */
+      notes.push({t:b*TQ,e:Math.min(b+d,maxB)*TQ,m:op(s)+f,s,f,tech:n.tech&&TECHK.has(n.tech)?n.tech:''});}
+    return notes;};
+  const nms=new Set(),parts=(Array.isArray(res.parts)?res.parts.filter(p=>p&&typeof p==='object').slice(0,ov.parts||4):[{name:'三味線',notes:res.notes}]).map((p,i)=>({name:String(p.name||'').trim().slice(0,12)||PNAME[i]||'パート'+(i+1),notes:clean(p.notes)})).filter(p=>p.notes.length);
+  for(const p of parts){const b=p.name;let k=2;while(nms.has(p.name))p.name=b+(k++);nms.add(p.name);}
+  const notes=parts.flatMap(p=>p.notes);
   const ml=num*TQ,add=[],st=new Set(),last=notes.reduce((e,n)=>Math.max(e,n.e),0);
   for(const x of Array.isArray(res.sections)?res.sections:[]){if(!x||!x.name)continue;const t=Math.max(0,Math.round((+x.beat||0)*TQ/ml))*ml;if(st.has(t)||t>=last)continue;st.add(t);add.push({k:'mark',type:'sec',t,d:TQ,text:String(x.name).slice(0,20)});}
   const o={title:safeName(title||res.title||'')||'AI の曲',num,tun};
-  const r=draftFrom(o,notes,bpm,add);r.o=o;return r;
+  if(parts.length<2){const r=draftFrom(o,notes,bpm,add);r.o=o;return r;}
+  const r=songFromNotes(o.title,num,4,()=>bpm,[],[],parts.map(p=>({name:p.name,tun,notes:p.notes,add:add.length?add:undefined})));
+  r.bpm=bpm;r.count=notes.length;r.notes=notes;r.parts=parts;r.add=add;r.o=o;return r;
 }
 const aiSel=(id,list,v,auto)=>`<select id="${id}">${auto?`<option value="ai" ${v==='ai'?'selected':''}>AI にまかせる</option>`:''}${list.map(([k,l])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${l}</option>`).join('')}</select>`;
 const TUNL=()=>Object.entries(TUN).filter(([k])=>k!=='custom').map(([k,v])=>[k,v.n]),HONL=()=>HON.map((h,i)=>[i,h.split('(')[0]]),NUML=[[2,'2/4拍子'],[3,'3/4拍子'],[4,'4/4拍子']];
 const ytId=u=>{const m=String(u).trim().match(/^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:null;};
-/* C：YouTube の URL から譜面を作る（動画はダウンロードせず、URL を Gemini に渡す） */
+/* 「4:32」「272」「1:02:03」→ 秒。読めないときは null */
+const secIn=v=>{const t=String(v).trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/：/g,':');if(!/^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(t))return null;return t.split(':').reduce((x,y)=>x*60+parseFloat(y),0);};
+const toMS=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,c=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${c}`:`${m}:${c}`;};
+/* YouTube の公式のプレーヤー。動画の長さを知るために、URL を入れたときだけ読み込む */
+let ytApi=null;
+const ytLoad=()=>ytApi||(ytApi=new Promise((res,rej)=>{if(window.YT&&window.YT.Player)return res(window.YT);
+  const no=()=>{ytApi=null;rej(new Error('load'));},tm=setTimeout(no,10000);window.onYouTubeIframeAPIReady=()=>{clearTimeout(tm);res(window.YT);};
+  const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=()=>{clearTimeout(tm);no();};document.head.appendChild(e);}));
+/* C：YouTube の URL から譜面を作る（動画はダウンロードせず、URL を Gemini に渡す）。範囲は、何もしなければ動画の最初から最後まで */
 async function ytDialog(){
   if(IN_CLAUDE){toast('YouTube から作る機能は GitHub Pages 版で使えます');return;}
   if(!aiMedia()&&!await aiSetup(true))return;
-  const L=Object.assign({url:'',a:0,b:60,tempo:'',num:'ai',kind:'ai',base:'ai',grid:'16'},STOR.get('shamifu.yt')||{}),row='display:grid;grid-template-columns:1fr 1fr;gap:8px';
-  const ok=await modal('YouTube から作る（AI）',`<p class="note" style="margin-top:0">YouTube で公開されている三味線の演奏を Gemini が聞いて、譜面の下書きを作ります。動画はダウンロードせず、URL だけを Google に送ります。長い動画は時間がかかるので、まず30秒〜1分ほどの範囲で試すのがおすすめです。</p>
+  const L=Object.assign({url:'',tempo:'',num:'ai',kind:'ai',base:'ai',grid:'16'},STOR.get('shamifu.yt')||{}),row='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+  if(!L.range){L.range=false;L.a='';L.b='';}
+  const pm=modal('YouTube から作る（AI）',`<p class="note" style="margin-top:0">YouTube で公開されている三味線の演奏を Gemini が聞いて、譜面の下書きを作ります。動画はダウンロードせず、URL だけを Google に送ります。</p>
     <label class="fld">YouTube の URL<input class="txt" id="ytU" inputmode="url" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…" value="${esc(L.url)}"></label>
-    <div style="${row}"><label class="fld">開始（秒）<input id="ytA" type="number" min="0" step="1" inputmode="numeric" value="${+L.a||0}"></label><label class="fld">終了（秒）<input id="ytB" type="number" min="1" step="1" inputmode="numeric" value="${+L.b||60}"></label></div>
+    <div id="ytP" class="ytp" hidden></div><p class="note" id="ytD" aria-live="polite" hidden></p>
+    <label class="fck"><input type="checkbox" id="ytR" ${L.range?'checked':''}>使う範囲を自分で決める</label>
+    <div id="ytAB" style="${row}" ${L.range?'':'hidden'}><label class="fld">開始（分:秒）<input id="ytA" autocomplete="off" placeholder="0:00" value="${esc(L.a)}"></label><label class="fld">終了（分:秒）<input id="ytB" autocomplete="off" placeholder="最後まで" value="${esc(L.b)}"></label></div>
     <div style="${row}"><label class="fld">テンポ（♩/分）<input id="ytT" type="number" min="30" max="300" placeholder="空欄＝おまかせ" inputmode="numeric" value="${esc(L.tempo)}"></label><label class="fld">拍子${aiSel('ytS',NUML,L.num,1)}</label></div>
     <div style="${row}"><label class="fld">調子${aiSel('ytK',TUNL(),L.kind,1)}</label><label class="fld">本数${aiSel('ytH',HONL(),L.base,1)}</label></div>
     <label class="fld">リズムの細かさ${aiSel('ytG',[['8','8分まで'],['16','16分まで'],['32','32分まで']],L.grid)}</label>
-    <p class="note">無料枠では、送った内容が Google のサービスの改善に使われることがあります。</p>`,{ok:'作る',noFocus:!!L.url});
+    <p class="note">無料枠では、送った内容が Google のサービスの改善に使われることがあります。</p>`,{ok:'作る',noFocus:!!L.url,oninput:e=>{if(e.target.id==='ytU'){clearTimeout(tm);tm=setTimeout(look,400);}else if(e.target.id==='ytR'){$('#ytAB').hidden=!e.target.checked;if(e.target.checked)fill();say();}}});
+  let tm=0,pl=null,dur=0,cur=null,seq=0,st='';
+  /* 範囲の欄が空なら、動画の長さに合わせて入れる */
+  const fill=()=>{if(!$('#ytA').value.trim())$('#ytA').value='0:00';if(!$('#ytB').value.trim()&&dur)$('#ytB').value=toMS(dur);};
+  const say=()=>{const d=$('#ytD'),on=$('#ytR').checked;d.hidden=!st&&!dur;d.textContent=dur?`動画の長さ：${toMS(dur)}`+(on?'':'（最初から最後まで使います）')+(dur>300&&!on?'。5分を超える動画は、時間がかかったり途中で切れたりすることがあります。そのときは「使う範囲を自分で決める」で短くしてください。':''):st;};
+  const drop=()=>{if(pl){try{pl.destroy();}catch(e){}pl=null;}$('#ytP').innerHTML='';$('#ytP').hidden=true;};
+  const look=async()=>{
+    const u=$('#ytU').value.trim(),id=ytId(u);if(id&&id===cur)return;
+    const my=++seq;if(cur!==null||u!==L.url){$('#ytA').value='';$('#ytB').value='';} /* 別の動画にしたら、範囲も入れ直す */
+    cur=id||'';dur=0;drop();
+    if(!id){st=u?'YouTube の動画の URL を入れてください。':'';say();return;}
+    st='動画の長さを調べています…';say();
+    try{const YT=await ytLoad();if(my!==seq)return;
+      const box=$('#ytP'),el=document.createElement('div');box.appendChild(el);box.hidden=false;
+      const x=await new Promise((res,rej)=>{const to=setTimeout(()=>rej(0),12000);
+        pl=new YT.Player(el,{videoId:id,width:'100%',height:'200',playerVars:{playsinline:1,rel:0},events:{onError:e=>{clearTimeout(to);rej(e.data);},
+          onReady:e=>{const q=()=>{if(my!==seq)return;const v=e.target.getDuration();if(v>0){clearTimeout(to);res(v);}else setTimeout(q,250);};q();}}});});
+      if(my!==seq)return;dur=x;if($('#ytR').checked)fill();say();
+    }catch(e){if(my!==seq)return;drop();st=e===100?'この動画は見つからないか、公開されていません。URL を確かめてください。':'動画の長さは調べられませんでしたが、このまま最初から最後まで使えます。';say();}
+  };
+  look();
+  const ok=await pm;clearTimeout(tm);seq++;drop();
   if(!ok)return;
-  const url=$('#ytU').value.trim(),id=ytId(url);if(!id){toast('YouTube の動画の URL を入れてください');return;}
-  const a=Math.max(0,+$('#ytA').value||0),b=Math.max(0,+$('#ytB').value||0);if(b-a<2){toast('範囲が短すぎます（終了を開始より後にしてください）');return;}
-  const t0=+$('#ytT').value;Object.assign(L,{url,a,b,tempo:t0>=30&&t0<=300?String(t0):'',num:$('#ytS').value,kind:$('#ytK').value,base:$('#ytH').value,grid:$('#ytG').value});STOR.set('shamifu.yt',L);
+  const url=$('#ytU').value.trim(),id=ytId(url),range=$('#ytR').checked,t0=+$('#ytT').value;
+  Object.assign(L,{url,range,a:range?$('#ytA').value.trim():'',b:range?$('#ytB').value.trim():'',tempo:t0>=30&&t0<=300?String(t0):'',num:$('#ytS').value,kind:$('#ytK').value,base:$('#ytH').value,grid:$('#ytG').value});STOR.set('shamifu.yt',L);
+  const again=m=>{toast(m);return ytDialog();}; /* 入れた内容を残したまま、もう一度開く */
+  if(!id)return again('YouTube の動画の URL を入れてください');
+  let a=0,b=0;if(range){a=L.a?secIn(L.a):0;b=L.b?secIn(L.b):0;if(a==null||b==null)return again('範囲は「1:30」のように、分:秒で入れてください');
+    if(dur){if(b>dur)b=dur;if(a>=dur)return again(`開始は、動画の長さ（${toMS(dur)}）より前にしてください`);if(b>=Math.floor(dur))b=0;}
+    if(b&&b-a<2)return again('範囲が短すぎます（終了を開始より後にしてください）');}
+  const rg=a||b?`動画の ${a} 秒から${b?` ${b} 秒まで`:'最後まで'}`:'動画の最初から最後まで',len=(b||dur)-a;
   const ov={num:L.num==='ai'?0:+L.num,kind:L.kind==='ai'?'':L.kind,base:L.base==='ai'?null:+L.base,bpm:+L.tempo||0};
-  const user=`採譜する範囲: 動画の ${a}〜${b} 秒\n利用者が指定した値（空欄は「おまかせ」）: テンポ ${L.tempo} / 拍子 ${ov.num?ov.num+'/4':''} / 調子 ${ov.kind} / 本数 ${ov.base!=null?ov.base:''}\nリズムの細かさ: ${L.grid}分まで`;
-  const res=await aiRun('YouTube から作っています','Gemini が動画を聞いて採譜しています…（1〜3分ほどかかります）',sig=>aiJSON(AIP.common+AIP.C,user,AIS.C,{video:{uri:'https://www.youtube.com/watch?v='+id,start:a,end:b},temp:0.2,signal:sig}));
+  const user=`採譜する範囲: ${rg}\n利用者が指定した値（空欄は「おまかせ」）: テンポ ${L.tempo} / 拍子 ${ov.num?ov.num+'/4':''} / 調子 ${ov.kind} / 本数 ${ov.base!=null?ov.base:''}\nリズムの細かさ: ${L.grid}分まで`;
+  const res=await aiRun('YouTube から作っています','Gemini が動画を聞いて採譜しています…（'+(len>0&&len<=90?'1〜3分':'数分')+'ほどかかります）',sig=>aiJSON(AIP.common+AIP.C+AIP.N,user,AIS.C,{video:{uri:'https://www.youtube.com/watch?v='+id,start:a,end:b},temp:0.2,signal:sig}));
   if(!res)return;
   if(!Array.isArray(res.notes)||!res.notes.length){toast(res.comment?'AI：'+String(res.comment).slice(0,80):'三味線の音を見つけられませんでした');return;}
   const r=aiToDraft(res,ov,res.title||'YouTube から作った曲');if(!r.count){toast('使える音がありませんでした。範囲を変えてもう一度お試しください');return;}
@@ -3347,11 +3418,12 @@ async function ytDialog(){
 /* D：自動作曲 */
 async function composeDialog(){
   if(!aiText()){if(IN_CLAUDE){toast('この画面では AI を使えません');return;}if(!await aiSetup(true))return;}
-  const L=Object.assign({mood:'',form:'',meas:16,kind:'ai',base:'ai',num:'ai',tempo:'',genre:'おまかせ',diff:'ふつう',ref:false},STOR.get('shamifu.comp')||{}),row='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+  const L=Object.assign({mood:'',form:'',meas:16,parts:1,kind:'ai',base:'ai',num:'ai',tempo:'',genre:'おまかせ',diff:'ふつう',ref:false},STOR.get('shamifu.comp')||{}),row='display:grid;grid-template-columns:1fr 1fr;gap:8px';
   const hasRef=S.items.some(i=>i.k==='note');
-  const ok=await modal('AI で作曲',`<p class="note" style="margin-top:0">雰囲気や構成を書くと、${aiName()} が三味線一挺のための新しい曲を作ります。下書きを聞いてから、新しい曲にするかパートに入れるかを選べます。</p>
+  const ok=await modal('AI で作曲',`<p class="note" style="margin-top:0">雰囲気や構成を書くと、${aiName()} が三味線の新しい曲を作ります。下書きを聞いてから、新しい曲にするかパートに入れるかを選べます。</p>
     <label class="fld">雰囲気・イメージ<textarea class="txt" id="cpM" rows="3" maxlength="400" placeholder="例：秋の夕暮れ、しっとり寂しげに。後半は少し明るく">${esc(L.mood)}</textarea></label>
     <label class="fld">構成（空欄＝AI にまかせる）<input class="txt" id="cpF" maxlength="200" placeholder="例：前弾き 4小節 → 本歌 8小節 → 合の手 4小節" value="${esc(L.form)}"></label>
+    <label class="fld">パートの数${aiSel('cpP',[[1,'1パート（独奏）'],[2,'2パート（本手・替手）'],[3,'3パート（本手・替手・低音）'],[4,'4パート（本手・替手・低音・上調子）']],L.parts)}</label>
     <div style="${row}"><label class="fld">長さ（小節）<input id="cpL" type="number" min="4" max="64" inputmode="numeric" value="${+L.meas||16}"></label><label class="fld">テンポ（♩/分）<input id="cpT" type="number" min="30" max="300" placeholder="空欄＝おまかせ" inputmode="numeric" value="${esc(L.tempo)}"></label></div>
     <div style="${row}"><label class="fld">調子${aiSel('cpK',TUNL(),L.kind,1)}</label><label class="fld">本数${aiSel('cpH',HONL(),L.base,1)}</label></div>
     <div style="${row}"><label class="fld">拍子${aiSel('cpS',NUML,L.num,1)}</label><label class="fld">ジャンル寄せ${aiSel('cpG',['おまかせ','民謡風','長唄風','端唄・小唄風','津軽風','現代的'].map(x=>[x,x]),L.genre)}</label></div>
@@ -3359,19 +3431,19 @@ async function composeDialog(){
     <label class="fck"><input type="checkbox" id="cpR" ${L.ref&&hasRef?'checked':''} ${hasRef?'':'disabled'}>今のパート「${esc(curPart().name)}」の感じを参考にする</label>
     ${IN_CLAUDE?'':'<p class="note">無料枠では、送った内容が Google のサービスの改善に使われることがあります。</p>'}`,{ok:'作曲する',noFocus:true});
   if(!ok)return;
-  const t0=+$('#cpT').value;Object.assign(L,{mood:$('#cpM').value.trim(),form:$('#cpF').value.trim(),meas:Math.max(4,Math.min(64,Math.round(+$('#cpL').value||16))),tempo:t0>=30&&t0<=300?String(t0):'',
+  const t0=+$('#cpT').value;Object.assign(L,{parts:+$('#cpP').value||1,mood:$('#cpM').value.trim(),form:$('#cpF').value.trim(),meas:Math.max(4,Math.min(64,Math.round(+$('#cpL').value||16))),tempo:t0>=30&&t0<=300?String(t0):'',
     kind:$('#cpK').value,base:$('#cpH').value,num:$('#cpS').value,genre:$('#cpG').value,diff:$('#cpD').value,ref:$('#cpR').checked});
   STOR.set('shamifu.comp',L);composeRun(L);
 }
 async function composeRun(L){
-  const ov={num:L.num==='ai'?0:+L.num,kind:L.kind==='ai'?'':L.kind,base:L.base==='ai'?null:+L.base,bpm:+L.tempo||0,meas:L.meas};
+  const ov={num:L.num==='ai'?0:+L.num,kind:L.kind==='ai'?'':L.kind,base:L.base==='ai'?null:+L.base,bpm:+L.tempo||0,meas:L.meas,parts:Math.max(1,Math.min(4,+L.parts||1))},np=ov.parts;
   let ref='';if(L.ref){const ns=S.items.filter(i=>i.k==='note').sort((a,b)=>a.t-b.t).slice(0,300).map(n=>({beat:+(n.t/TQ).toFixed(3),dur:+(n.d/TQ).toFixed(3),string:n.s,fret:n.f,tech:n.tech||'none'}));
     if(ns.length)ref=`\n参考にする旋律（調子: ${tunTxt(tunAt(0))}。この雰囲気・手の感じを参考にしてください。そのまま写さないでください）:\n${JSON.stringify(ns)}`;}
-  const user=`雰囲気・イメージ: ${L.mood||'おまかせ'}\n構成: ${L.form||'おまかせ'}\n長さ: ${L.meas} 小節\n調子: ${ov.kind||'おまかせ'} / 本数: ${ov.base!=null?ov.base:'おまかせ'}\n拍子: ${ov.num?ov.num+'/4':'おまかせ'} / テンポ: ♩=${ov.bpm||'おまかせ'}\nジャンル寄せ: ${L.genre} / 難しさ: ${L.diff}${ref}`;
-  const res=await aiRun('AI で作曲しています',`${aiName()} が曲を作っています…（1分ほどかかります）`,sig=>aiJSON(AIP.common+AIP.D,user,AIS.D,{temp:0.9,signal:sig,tier:'complex'}));
+  const user=`雰囲気・イメージ: ${L.mood||'おまかせ'}\n構成: ${L.form||'おまかせ'}\n編成: 三味線 ${np} パート\n長さ: ${L.meas} 小節\n調子: ${ov.kind||'おまかせ'} / 本数: ${ov.base!=null?ov.base:'おまかせ'}\n拍子: ${ov.num?ov.num+'/4':'おまかせ'} / テンポ: ♩=${ov.bpm||'おまかせ'}\nジャンル寄せ: ${L.genre} / 難しさ: ${L.diff}${ref}`;
+  const res=await aiRun('AI で作曲しています',`${aiName()} が${np>1?np+'パートの':''}曲を作っています…（${np>1?'1〜4分':'1分'}ほどかかります）`,sig=>aiJSON(AIP.common+AIP.D+(np>1?AIP.DP(np)+AIP.N:''),user,np>1?AIS.DP:AIS.D,{temp:0.9,signal:sig,tier:'complex',cache:false}));
   if(!res)return;
   const r=aiToDraft(res,ov,res.title);if(!r.count){toast('曲を作れませんでした。もう一度お試しください');return;}
-  r.msg=`AI が「${esc(r.o.title)}」を作りました（${Math.max(1,Math.ceil(r.notes.reduce((e,n)=>Math.max(e,n.e),0)/(r.o.num*TQ)))}小節・テンポ ♩=${r.bpm}・${r.count}個の音）。`;r.aiNote=res.comment;
+  {const g=r.parts?r.parts.length:1;r.msg=`AI が「${esc(r.o.title)}」を作りました（${g>1?g+'パート・':''}${Math.max(1,Math.ceil(r.notes.reduce((e,n)=>Math.max(e,n.e),0)/(r.o.num*TQ)))}小節・テンポ ♩=${r.bpm}・${r.count}個の音）。${g<np?`${np}パートを頼みましたが、返ってきたのは${g}パートでした。「もう一度作る」で作り直せます。`:''}`;}r.aiNote=res.comment;
   draftDialog(r,{...r.o,pname:'AI 作曲',regen:()=>composeRun(L)});
 }
 /* D の続き：選んだ範囲の小節だけを AI で作り直す（今のパート） */
