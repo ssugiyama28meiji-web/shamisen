@@ -157,7 +157,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .durrow span{min-width:8em;text-align:center;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .fck{display:flex;gap:10px;align-items:center;margin:8px 0;font-size:14px;color:var(--ink)}.fck input{width:20px;height:20px;flex:none;accent-color:var(--note)}
-.imode{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}.imode label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--edge);border-radius:var(--r2);cursor:pointer}.imode label:has(input:checked){border-color:var(--note);background:color-mix(in srgb,var(--note) 10%,transparent)}.imode input{margin-top:3px;accent-color:var(--note)}.imode b{display:block}.imode small{color:var(--mut);font-size:12px}
+.imode{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}.imode label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--edge);border-radius:var(--r2);cursor:pointer}.imode label:has(input:checked){border-color:var(--note);background:color-mix(in srgb,var(--note) 10%,transparent)}.imode input{margin-top:3px;accent-color:var(--note);flex:none}.imode b{display:block}.imode small{color:var(--mut);font-size:12px}
 .chips button,.rnd{min-height:40px;min-width:44px;padding:0 12px;border-radius:999px;border:1px solid var(--edge);background:var(--bg)}
 .chips button[aria-pressed=true]{background:var(--note);color:var(--noteink);border-color:var(--note)}
 .mv{justify-content:center;margin-top:8px}
@@ -215,7 +215,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .keys{margin:0;padding-left:1.2em;font-size:14px}
 .keys li{margin:3px 0}
 kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radius:4px;padding:2px 5px;background:var(--panel)}
-@media(max-width:600px){.lenbad{margin-top:1px;padding:0 5px;font-size:12px;line-height:1.3}:root{--lw:118px}.ls,.lp{font-size:12.5px}#metaTxt,.wide,.pn b{display:none}.part{padding:6px;gap:5px}.part .play{height:34px;border-radius:999px}.part .play svg{width:20px;height:20px}.pb{font-size:12px;height:30px}#tunTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root{--top:220px}}
+@media(max-width:600px){.lenbad{margin-top:1px;padding:0 5px;font-size:12px;line-height:1.3}:root{--lw:118px}.ls,.lp{font-size:12.5px}#metaTxt,.ib.wide,.pn b{display:none}.part{padding:6px;gap:5px}.part .play{height:34px;border-radius:999px}.part .play svg{width:20px;height:20px}.pb{font-size:12px;height:30px}#tunTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root{--top:220px}}
 @media(max-width:600px){.ib{width:36px;height:44px}.ib.pt{width:28px}.bar{gap:1px}.bsp{display:none}#title{padding:7px 6px}.pb{padding:0;letter-spacing:-.03em}}
 /* 押した手ごたえと、ときどき開く画面の動き。何度も開く右クリックのメニューと音符の設定は動かさない */
 .ib,.btn,.sm,.pb,.rnd,.chips button,.selbar button,.tkpop button{transition:background-color .15s ease-out,scale .15s ease-out}
@@ -1188,7 +1188,7 @@ function modal(title,html,opt={}){
     B.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();done(true);}};
     const done=v=>{$('#modal').hidden=true;B.onclick=B.oninput=B.onkeydown=null;mDone=null;if(from&&from!==document.body&&from.isConnected&&from.offsetParent)from.focus({preventScroll:true});else if(document.activeElement&&$('#modal').contains(document.activeElement))document.activeElement.blur();res(v);};mDone=done;
     $('#mOk').onclick=()=>done(true);$('#mCa').onclick=()=>done(false);
-    const f=opt.noFocus?null:B.querySelector('input,select,textarea');setTimeout(()=>(f||$('#mOk')).focus(),30);
+    const f=opt.noFocus?null:B.querySelector('input,select,textarea');$('#modal .mbox').scrollTop=0;setTimeout(()=>(f||$('#mOk')).focus({preventScroll:!f}),30);
   });
 }
 const closeModal=()=>mDone&&mDone(false);
