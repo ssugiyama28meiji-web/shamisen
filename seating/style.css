@@ -106,7 +106,8 @@ a { color: var(--accent); }
 .seat .df { position: absolute; right: -8px; bottom: -9px; background: var(--accent); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 4px; line-height: 16px; pointer-events: none; }
 .seat .df.nw { background: var(--in); }
 .slabel { position: absolute; width: var(--seat-w); text-align: center; color: var(--pink); font-size: 13px; white-space: nowrap; overflow: visible; pointer-events: none; }
-.cline { position: absolute; top: 15px; bottom: 0; width: 0; border-left: 2px dashed rgba(224, 38, 27, .45); pointer-events: none; }
+.cline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed rgba(224, 38, 27, .45); pointer-events: none; }
+.stage .cline { top: 15px; } /* 舞台の図は、線の上に「観客」の文字がある */
 .cmark { position: absolute; top: 0; transform: translateX(-50%); color: #e0261b; font-size: 12px; font-weight: 700; line-height: 14px; white-space: nowrap; pointer-events: none; }
 .grp { position: absolute; border-radius: 10px; border: 1.5px solid rgba(0,0,0,.25); }
 .glabel { position: absolute; font-size: 13px; color: #555; white-space: nowrap; background: none; border: none; padding: 0 3px; cursor: pointer; }
