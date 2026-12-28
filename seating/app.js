@@ -1651,28 +1651,22 @@ async function fbSetup() {
   }
 }
 
-/* ---------- PDF（印刷） ---------- */
+/* ---------- PDF ---------- */
 async function pdfDialog() {
   const ps = songList();
   const v = await modal('PDF にする', `<label class="fld"><span>1ページに入れる数</span><select id="pdN"><option value="1">1つ</option><option value="2" selected>2つ</option><option value="3">3つ</option><option value="4">4つ</option></select></label>
     <div class="fld"><span>入れるもの</span>${ps.map(p => `<label class="chk"><input type="checkbox" class="pdP" value="${p.id}" checked> ${esc(pieceName(p))}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="pdPer"> 最後に「個人別の出番」の表を付ける</label>
     ${ps.length > 1 ? '<label class="chk"><input type="checkbox" id="pdCh" checked> 最後に「席移動の表」を付ける</label>' : ''}
-    <label class="chk"><input type="checkbox" id="pdMv"> 最後に「入退場の一覧」を付ける</label>
-    ${byFile() ? '' : '<p class="hint">次に出る印刷の画面で、送信先（プリンター）を「PDF に保存」にしてください。</p>'}`,
+    <label class="chk"><input type="checkbox" id="pdMv"> 最後に「入退場の一覧」を付ける</label>`,
     [{ t: 'キャンセル', v: null }, { t: 'PDF を作る', v: 'ok', pri: true }], { read: () => ({ n: +$('#pdN').value, ids: $$('.pdP').filter(c => c.checked).map(c => c.value), per: $('#pdPer').checked, mv: $('#pdMv').checked, ch: !!$('#pdCh')?.checked }) });
   if (!v) return;
   printOut(v.ids, v.n, v.per, v.mv, v.ch);
 }
-/* スマホ・タブレットでは、印刷の画面を通さずに PDF のファイルを作る。パソコンでは印刷の画面を出す */
+/* 指で使う端末（スマホ・タブレット）か。保存のしかたの案内を変えるのに使う */
 const byFile = () => matchMedia('(pointer: coarse)').matches;
-function outDoc(html, name) {
-  if (byFile()) return fileDialog({ head: 'PDF を作る', name, ext: 'pdf', type: 'application/pdf', make: async (step, title) => { const r = await makePDF(html, title, (i, n) => step(i / n, `${Math.min(i + 1, n)} / ${n}ページ`)); return r && { blob: r.blob, info: `${r.n}ページ` }; } });
-  $('#print').innerHTML = html;
-  /* 日本語の書体を読み終えてから印刷の画面を出す（ネットにつながらないときは待ちすぎない） */
-  const font = document.fonts?.load('15px "Noto Sans JP"', $('#print').textContent).catch(() => {});
-  Promise.race([font, new Promise(r => setTimeout(r, 2500))]).then(() => setTimeout(() => print(), 80));
-}
+/* 印刷の画面は通さずに、その場で PDF のファイルを作って、保存・送信のボタンを出す */
+const outDoc = (html, name) => fileDialog({ head: 'PDF を作る', name, ext: 'pdf', type: 'application/pdf', make: async (step, title) => { const r = await makePDF(html, title, (i, n) => step(i / n, `${Math.min(i + 1, n)} / ${n}ページ`)); return r && { blob: r.blob, info: `${r.n}ページ` }; } });
 /* 端末の中でファイルを作り、保存・ほかのアプリへ送るボタンを出す。make(step, 題名) は { blob, info } を返す（やめたときは null） */
 async function fileDialog({ head, name, ext, type, make, video }) {
   const title = `${S().meta.title || '座席表'}_${name}`, fname = title.replace(/[\\/:*?"<>|\s]+/g, '_') + '.' + ext; let stop = false, url = '';
@@ -1689,8 +1683,10 @@ async function fileDialog({ head, name, ext, type, make, video }) {
         const inApp = /Line\/|FBA[NV]|Instagram/i.test(navigator.userAgent), phoneVideo = video && share && byFile(), only = share && (inApp || navigator.standalone) && !phoneVideo;
         /* スマホの動画は、共有の画面から「ビデオを保存」で写真に入れるのがいちばん簡単なので、そちらを先にする */
         const save = `<a class="btn ${phoneVideo ? '' : 'pri'}" id="pfS" href="${url}" download="${esc(fname)}">${phoneVideo ? 'ファイルとして保存' : '保存する'}</a>`, send = share ? `<button class="btn ${only || phoneVideo ? 'pri' : ''}" id="pfT">${only || phoneVideo ? '保存・送る' : 'ほかのアプリに送る'}</button>` : '';
-        const how = phoneVideo ? '「保存・送る」を押すと、LINE などに送れます。iPhone では「ビデオを保存」を選ぶと「写真」に入ります。' : only ? '次に出る画面で「ファイルに保存」を選ぶと、この端末に保存できます。' : byFile() ? '「保存する」を押すと、「ファイル」アプリの「ダウンロード」などに入ります。' : '「保存する」を押すと、「ダウンロード」のフォルダーに入ります。';
-        say(`<p style="margin:0 0 14px">できました（${r.info}・${mb < .1 ? '0.1' : mb.toFixed(1)}MB）</p>${video ? `<video src="${url}" controls playsinline muted preload="metadata"></video>` : ''}<div class="pfb">${phoneVideo ? send + (inApp ? '' : save) : (only ? '' : save) + send}</div>
+        const how = phoneVideo ? '「保存・送る」を押すと、LINE などに送れます。iPhone では「ビデオを保存」を選ぶと「写真」に入ります。' : only ? '次に出る画面で「ファイルに保存」を選ぶと、この端末に保存できます。' : byFile() ? '「保存する」を押すと、「ファイル」アプリの「ダウンロード」などに入ります。' : `「保存する」を押すと、「ダウンロード」のフォルダーに入ります。${share ? '' : 'LINE やメールで送るときは、保存したファイルを添付してください。'}`;
+        /* パソコンでは、保存する前に別のタブで見たり、そこから印刷したりできる */
+        const view = byFile() || video ? '' : `<a class="btn" id="pfV" href="${url}" target="_blank" rel="noopener">開いて見る・印刷する</a>`;
+        say(`<p style="margin:0 0 14px">できました（${r.info}・${mb < .1 ? '0.1' : mb.toFixed(1)}MB）</p>${video ? `<video src="${url}" controls playsinline muted preload="metadata"></video>` : ''}<div class="pfb">${phoneVideo ? send + (inApp ? '' : save) : (only ? '' : save) + send + view}</div>
           <p class="hint" style="margin-bottom:0">${how}${inApp ? '保存できないときは、このページを Safari や Chrome で開いてください。' : ''}</p>`);
         $('#pfT', bg)?.addEventListener('click', () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast('送れませんでした。「保存する」を試してください'); }));
         $('.pfb .pri', bg)?.focus({ preventScroll: true });
