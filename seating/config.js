@@ -6,4 +6,4 @@
 
    - どちらも Firebase が公開を前提にしている値で、パスワードではない。守っているのは firestore.rules。
    - 一度決めたら変えない。短い共有リンク（#c=…）は、ここのプロジェクトを開く。 */
-export const SHARED = null;
+export const SHARED = { p: 'shamisen-seating', k: 'AIzaSyA2L-TRWoH94QyMKYCNHPg-zHpT_Kr0uLU' };
