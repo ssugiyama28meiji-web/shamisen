@@ -17,7 +17,7 @@
 - 曲と曲の間は、続けて出る人も含めて全員がいったん舞台袖にはける（曲ごとに「舞台に残る」にもできる。席移動の前後は舞台の上で動く）。退場は全員いっせいに立ってから、入場は着いた人から座る（どちらも曲ごとに変えられる）
 - シミュレーション（はじめの入場 → 曲・席移動 → おわりの退場を動かして見る。決めた順番で、席の前に立ってから座る。速さ、1人を追う、一覧の PDF）
 - 個人別の出番の表、版の保存と復元、元に戻す／やり直す
-- PDF（印刷の画面から「PDF に保存」）
+- PDF（スマホ・タブレットでは、そのままファイルを作って保存・送信。パソコンでは印刷の画面から「PDF に保存」）
 - **共有**：リンクを開いた人どうしで同時に編集、今開いている人の表示、曲・席へのコメント（返信・解決）
 
 ## 保存先
@@ -38,6 +38,8 @@
 | `index.html` / `style.css` / `app.js` | アプリ本体（ビルドはいりません。直せばそのまま反映されます） |
 | `fonts/` | 日本語の書体 [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（SIL Open Font License 1.1）。どの端末でも漢字が日本の字形で出るように同梱。字の種類ごとに分かれていて、使う字の分だけ読み込む（`@fontsource-variable/noto-sans-jp` 6.0.0 から） |
 | `firebase.js` | Firebase の SDK（app と firestore だけをまとめたもの。Apache License 2.0） |
+| `pdf.js` | スマホ用に PDF のファイルを作る（印刷と同じ中身を絵にして A4 に入れる） |
+| `html2canvas.min.js` | 画面の一部を絵にする [html2canvas](https://github.com/niklasvh/html2canvas) 1.4.1（MIT License。PDF を作るときだけ読み込む） |
 | `xlsx.core.min.js` | Excel を読む SheetJS 0.18.5（Apache License 2.0。取り込むときだけ読み込む） |
 | `config.js` | 共有の保存先（Firebase の projectId と apiKey。どちらも公開を前提にした値で、パスワードではない）。一度決めたら変えない |
 | `sim.js` | 席の移り変わり（だれが・いつ・どこを通るか）の計算。画面には触らない |

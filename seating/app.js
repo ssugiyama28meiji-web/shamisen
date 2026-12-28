@@ -17,6 +17,7 @@
 import { splitName } from './namesplit.js';
 import { buildSim, personAt, segAt, seatChanged } from './sim.js';
 import { SHARED } from './config.js';
+import { makePDF } from './pdf.js';
 
 /* ---------- 小さな道具 ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -1399,13 +1400,43 @@ async function pdfDialog() {
     <div class="fld"><span>入れるもの</span>${ps.map(p => `<label class="chk"><input type="checkbox" class="pdP" value="${p.id}" checked> ${esc(pieceName(p))}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="pdPer"> 最後に「個人別の出番」の表を付ける</label>
     <label class="chk"><input type="checkbox" id="pdMv"> 最後に「入退場と席移動の一覧」を付ける</label>
-    <p class="hint">次に出る印刷の画面で、送信先（プリンター）を「PDF に保存」にしてください。iPhone では、印刷の画面で共有ボタン →「ファイルに保存」です。</p>`,
+    ${byFile() ? '' : '<p class="hint">次に出る印刷の画面で、送信先（プリンター）を「PDF に保存」にしてください。</p>'}`,
     [{ t: 'キャンセル', v: null }, { t: 'PDF を作る', v: 'ok', pri: true }], { read: () => ({ n: +$('#pdN').value, ids: $$('.pdP').filter(c => c.checked).map(c => c.value), per: $('#pdPer').checked, mv: $('#pdMv').checked }) });
   if (!v) return;
   printOut(v.ids, v.n, v.per, v.mv);
 }
+/* スマホ・タブレットでは、印刷の画面を通さずに PDF のファイルを作る。パソコンでは印刷の画面を出す */
+const byFile = () => matchMedia('(pointer: coarse)').matches;
+function outDoc(html, name) {
+  if (byFile()) return fileDialog(html, name);
+  $('#print').innerHTML = html;
+  /* 日本語の書体を読み終えてから印刷の画面を出す（ネットにつながらないときは待ちすぎない） */
+  const font = document.fonts?.load('15px "Noto Sans JP"', $('#print').textContent).catch(() => {});
+  Promise.race([font, new Promise(r => setTimeout(r, 2500))]).then(() => setTimeout(() => print(), 80));
+}
+async function fileDialog(html, name) {
+  const title = `${S().meta.title || '座席表'}_${name}`, fname = title.replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf'; let stop = false, url = '';
+  await modal('PDF を作る', '<div id="pfB" aria-live="polite"><p style="margin:0">準備しています…</p></div>', [{ t: '閉じる', v: null }], {
+    sticky: true,
+    init: async bg => {
+      const box = $('#pfB', bg), say = h => { box.innerHTML = h; };
+      try {
+        const r = await makePDF(html, title, (i, n) => { if (stop) return false; say(`<p style="margin:0 0 10px">作っています… ${Math.min(i + 1, n)} / ${n}ページ</p><progress max="${n}" value="${i}" aria-label="できた割合"></progress>`); });
+        if (!r || stop) return;
+        const file = new File([r.blob], fname, { type: 'application/pdf' }), share = !!navigator.canShare?.({ files: [file] }), mb = r.blob.size / 1048576; url = URL.createObjectURL(r.blob);
+        /* ホーム画面から開いたときや、LINE などのアプリの中では、ファイルのダウンロードが動かないことがある */
+        const inApp = /Line\/|FBA[NV]|Instagram/i.test(navigator.userAgent), only = share && (inApp || navigator.standalone);
+        say(`<p style="margin:0 0 14px">できました（${r.n}ページ・${mb < .1 ? '0.1' : mb.toFixed(1)}MB）</p><div class="pfb">${only ? '' : `<a class="btn pri" id="pfS" href="${url}" download="${esc(fname)}">保存する</a>`}${share ? `<button class="btn ${only ? 'pri' : ''}" id="pfT">${only ? '保存・送る' : 'ほかのアプリに送る'}</button>` : ''}</div>
+          <p class="hint" style="margin-bottom:0">${only ? '次に出る画面で「ファイルに保存」を選ぶと、この端末に保存できます。' : '「保存する」を押すと、「ファイル」アプリの「ダウンロード」などに入ります。'}${inApp ? '保存できないときは、このページを Safari や Chrome で開いてください。' : ''}</p>`);
+        $('#pfT', bg)?.addEventListener('click', () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast('送れませんでした。「保存する」を試してください'); }));
+        (($('#pfS', bg) || $('#pfT', bg)))?.focus({ preventScroll: true });
+      } catch (e) { console.error(e); if (!stop) say(`<p class="err" style="margin:0">${esc(e.message || 'PDF を作れませんでした')}</p>`); }
+    },
+  });
+  stop = true; if (url) setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 function printOut(ids, n, per, mv) {
-  const nm = nameMap(), all = pieceList(), m = S().meta, pr = $('#print');
+  const nm = nameMap(), all = pieceList(), m = S().meta;
   const PAGE_W = 720, PAGE_H = 1040; /* A4 の印刷できる範囲（だいたい、96dpi） */
   const head = `<div class="ph"><span>${esc(m.title || '')}${m.date ? '　' + esc(m.date) : ''}</span><span>座席表</span></div>`;
   const pages = [];
@@ -1415,10 +1446,7 @@ function printOut(ids, n, per, mv) {
   let html = pages.map(pg => `<div class="pp">${head}${pg.map(p => { const dif = diffOf(p, true), L = layoutOf(p, dif); const sc = Math.min(1, PAGE_W / L.w, secH / L.h); return `<div class="psec card">${pieceHeadHTML(p, { print: true })}${p.memo || dif ? `<div class="pmeta">${dif ? moveSumHTML(dif, nm) : ''}${p.memo ? `<span class="memo">${esc(p.memo)}</span>` : ''}</div>` : ''}<div class="bw" style="height:${Math.ceil(L.h * sc)}px"><div class="board" style="width:${L.w}px;height:${L.h}px;transform:scale(${sc});margin:0 auto;transform-origin:top center">${boardHTML(p, nm, { print: true })}</div></div></div>`; }).join('')}</div>`).join('');
   if (per) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">個人別の出番</h3>${personTable(nm, true)}</div>`;
   if (mv) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">入退場と席移動の一覧</h3>${moveListHTML(simBuild(), nm, true)}</div>`;
-  pr.innerHTML = html;
-  /* 日本語の書体を読み終えてから印刷の画面を出す（ネットにつながらないときは待ちすぎない） */
-  const font = document.fonts?.load('15px "Noto Sans JP"', $('#print').textContent).catch(() => {});
-  Promise.race([font, new Promise(r => setTimeout(r, 2500))]).then(() => setTimeout(() => print(), 80));
+  outDoc(html, '座席表');
 }
 
 /* ---------- 操作（クリック） ---------- */
@@ -1449,14 +1477,14 @@ app.addEventListener('click', async e => {
     case 'redo': undoRedo(false); break;
     case 'fit': ui.fit = !ui.fit; render(); break;
     case 'pdf': pdfDialog(); break;
-    case 'pdfMoves': { const nm = nameMap(), m = S().meta; $('#print').innerHTML = `<div class="pp"><div class="ph"><span>${esc(m.title || '')}</span><span>入退場と席移動の一覧</span></div>${moveListHTML(simBuild(), nm, true)}</div>`; setTimeout(print, 80); break; }
+    case 'pdfMoves': { const nm = nameMap(), m = S().meta; outDoc(`<div class="pp"><div class="ph"><span>${esc(m.title || '')}</span><span>入退場と席移動の一覧</span></div>${moveListHTML(simBuild(), nm, true)}</div>`, '入退場と席移動の一覧'); break; }
     case 'addMove': moveDialog(); break;
     case 'flow': flowDialog(d.p); break;
     case 'simPlay': simPlay(!ui.sim.playing); break;
     case 'simStep': simStep(+v); break;
     case 'simGo': simGo(+v); break;
     case 'simSeg': simGo(SIM?.model.segs[+v]?.t0 ?? 0, true); glide($('.simtop'), 'start'); break;
-    case 'pdfPerson': { const nm = nameMap(), m = S().meta; $('#print').innerHTML = `<div class="pp"><div class="ph"><span>${esc(m.title || '')}</span><span>個人別の出番</span></div>${personTable(nm, true)}</div>`; setTimeout(print, 80); break; }
+    case 'pdfPerson': { const nm = nameMap(), m = S().meta; outDoc(`<div class="pp"><div class="ph"><span>${esc(m.title || '')}</span><span>個人別の出番</span></div>${personTable(nm, true)}</div>`, '個人別の出番'); break; }
     case 'addPiece': pieceDialog(); break;
     case 'pieceMenu': pieceMenu(a, d.p); break;
     case 'rowsMenu': rowsMenu(a, d.p); break;

@@ -323,6 +323,8 @@ ol.steps li { margin-bottom: 8px; line-height: 1.6; }
 }
 
 /* 印刷（PDF） */
+.pfb { display: grid; gap: 10px; } .pfb .btn { justify-content: center; text-align: center; text-decoration: none; min-height: 48px; }
+progress { width: 100%; height: 10px; accent-color: var(--accent); }
 #print { display: none; }
 @media print {
   @page { size: A4 portrait; margin: 9mm; }
