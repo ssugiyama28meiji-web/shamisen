@@ -3,8 +3,10 @@
 
    座標は x＝舞台の中央から（左が負）、y＝いちばん前の段の席の真ん中から後ろへ。
    観客が上の図なので、左＝上手、右＝下手。
-   順番は、いつも前の段（観客側）から。退場は前の段の全員が立ってから次の段、席移動は前の段から少しずつ遅らせ、
-   入場は前の段の全員が座ってから次の段が座る。
+   歩くのは、いつも自分の段の前（観客側）。席の目の前まで来て立ち止まり、そのまま後ろの椅子に座る。立つときはその逆。
+   椅子の列は通り抜けられないので、ちがう段へ移るときは列の端を回る。
+   入場・退場の順番はスライドごとの rankIn・rankOut（段ごとの数。小さい段から。同じ数はいっしょに）。なければ前の段から。
+   退場は前の組の全員が立ってから次の組、入場は前の組の全員が座ってから次の組が座る。席移動は前の段から少しずつ遅らせる。
    時間は目安：席の間隔 1 つぶん（pitch）を約 0.8m、歩く速さを毎秒約 1m と見ている。 */
 
 /* 席が変わったとみなすか。段の人数が変わって列ごと半席ずれただけの人は、動いたことにしない */
@@ -13,41 +15,45 @@ export const seatChanged = (a, b, pitch) => a.ri !== b.ri || Math.abs(a.x - b.x)
 /* 通る側。段に決めた方向がなければ、席に近い側 */
 export const sideOf = (dir, x) => dir === 'L' || dir === 'R' ? dir : x <= 0 ? 'L' : 'R';
 
-/* slides: [{ seats:[{ sid, m, x, ri, ci, in, out }] }]（m は人。空席は入れない） */
+/* slides: [{ seats:[{ sid, m, x, ri, ci, in, out }], rankIn, rankOut, half }]（m は人。空席は入れない。half＝段ごとの、中央から端の席までの長さ） */
 export function buildSim(slides, o = {}) {
-  const { pitch = 78, rowH = 74, speed = 100, gapIn = 1, gapOut = .6, gapRow = 1.2, hold = 2, order = 'seq' } = o;
+  const { pitch = 78, rowH = 74, speed = 100, gapIn = 1, gapOut = .6, gapRow = 1.2, stand = .4, hold = 2, order = 'seq' } = o;
   const maxX = slides.reduce((a, s) => s.seats.reduce((b, q) => Math.max(b, Math.abs(q.x)), a), Math.max(pitch, o.maxX || 0));
   const edge = maxX + pitch * .8, wing = edge + pitch * .7; /* edge＝舞台の端の通路、wing＝袖（見えない所） */
-  const Y = ri => ri * rowH, lane = ri => Y(ri) + rowH / 2; /* lane＝その段の後ろの通路 */
+  const Y = ri => ri * rowH, lane = ri => Y(ri) - rowH / 2; /* lane＝その段の前（観客側）の通路。ここに立ってから座る */
   const sgn = s => s === 'L' ? -1 : 1;
 
   /* 同じ人が 2 か所に座っているときは、2 人目を別の人として扱う */
   const keyed = s => { const m = new Map(); for (const q of s?.seats || []) { let k = q.m, n = 2; while (m.has(k)) k = `${q.m}#${n++}`; m.set(k, q); } return m; };
 
   const tracks = {};
+  /* 点は [x, y, 立ち止まる秒数]。立ち止まる分も道のりとして数える */
+  const stepLen = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]) + (q[2] || 0) * speed;
   const walk = (key, kind, pts, t0, seat, slide, T) => {
-    const ps = pts.filter((p, i) => !i || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]), cum = [0];
-    for (let i = 1; i < ps.length; i++) cum.push(cum[i - 1] + Math.hypot(ps[i][0] - ps[i - 1][0], ps[i][1] - ps[i - 1][1]));
+    const ps = pts.filter((p, i) => !i || p[2] || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]), cum = [0];
+    for (let i = 1; i < ps.length; i++) cum.push(cum[i - 1] + stepLen(ps[i - 1], ps[i]));
     const t1 = t0 + (T ?? cum[cum.length - 1] / speed);
     (tracks[key] ||= []).push({ kind, pts: ps, cum, t0, t1, seat, slide });
     return t1;
   };
-  const lenOf = pts => pts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
-  const byRow = fs => { const g = []; for (const f of fs) (g.at(-1)?.[0].ri === f.ri ? g.at(-1) : (g.push([]), g.at(-1))).push(f); return g; }; /* files の結果を段ごとにまとめる */
-  const route = (a, b) => {
-    const d = b.ri - a.ri, end = [b.x, Y(b.ri)], start = [a.x, Y(a.ri)];
-    if (d === 0) return [start, [a.x, lane(a.ri)], [b.x, lane(a.ri)], end];
-    if (Math.abs(d) === 1) { const y = lane(Math.min(a.ri, b.ri)); return [start, [a.x, y], [b.x, y], end]; }
-    const s = Math.abs(a.x + edge) + Math.abs(b.x + edge) <= Math.abs(a.x - edge) + Math.abs(b.x - edge) ? -edge : edge;
-    const ya = d > 0 ? lane(a.ri) : lane(a.ri - 1), yb = d > 0 ? lane(b.ri - 1) : lane(b.ri);
-    return [start, [a.x, ya], [s, ya], [s, yb], [b.x, yb], end];
+  const lenOf = pts => pts.reduce((a, p, i) => i ? a + stepLen(pts[i - 1], p) : 0, 0);
+  const front = (x, ri, sec = stand) => [[x, lane(ri)], [x, lane(ri), sec]]; /* 席の目の前に来て、少し立ち止まる */
+  const byRank = fs => { const g = []; for (const f of fs) (g.at(-1)?.[0].rank === f.rank ? g.at(-1) : (g.push([]), g.at(-1))).push(f); return g; }; /* いっしょに動く段をまとめる */
+  /* 段 ri の列の端（前後のスライドの広いほう）の、すぐ外側 */
+  const rowEnd = (ri, ...ss) => Math.max(pitch / 2, ...ss.map(i => slides[i]?.half?.[ri] ?? Math.max(0, ...(slides[i]?.seats || []).filter(q => q.ri === ri).map(q => Math.abs(q.x))))) + pitch * .8;
+  const route = (a, b, from, to) => {
+    const start = [a.x, Y(a.ri)], up = front(a.x, a.ri, .3), down = front(b.x, b.ri), end = [b.x, Y(b.ri)];
+    if (a.ri === b.ri) return [start, ...up, ...down, end];
+    let e = 0; for (let r = Math.min(a.ri, b.ri); r < Math.max(a.ri, b.ri); r++) e = Math.max(e, rowEnd(r, from, to));
+    const s = Math.abs(a.x + e) + Math.abs(b.x + e) <= Math.abs(a.x - e) + Math.abs(b.x - e) ? -e : e;
+    return [start, ...up, [s, lane(a.ri)], [s, lane(b.ri)], ...down, end];
   };
-  /* 段と側ごとに 1 列。退場は出口に近い人から、入場は奥の席の人から */
-  const files = (list, isIn) => {
+  /* 段と側ごとに 1 列。並びは動く順。退場は出口に近い人から、入場は奥の席の人から */
+  const files = (list, isIn, rank) => {
     const g = new Map();
     for (const e of list) { const id = e.seat.ri + e.side; g.has(id) ? g.get(id).push(e) : g.set(id, [e]); }
-    const out = [...g.values()].map(l => ({ ri: l[0].seat.ri, side: l[0].side, auto: l.some(e => e.auto), list: l.sort((a, b) => (a.seat.x - b.seat.x) * sgn(l[0].side) * (isIn ? 1 : -1)) }));
-    return out.sort((a, b) => a.ri - b.ri || (a.side < b.side ? -1 : 1));
+    const out = [...g.values()].map(l => ({ ri: l[0].seat.ri, rank: rank?.[l[0].seat.ri] ?? l[0].seat.ri, side: l[0].side, auto: l.some(e => e.auto), list: l.sort((a, b) => (a.seat.x - b.seat.x) * sgn(l[0].side) * (isIn ? 1 : -1)) }));
+    return out.sort((a, b) => a.rank - b.rank || a.ri - b.ri || (a.side < b.side ? -1 : 1));
   };
 
   const segs = []; let t = 0;
@@ -61,10 +67,10 @@ export function buildSim(slides, o = {}) {
       else (a.x === b.x ? stays : shifts).push({ key: k, a, b });
     }
     for (const [k, b] of B) if (!A.has(k)) ins.push({ key: k, m: b.m, seat: b, side: sideOf(b.in, b.x), auto: !b.in });
-    const fo = files(outs, false), fi = files(ins, true), phases = [];
+    const fo = files(outs, false, slides[from]?.rankOut), fi = files(ins, true, slides[to]?.rankIn), phases = [];
     let end = t0, st = t0, r0 = t0;
-    for (const row of byRow(fo)) {
-      for (const f of row) f.list.forEach((e, i) => { const q = e.seat, y = lane(q.ri); end = Math.max(end, walk(e.key, 'out', [[q.x, Y(q.ri)], [q.x, y], [sgn(f.side) * wing, y]], r0 + i * gapOut, q, from)); });
+    for (const row of byRank(fo)) {
+      for (const f of row) f.list.forEach((e, i) => { const q = e.seat; end = Math.max(end, walk(e.key, 'out', [[q.x, Y(q.ri)], ...front(q.x, q.ri, .3), [sgn(f.side) * wing, lane(q.ri)]], r0 + i * gapOut, q, from)); });
       r0 += Math.max(...row.map(f => f.list.length)) * gapOut;
     }
     if (outs.length) phases.push({ kind: 'out', n: outs.length, t0: st, t1: end });
@@ -73,7 +79,7 @@ export function buildSim(slides, o = {}) {
     let e2 = st;
     moves.sort((p, q) => p.a.ri - q.a.ri || p.a.x - q.a.x);
     const rows = [...new Set(moves.map(e => e.a.ri))];
-    for (const e of moves) { e.pts = route(e.a, e.b); e.at = st + rows.indexOf(e.a.ri) * gapRow; e.wait = moves.find(q => q !== e && q.a.ri === e.b.ri && Math.abs(q.a.x - e.b.x) < pitch * .6); }
+    for (const e of moves) { e.pts = route(e.a, e.b, from, to); e.at = st + rows.indexOf(e.a.ri) * gapRow; e.wait = moves.find(q => q !== e && q.a.ri === e.b.ri && Math.abs(q.a.x - e.b.x) < pitch * .6); }
     /* 行き先にまだ人がいるときは、その人が立ってから着くように、出るのを少し待つ */
     for (let n = 0; n < moves.length; n++) for (const e of moves) if (e.wait) e.at = Math.max(e.at, e.wait.at + .3 - lenOf(e.pts) / speed);
     for (const e of moves) { e2 = Math.max(e2, walk(e.key, 'move', e.pts, e.at, e.b, to)); delete e.wait; }
@@ -82,8 +88,8 @@ export function buildSim(slides, o = {}) {
     if (moves.length) phases.push({ kind: 'move', n: moves.length, t0: st, t1: e2 });
     end = Math.max(end, e2); if (seq) st = end;
     let e3 = st, s0 = st;
-    byRow(fi).forEach((row, n) => {
-      const pts = (f, e) => { const q = e.seat, y = lane(q.ri); return [[sgn(f.side) * wing, y], [q.x, y], [q.x, Y(q.ri)]]; };
+    byRank(fi).forEach((row, n) => {
+      const pts = (f, e) => { const q = e.seat; return [[sgn(f.side) * wing, lane(q.ri)], ...front(q.x, q.ri), [q.x, Y(q.ri)]]; };
       const first = Math.min(...row.map(f => Math.min(...f.list.map((e, i) => i * gapIn + lenOf(pts(f, e)) / speed)))); /* 歩き出してから最初の人が座るまで */
       if (n) s0 = Math.max(s0 + .4, e3 + .2 - first);
       for (const f of row) f.list.forEach((e, i) => { e3 = Math.max(e3, walk(e.key, 'in', pts(f, e), s0 + i * gapIn, e.seat, to)); });

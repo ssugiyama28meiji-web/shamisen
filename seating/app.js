@@ -285,7 +285,12 @@ const OP = {
   rowDel: ri => p => { const r = p.rows[ri]; if (!r) return false; const ids = r.seats.map(s => s.id); p.rows.splice(ri, 1); p.groups = (p.groups || []).map(g => ({ ...g, seats: g.seats.filter(x => !ids.includes(x)) })).filter(g => g.seats.length); },
   group: g => p => { (p.groups ||= []).push(g); },
   groupEdit: (gid, v) => p => { const g = (p.groups || []).find(g => g.id === gid); if (!g) return false; Object.assign(g, v); },
-  flow: list => p => { let c = 0; list.forEach((v, ri) => { const r = p.rows[ri]; if (r && ((r.in || '') !== v.in || (r.out || '') !== v.out)) { r.in = v.in; r.out = v.out; c++; } }); if (!c) return false; },
+  flow: (list, ord) => p => {
+    let c = 0; const set = (o, k, v) => { if ((o[k] || '') !== v) { o[k] = v; c++; } };
+    list.forEach((v, ri) => { const r = p.rows[ri]; if (r) { set(r, 'in', v.in); set(r, 'out', v.out); } });
+    if (ord) for (const K of ['In', 'Out']) { set(p, 'ord' + K, ord[K]); if (ord[K] === 'row') ord['n' + K].forEach((n, ri) => { if (p.rows[ri]) set(p.rows[ri], 'n' + K, n); }); }
+    if (!c) return false;
+  },
   groupDel: gid => p => { p.groups = (p.groups || []).filter(g => g.id !== gid); },
   meta: v => p => { Object.assign(p, v); },
 };
@@ -296,9 +301,9 @@ function makeRows(pattern, split) {
 }
 function cloneLayout(src, withMembers) {
   const map = {};
-  const rows = (src.rows || []).map(r => ({ off: r.off || 0, in: r.in || '', out: r.out || '', seats: r.seats.map(s => { const id = rid(6); map[s.id] = id; return { ...s, id, m: withMembers ? s.m : null }; }) }));
+  const rows = (src.rows || []).map(r => ({ off: r.off || 0, in: r.in || '', out: r.out || '', ...(r.nIn ? { nIn: r.nIn } : {}), ...(r.nOut ? { nOut: r.nOut } : {}), seats: r.seats.map(s => { const id = rid(6); map[s.id] = id; return { ...s, id, m: withMembers ? s.m : null }; }) }));
   const groups = (src.groups || []).map(g => ({ ...g, id: rid(6), seats: g.seats.map(x => map[x]).filter(Boolean) }));
-  return { rows, groups };
+  return { rows, groups, ordIn: src.ordIn || '', ordOut: src.ordOut || '' };
 }
 
 /* ---------- 起動 ---------- */
@@ -550,7 +555,7 @@ function moveSumHTML(dif, nm) {
 }
 
 function pieceCardHTML(p, nm) {
-  const st = pieceStats(p), dif = diffOf(p), mv = isMove(p), flowSet = (p.rows || []).some(r => r.in || r.out);
+  const st = pieceStats(p), dif = diffOf(p), mv = isMove(p), flowSet = p.ordIn || p.ordOut || (p.rows || []).some(r => r.in || r.out);
   const warn = [];
   if (st.dup.size) warn.push(`同じ人が2か所にいます：${[...st.dup].map(m => esc(nm[m]?.full || '?')).join('、')}`);
   if (st.absent) warn.push(`不参加の人が${st.absent}人座っています`);
@@ -564,7 +569,7 @@ function pieceCardHTML(p, nm) {
     ${boardHTML(p, nm)}
     <div class="pfoot"><button class="btn sm" data-act="rowAddEnd" data-p="${p.id}">＋ 段を追加</button>
       ${(p.rows || []).length ? `<button class="btn sm touch" data-act="rowsMenu" data-p="${p.id}">段の操作</button>` : ''}
-      <button class="btn sm ${flowSet ? 'on' : ''}" data-act="flow" data-p="${p.id}">${ic('door')} 入退場の方向</button>
+      <button class="btn sm ${flowSet ? 'on' : ''}" data-act="flow" data-p="${p.id}">${ic('door')} 入退場の方向・順番</button>
       ${prevPiece(p.id) ? `<button class="btn sm ${diffOn(p) ? 'on' : ''}" aria-pressed="${diffOn(p)}" data-act="diff" data-p="${p.id}">${mv ? '移動の矢印' : '前との違い'}</button>` : ''}
       <span class="sp"></span><span class="mb1">${fitBtn()}</span><button class="btn sm" data-act="comments" data-p="${p.id}">${ic('cmt')} コメント${nc ? ` ${nc}` : ''}</button></div>
   </section>`;
@@ -691,7 +696,11 @@ function personHTML() {
 /* 曲・席移動・段ごとの入退場の方向から、開演の入場 → 各スライド → 最後の退場までを動かして見せる。
    計算は sim.js。動いているあいだは全体を描き直さず、人の位置だけを直接書き換える。 */
 let SIM = null, simRaf = 0;
-const simSlides = () => pieceList().map(p => { const pos = seatPos(p); return { p, seats: allSeats(p).filter(x => x.s.m).map(({ s, ri, ci }) => ({ sid: s.id, m: s.m, s, x: pos[s.id].x, ri, ci, in: p.rows[ri].in || '', out: p.rows[ri].out || '' })) }; });
+/* 入場・退場で段が動く順番。はじめの設定は前の段（観客側）から */
+const ORDERS = { '': '前の段から', back: '後ろの段から', all: '全部の段いっしょに', row: '段ごとに決める' };
+const rowRank = (p, K) => (p.rows || []).map((r, ri) => ({ back: -ri, all: 0, row: r['n' + K] || ri + 1 })[p['ord' + K]] ?? ri);
+const simSlides = () => pieceList().map(p => { const pos = seatPos(p); return { p, rankIn: rowRank(p, 'In'), rankOut: rowRank(p, 'Out'), half: (p.rows || []).map(r => Math.max(0, ...r.seats.map(s => Math.abs(pos[s.id].x)))), seats: allSeats(p).filter(x => x.s.m).map(({ s, ri, ci }) => ({ sid: s.id, m: s.m, s, x: pos[s.id].x, ri, ci, in: p.rows[ri].in || '', out: p.rows[ri].out || '' })) }; });
+const STAGE_Y = TOP + 26; /* 舞台の図では、1段目の前に立つ人の分だけ下げる */
 function simBuild() {
   const slides = simSlides(), maxX = Math.max(PITCH, ...slides.flatMap(s => Object.values(seatPos(s.p)).map(q => Math.abs(q.x))));
   return { slides, ...buildSim(slides, { pitch: PITCH, rowH: ROW_H, maxX, order: ui.sim.order }) };
@@ -705,13 +714,18 @@ function moveListHTML(M, nm, print) {
   /* 段の人数が変わると番号だけでは動きが分からないので、同じ段の中の移動は何席ぶんかも書く */
   const by = (a, b) => a.ri === b.ri ? `<span class="hint">（${b.x < a.x ? '左' : '右'}へ${Math.round(Math.abs(b.x - a.x) / PITCH * 2) / 2}席ぶん）</span>` : '';
   const file = (f, isIn) => `<li>${f.ri + 1}段目：<b>${DIR[f.side]}${isIn ? 'から' : 'へ'}</b>${f.auto ? '<span class="hint">（方向は未定。近い側）</span>' : ''} ${f.list.map(e => N(e.m)).join(' → ')}</li>`;
+  /* 段の順番と、それを変えるボタン（入場は次のスライド、退場は前のスライドの設定） */
+  const ord = (f, si, K) => {
+    const p = M.slides[si].p, o = p['ord' + K] || '', many = new Set(f.map(x => x.ri)).size > 1, t = o === 'row' ? '決めた順番で' : o === 'all' ? '全部の段がいっしょに' : ORDERS[o] + '順に';
+    return many || !print ? `<li class="mord">${many ? `<span class="hint">${t}</span>` : ''}${print ? '' : `<button class="btn sm" data-act="flow" data-p="${p.id}" data-v="${K}" aria-label="「${esc(pieceName(p))}」の入退場の方向・順番を変える">方向・順番を変える</button>`}</li>` : '';
+  };
   return M.segs.map((g, i) => {
     if (g.type !== 'trans') return '';
     const n = f => f.reduce((a, x) => a + x.list.length, 0), any = g.out.length || g.move.length || g.in.length;
     return `<div class="mvseg"><h3>${esc(segTitle(M, g))}${any ? `<span class="hint">　約${Math.max(1, Math.round(g.t1 - g.t0))}秒</span>` : ''}${print || !any ? '' : ` <button class="btn sm" data-act="simSeg" data-v="${i}">${ic('play')} 見る</button>`}</h3>
-      ${g.out.length ? `<div class="mk"><span class="kd o">退場 ${n(g.out)}人</span><ul>${g.out.map(f => file(f)).join('')}</ul></div>` : ''}
+      ${g.out.length ? `<div class="mk"><span class="kd o">退場 ${n(g.out)}人</span><ul>${ord(g.out, g.from, 'Out')}${g.out.map(f => file(f)).join('')}</ul></div>` : ''}
       ${g.move.length ? `<div class="mk"><span class="kd m">移動 ${g.move.length}人</span><ul>${g.move.map(e => `<li>${N(e.m)}：${at(e.a)} → <b>${at(e.b)}</b>${by(e.a, e.b)}</li>`).join('')}</ul></div>` : ''}
-      ${g.in.length ? `<div class="mk"><span class="kd i">入場 ${n(g.in)}人</span><ul>${g.in.map(f => file(f, true)).join('')}</ul></div>` : ''}
+      ${g.in.length ? `<div class="mk"><span class="kd i">入場 ${n(g.in)}人</span><ul>${ord(g.in, g.to, 'In')}${g.in.map(f => file(f, true)).join('')}</ul></div>` : ''}
       ${any ? '' : '<p class="hint" style="margin:0">動く人はいません</p>'}</div>`;
   }).join('');
 }
@@ -721,9 +735,9 @@ function simHTML() {
   if (!M.slides.length) { SIM = null; return '<div class="page"><div class="empty-hint"><p>まだ曲がありません。「座席表」タブで曲と席を作ると、ここで入場・席移動・退場の動きを見られます。</p></div></div>'; }
   U.t = Math.min(U.t, M.dur);
   const nR = Math.max(1, ...M.slides.map(s => (s.p.rows || []).length));
-  const w = Math.ceil(2 * (M.wing - 28)), h = TOP + nR * ROW_H + 24;
+  const w = Math.ceil(2 * (M.wing - 28)), h = STAGE_Y + nR * ROW_H + 10;
   SIM = { model: M, w, h, els: {}, last: {}, slide: null, phase: null };
-  const chairs = M.slides.map((sl, i) => { const pos = seatPos(sl.p); return `<div class="chairs" data-sl="${i}" hidden>${allSeats(sl.p).map(({ s }) => { const q = pos[s.id], c = roleOf(s.r)?.color; return `<div class="chair" style="left:${q.x + w / 2 - SEAT_W / 2}px;top:${TOP + q.y + LABEL_H}px;${c ? `background:${esc(c)}` : ''}"></div>${s.label ? `<div class="slabel" style="left:${q.x + w / 2 - SEAT_W / 2}px;top:${TOP + q.y}px">${esc(s.label)}</div>` : ''}`; }).join('')}</div>`; }).join('');
+  const chairs = M.slides.map((sl, i) => { const pos = seatPos(sl.p); return `<div class="chairs" data-sl="${i}" hidden>${allSeats(sl.p).map(({ s }) => { const q = pos[s.id], c = roleOf(s.r)?.color; return `<div class="chair" style="left:${q.x + w / 2 - SEAT_W / 2}px;top:${STAGE_Y + q.y + LABEL_H}px;${c ? `background:${esc(c)}` : ''}"></div>${s.label ? `<div class="slabel" style="left:${q.x + w / 2 - SEAT_W / 2}px;top:${STAGE_Y + q.y}px">${esc(s.label)}</div>` : ''}`; }).join('')}</div>`; }).join('');
   const men = Object.keys(M.tracks).map(k => { const mid = k.split('#')[0], d = nm[mid], text = d ? d.n : '（削除）', sz = sizeCls(text, d?.s); return `<div class="seat man ${sz}" data-k="${esc(k)}" hidden><span class="star" hidden>★</span><span class="n">${esc(text)}</span>${d?.s ? `<span class="s">(${esc(d.s)})</span>` : ''}</div>`; }).join('');
   const inIt = new Set(Object.keys(M.tracks).map(k => k.split('#')[0]));
   if (U.who && !inIt.has(U.who)) U.who = '';
@@ -742,9 +756,9 @@ function simHTML() {
         <label>追う人 <select data-sim="who"><option value="">なし</option>${memberList().filter(m => inIt.has(m.id)).map(m => `<option value="${m.id}" ${U.who === m.id ? 'selected' : ''}>${esc(nm[m.id].full)}</option>`).join('')}</select></label>
         <label>動き方 <select data-sim="order"><option value="seq" ${U.order === 'seq' ? 'selected' : ''}>退場→移動→入場</option><option value="same" ${U.order === 'same' ? 'selected' : ''}>いっせいに</option></select></label><span class="mb1">${fitBtn()}</span></div>
       <div class="simchips">${M.segs.filter(g => g.type === 'hold').map(g => `<button class="btn sm" data-act="simGo" data-v="${g.t0}" data-sl="${g.slide}">${esc(slideName(M, g.slide))}</button>`).join('')}</div>
-      <p class="hint" style="margin-bottom:0">枠の色：<b style="color:var(--in)">緑</b>＝入場、<b style="color:var(--accent)">青</b>＝席の移動、<b style="color:var(--out)">橙</b>＝退場。時間は、席の間隔を約80cm、歩く速さを毎秒約1mとした目安です。${undecided ? '方向が「未定」の段は、席に近い側を通っています（「座席表」タブの「入退場の方向」で決められます）。' : ''}</p>
+      <p class="hint" style="margin-bottom:0">枠の色：<b style="color:var(--in)">緑</b>＝入場、<b style="color:var(--accent)">青</b>＝席の移動、<b style="color:var(--out)">橙</b>＝退場。時間は、席の間隔を約80cm、歩く速さを毎秒約1mとした目安です。${undecided ? '方向が「未定」の段は、席に近い側を通っています（下の「方向・順番を変える」で決められます）。' : ''}</p>
     </div>
-    <div class="panel"><h2>入退場と席移動の一覧</h2><p class="hint" style="margin-top:0">前の段（観客側）から順に動きます。名前は歩く順です（同じ段の中では、入場は奥の席の人から、退場は出口に近い人から）。</p>${moveListHTML(M, nm)}
+    <div class="panel"><h2>入退場と席移動の一覧</h2><p class="hint" style="margin-top:0">段の順番は、入場・退場ごとに変えられます。席移動は前の段（観客側）からです。名前は歩く順です（同じ段の中では、入場は奥の席の人から、退場は出口に近い人から）。</p>${moveListHTML(M, nm)}
       <p style="margin-bottom:0"><button class="btn" data-act="pdfMoves">この一覧を PDF にする</button></p></div></div>`;
 }
 /* 描き直したあとに、今の時刻の様子に合わせる */
@@ -773,7 +787,7 @@ function simApply() {
       for (const x of ['in', 'out', 'move']) c.toggle('w' + x, a.moving && a.w.kind === x);
       c.toggle('me', !!me); c.toggle('dim', !!who && !me); e.style.zIndex = me ? 6 : a.moving ? 5 : 3;
     }
-    e.style.transform = `translate(${(a.x + SIM.w / 2 - SEAT_W / 2).toFixed(1)}px,${(a.y + TOP + LABEL_H).toFixed(1)}px) scale(${(1 - .28 * a.k).toFixed(3)})`;
+    e.style.transform = `translate(${(a.x + SIM.w / 2 - SEAT_W / 2).toFixed(1)}px,${(a.y + STAGE_Y + LABEL_H).toFixed(1)}px) scale(${(1 - .28 * a.k).toFixed(3)})`;
   }
   const r = $('#simT'); if (r && +r.value !== t) r.value = t;
   $('#simN').textContent = `${mmss(t)} / ${mmss(M.dur)}`; r?.setAttribute('aria-valuetext', `${mmss(t)} ${cap}`);
@@ -927,10 +941,10 @@ async function pieceDialog(p) {
   });
   if (!v) return;
   if (!isNew) { await pieceTx(p.id, OP.meta({ title: v.title, tuning: v.tuning, memo: v.memo })); return; }
-  let rows, groups = [];
-  if (v.from) { const src = S().pieces[v.from.replace('*', '')]; ({ rows, groups } = cloneLayout(src, v.from.endsWith('*'))); }
+  let rows, groups = [], rest = {};
+  if (v.from) { const src = S().pieces[v.from.replace('*', '')]; ({ rows, groups, ...rest } = cloneLayout(src, v.from.endsWith('*'))); }
   else { rows = makeRows(v.pat, v.split); if (v.split) { const rs = roles(); for (const r of rows) for (const s of r.seats) s.r = s.r === 'hon' ? rs[0]?.id ?? null : rs[1]?.id ?? null; } }
-  return addPiece({ title: v.title, tuning: v.tuning, memo: v.memo, rows, groups });
+  return addPiece({ title: v.title, tuning: v.tuning, memo: v.memo, rows, groups, ...rest });
 }
 /* 席移動だけのスライド。前の並びから自分で動かすか、次の曲の並びをそのまま置く */
 async function moveDialog(afterId) {
@@ -949,22 +963,43 @@ async function moveDialog(afterId) {
   const src = v.from === 'next' && l[i + 1] || l[i];
   return addPiece({ kind: 'move', title: v.title, ...cloneLayout(src, true) }, v.at);
 }
-/* 段ごとの入場・退場の方向 */
+/* 段ごとの入場・退場の方向と、段の順番 */
 async function flowDialog(pid) {
   const p = S().pieces[pid], rows = p?.rows || []; if (!rows.length) return toast('先に段を追加してください');
+  const many = rows.length > 1, KS = [['in', 'In', '入場'], ['out', 'Out', '退場']];
   const opts = (v, first) => `${first ? `<option value="-">${first}</option>` : ''}<option value="" ${!first && !v ? 'selected' : ''}>未定</option><option value="L" ${v === 'L' ? 'selected' : ''}>左（上手）</option><option value="R" ${v === 'R' ? 'selected' : ''}>右（下手）</option>`;
-  const v = await modal('入退場の方向', `<p class="hint" style="margin-top:0">段（列）ごとに、どちら側から入って、どちら側へ出るかを決めます。左右は座席表の図の向きです（観客が上なので、左が上手・右が下手）。「未定」の段は、席に近い側を通ることにします。</p>
+  /* その順番を、段ごとの 1 から始まる番号にする（同じ番号はいっしょに動く） */
+  const nums = (K, o) => { const r = rowRank({ ...p, ['ord' + K]: o }, K), u = [...new Set(r)].sort((x, y) => x - y); return r.map(x => u.indexOf(x) + 1); };
+  const cell = (r, ri, [k, , name]) => `<td><select data-f="${k}" aria-label="${ri + 1}段目の${name}の方向">${opts(r[k])}</select>${many ? `<select data-n="${k}" aria-label="${ri + 1}段目の${name}の順番">${rows.map((_, i) => `<option value="${i + 1}">${i + 1}番目</option>`).join('')}</select>` : ''}</td>`;
+  const v = await modal('入退場の方向と順番', `
+    ${many ? `<div class="row2">${KS.map(([k, K, name]) => `<label class="fld"><span>${name}の順番</span><select data-o="${k}">${Object.entries(ORDERS).map(([o, t]) => `<option value="${o}" ${(p['ord' + K] || '') === o ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('')}</div>
+    <p class="hint" id="flH" style="margin-top:0">同じ番号の段は、いっしょに動きます。</p>` : ''}
     <table class="tb flowt"><thead><tr><th>段</th><th>入場</th><th>退場</th></tr></thead><tbody>
-    ${rows.length > 1 ? `<tr class="all"><td>まとめて</td><td><select data-all="in" aria-label="全部の段の入場">${opts('', '選ぶ…')}</select></td><td><select data-all="out" aria-label="全部の段の退場">${opts('', '選ぶ…')}</select></td></tr>` : ''}
-    ${rows.map((r, ri) => `<tr><td>${ri + 1}段目<span class="hint">（${r.seats.length}席）</span></td><td><select data-f="in" aria-label="${ri + 1}段目の入場">${opts(r.in)}</select></td><td><select data-f="out" aria-label="${ri + 1}段目の退場">${opts(r.out)}</select></td></tr>`).join('')}</tbody></table>
-    ${pieceList().length > 1 ? '<label class="chk" style="margin-top:12px"><input type="checkbox" id="flAll"> ほかの曲・席移動の同じ段にも使う</label>' : ''}`,
+    ${many ? `<tr class="all"><td>方向をまとめて</td>${KS.map(([k, , name]) => `<td><select data-all="${k}" aria-label="全部の段の${name}の方向">${opts('', '選ぶ…')}</select></td>`).join('')}</tr>` : ''}
+    ${rows.map((r, ri) => `<tr><td>${ri + 1}段目<span class="hint">（${r.seats.length}席）</span></td>${KS.map(x => cell(r, ri, x)).join('')}</tr>`).join('')}</tbody></table>
+    <p class="hint">1段目が、いちばん前（観客側）です。左右は座席表の図の向きで、左が上手、右が下手です。方向が「未定」の段は、席に近い側を通ります。</p>
+    ${pieceList().length > 1 ? '<label class="chk"><input type="checkbox" id="flAll"> ほかの曲・席移動にも同じ設定を使う</label>' : ''}`,
     [{ t: 'キャンセル', v: null }, { t: '決める', v: 'ok', pri: true }], {
-      read: () => { const g = k => $$(`.modal [data-f="${k}"]`).map(e => e.value), a = g('in'), b = g('out'); return { list: a.map((x, i) => ({ in: x, out: b[i] })), all: !!$('#flAll')?.checked }; },
-      init: bg => $$('[data-all]', bg).forEach(e => e.addEventListener('change', () => { if (e.value !== '-') $$(`[data-f="${e.dataset.all}"]`, bg).forEach(x => { x.value = e.value; }); })),
+      read: () => {
+        const g = (a, k) => $$(`.modal [data-${a}="${k}"]`).map(e => e.value), a = g('f', 'in'), b = g('f', 'out');
+        const ord = many ? { In: g('o', 'in')[0], Out: g('o', 'out')[0], nIn: g('n', 'in').map(Number), nOut: g('n', 'out').map(Number) } : null;
+        return { list: a.map((x, i) => ({ in: x, out: b[i] })), ord, all: !!$('#flAll')?.checked };
+      },
+      init: bg => {
+        $$('[data-all]', bg).forEach(e => e.addEventListener('change', () => { if (e.value !== '-') $$(`[data-f="${e.dataset.all}"]`, bg).forEach(x => { x.value = e.value; }); }));
+        const show = () => { $$('[data-n]', bg).forEach(e => { e.hidden = $(`[data-o="${e.dataset.n}"]`, bg).value !== 'row'; }); if (many) $('#flH', bg).hidden = !$$('[data-o]', bg).some(e => e.value === 'row'); };
+        for (const e of $$('[data-o]', bg)) {
+          const k = e.dataset.o, fill = () => { const l = nums(k === 'in' ? 'In' : 'Out', e.value); $$(`[data-n="${k}"]`, bg).forEach((x, i) => { x.value = l[i]; }); };
+          fill();
+          /* 「段ごとに決める」を選んだときは、それまでの順番の番号から直せる */
+          e.addEventListener('change', () => { if (e.value !== 'row') fill(); show(); });
+        }
+        show();
+      },
     });
   if (!v) return;
-  if (!v.all) return pieceTx(pid, OP.flow(v.list));
-  const fn = OP.flow(v.list);
+  const fn = OP.flow(v.list, v.ord);
+  if (!v.all) return pieceTx(pid, fn);
   await commitMany(pieceList().map(q => ['pieces', q.id, x => { if (!x || fn(x) === false) return; return x; }]));
 }
 async function addPiece(data, afterId) {
@@ -979,13 +1014,13 @@ function pieceMenu(btn, pid) {
   const p = S().pieces[pid], ps = pieceList(), i = ps.findIndex(x => x.id === pid), w = isMove(p) ? '席移動' : '曲';
   openMenu(btn, [
     isMove(p) ? { t: '題名を変える', f: async () => { const t = await promptBox('席移動の題名', '題名', p.title || ''); if (t != null) pieceTx(pid, OP.meta({ title: t.trim() })); } } : { t: '曲の情報を編集', f: () => pieceDialog({ ...p, id: pid }) },
-    { t: '入退場の方向', f: () => flowDialog(pid) },
+    { t: '入退場の方向・順番', f: () => flowDialog(pid) },
     { t: 'この後に席移動を追加', f: () => moveDialog(pid) },
     '-',
     { t: '上へ移動', off: i <= 0, f: () => i > 0 && swapOrder(ps[i], ps[i - 1]) },
     { t: '下へ移動', off: i >= ps.length - 1, f: () => i < ps.length - 1 && swapOrder(ps[i], ps[i + 1]) },
     '-',
-    { t: `この${w}を複製（人も写す）`, f: () => { const { rows, groups } = cloneLayout(p, true); addPiece({ ...(isMove(p) ? { kind: 'move' } : {}), title: (p.title || '') + '（コピー）', tuning: p.tuning || '', memo: p.memo || '', rows, groups }, pid); } },
+    { t: `この${w}を複製（人も写す）`, f: () => { addPiece({ ...(isMove(p) ? { kind: 'move' } : {}), title: (p.title || '') + '（コピー）', tuning: p.tuning || '', memo: p.memo || '', ...cloneLayout(p, true) }, pid); } },
     { t: '人をすべて空席にする', f: async () => { if (await confirmBox('空席にする', 'この席から人をすべて外します（席の並びは残ります）。')) pieceTx(pid, p => { for (const x of allSeats(p)) x.s.m = null; }); } },
     { t: '星（基準）をすべて外す', f: () => pieceTx(pid, p => { for (const x of allSeats(p)) x.s.star = false; }) },
     '-',
@@ -1013,7 +1048,7 @@ function rowMenu(btn, pid, ri) {
     '-',
     { t: '左端に席を追加', f: () => pieceTx(pid, OP.rowAddSeat(ri, true, rid(6))) },
     { t: '右端に席を追加', f: () => pieceTx(pid, OP.rowAddSeat(ri, false, rid(6))) },
-    { t: '入退場の方向', f: () => flowDialog(pid) },
+    { t: '入退場の方向・順番', f: () => flowDialog(pid) },
     { t: 'この段の席をすべて選ぶ', f: () => { ui.sel = { pid, sids: new Set(r.seats.map(s => s.id)) }; render(); } },
     '-',
     { t: '前（上）に段を追加', f: () => pieceTx(pid, OP.rowAdd(ri, false, Array.from({ length: n || 6 }, () => rid(6)))) },

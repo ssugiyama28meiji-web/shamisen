@@ -123,7 +123,10 @@ a { color: var(--accent); }
 .flow .i { background: var(--in); }
 .flow .o { background: var(--out); }
 .flowt select { width: 100%; min-width: 0; border: 1px solid var(--field); border-radius: 8px; padding: 6px 4px; background: #fff; }
-.flowt td:first-child { white-space: nowrap; }
+.flowt { table-layout: fixed; }
+.flowt th:first-child { width: 36%; }
+.flowt select + select { margin-top: 6px; }
+.mk .mord { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-bottom: 4px; }
 .flowt tr.all td { background: #f3f7ff; font-weight: 600; }
 
 /* シミュレーション */
@@ -134,6 +137,7 @@ a { color: var(--accent); }
 .stage { background: #fbfaf7; border-radius: 10px; overflow: hidden; }
 .wing { position: absolute; top: 2px; font-size: 13px; font-weight: 700; color: var(--mute); }
 .chair { position: absolute; width: var(--seat-w); height: var(--seat-h); border: 2px dashed #999; border-radius: 7px; background: #fff; opacity: .38; }
+.chair::after { content: ''; position: absolute; left: -2px; right: -2px; bottom: -2px; height: 6px; border-radius: 0 0 6px 6px; background: #555; } /* 背もたれ（椅子の後ろ側） */
 .seat.man { left: 0; top: 0; cursor: default; touch-action: auto; will-change: transform; }
 .seat.man.win { border-color: var(--in); box-shadow: 0 0 0 3px rgba(27,154,89,.35); }
 .seat.man.wmove { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,111,214,.35); }
