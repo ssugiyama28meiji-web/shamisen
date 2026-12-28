@@ -3,7 +3,7 @@
    共有のときは、同じリンクを開いた人どうしで同時に編集でき、コメントも付けられる。
 
    データの形（公演 1 つぶん）
-     meta                  { title, date, roles:[{id,name,color}], defPat（はじめの席の並び）, setFix（セトリを確定した）, createdAt }
+     meta                  { title, date, defPat（はじめの席の並び）, setFix（セトリを確定した）, createdAt }
      members/{id}          { name（名字）, given（下の名前）, year, alias, absent, order }
      pieces/{id}           { order, title, tuning, memo, rows:[{off, in, out, seats:[{id, m, r, star, label, gap（椅子を置かないすき間）}]}], groups:[{id, seats:[席id], label, color}] }
                            kind:'break' のものは休憩・MC など（曲ではないので、番号も席も無い）。以前の kind:'move'（席移動だけの
@@ -71,8 +71,12 @@ async function copyText(s) {
 }
 
 /* ---------- 定数 ---------- */
-const DEFAULT_ROLES = [{ id: 'hon', name: '本手', color: '#8cc069' }, { id: 'kae', name: '替手', color: '#f6a53c' }];
-const ROLE_SWATCH = ['#8cc069', '#5a9e3e', '#f6a53c', '#f4b183', '#fde2e4', '#9cc3e6', '#c9a0dc', '#ffe066', '#d0d0d0'];
+/* 席の色。名前も色も固定で、その色が何のパートかは曲ごとに入れる（曲の parts） */
+const COLORS = [{ id: 'b', name: '青', color: '#a4c2f4' }, { id: 'r', name: '赤', color: '#f2b3b3' }, { id: 'g', name: '緑', color: '#b6d7a8' }, { id: 'y', name: '黄', color: '#ffe599' }, { id: 'o', name: '橙', color: '#fbd5ae' }];
+/* 以前は公演ごとに色とパートを自由に作れた（meta.roles）。その席は、いちばん近い色として扱う（濃い青 → 青） */
+const OLD_ROLES = [{ id: 'hon', name: '本手', color: '#8cc069' }, { id: 'kae', name: '替手', color: '#f6a53c' }];
+const hue = h => { const [a, b, c] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), M = Math.max(a, b, c), d = M - Math.min(a, b, c); return d ? ((M === a ? (b - c) / d : M === b ? 2 + (c - a) / d : 4 + (a - b) / d) * 60 + 360) % 360 : 210; };
+const nearColor = h => /^#[0-9a-f]{6}$/i.test(h || '') ? COLORS.map(c => { const d = Math.abs(hue(h) - hue(c.color)); return [Math.min(d, 360 - d), c.id]; }).sort((a, b) => a[0] - b[0])[0][1] : 'b';
 const GROUP_COLORS = ['#fde2e4', '#ececec', '#d6ecc9', '#fff1c9', '#dbe8fb', '#efdcf7'];
 const GROUP_NAMES = ['うすい桃色', 'うすい灰色', 'うすい緑', 'うすい黄色', 'うすい青', 'うすい紫'];
 const SEAT_W = 70, SEAT_H = 44, PITCH = 78, LABEL_H = 18, ROW_H = SEAT_H + LABEL_H + 12, PADX = 32, FLOW_W = 48, TOP = 24, BOTTOM = 14;
@@ -211,8 +215,12 @@ const ME = { get name() { return LS.get('seat.name', ''); }, set name(v) { LS.se
 const UNDO = { stack: [], redo: [] };
 
 const S = () => store.state;
-const roles = () => (S().meta?.roles?.length ? S().meta.roles : DEFAULT_ROLES);
-const roleOf = id => roles().find(r => r.id === id) || null;
+const roles = () => COLORS;
+const roleId = id => !id || COLORS.some(c => c.id === id) ? id : (o => o ? nearColor(o.color) : '')((S().meta?.roles || []).concat(OLD_ROLES).find(r => r.id === id));
+const roleOf = id => { const k = roleId(id); return COLORS.find(r => r.id === k) || null; };
+/* その曲での、色のパート名。曲に入れていなければ、以前の設定の名前（色の名前でないもの）を使う */
+const partName = (p, id) => p.parts?.[id] ?? ((S().meta?.roles || []).find(r => roleId(r.id) === id && !/^(濃い)?[青赤緑黄橙]$/.test(r.name))?.name || '');
+const partOf = (p, r) => partName(p, r.id) || r.name;
 const pieceList = () => Object.entries(S().pieces).map(([id, p]) => ({ ...p, id })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 /* 休憩・MC などは曲と同じ並びに入れるが、番号も席も無い（'move' は以前の「席移動」のスライド） */
 const isBreak = p => p?.kind === 'break' || p?.kind === 'move';
@@ -316,13 +324,13 @@ const OP = {
 
 function makeRows(pattern, split) {
   const ns = String(pattern || '').split(/[^\d]+/).map(Number).filter(n => n > 0 && n <= 40).slice(0, 12);
-  return (ns.length ? ns : [8]).map(n => ({ off: 0, seats: Array.from({ length: n }, (_, i) => newSeat(split ? (i < Math.ceil(n / 2) ? 'hon' : 'kae') : null)) }));
+  return (ns.length ? ns : [8]).map(n => ({ off: 0, seats: Array.from({ length: n }, (_, i) => newSeat(split ? (i < Math.ceil(n / 2) ? 'b' : 'r') : null)) }));
 }
 function cloneLayout(src, withMembers) {
   const map = {};
   const rows = (src.rows || []).map(r => ({ off: r.off || 0, in: r.in || '', out: r.out || '', ...(r.nIn ? { nIn: r.nIn } : {}), ...(r.nOut ? { nOut: r.nOut } : {}), seats: r.seats.map(s => { const id = rid(6); map[s.id] = id; return { ...s, id, m: withMembers ? s.m : null }; }) }));
   const groups = (src.groups || []).map(g => ({ ...g, id: rid(6), seats: g.seats.map(x => map[x]).filter(Boolean) }));
-  return { rows, groups, ordIn: src.ordIn || '', ordOut: src.ordOut || '', sit: src.sit || '', stand: src.stand || '' };
+  return { rows, groups, ordIn: src.ordIn || '', ordOut: src.ordOut || '', sit: src.sit || '', stand: src.stand || '', ...(src.parts ? { parts: { ...src.parts } } : {}) };
 }
 
 /* ---------- 起動 ---------- */
@@ -483,7 +491,7 @@ function layoutOf(p) {
 
 function pieceStats(p) {
   const seats = allSeats(p).filter(x => !x.s.gap), rowsN = (p.rows || []).map(r => r.seats.filter(s => !s.gap).length), filled = seats.filter(x => x.s.m).length;
-  const byRole = {}; for (const x of seats) if (x.s.r) byRole[x.s.r] = (byRole[x.s.r] || 0) + 1;
+  const byRole = {}; for (const x of seats) { const k = roleId(x.s.r); if (k) byRole[k] = (byRole[k] || 0) + 1; }
   const cnt = {}; for (const x of seats) if (x.s.m) cnt[x.s.m] = (cnt[x.s.m] || 0) + 1;
   const dup = new Set(Object.keys(cnt).filter(k => cnt[k] > 1));
   const absent = seats.filter(x => x.s.m && S().members[x.s.m]?.absent).length;
@@ -535,7 +543,7 @@ function boardHTML(p, nm, opt = {}) {
       const text = d ? d.n : s.m ? '（削除）' : '';
       cls.push(sizeCls(text, d?.s));
       const bg = s.gap ? 'transparent' : role?.color || '#fff', fg = s.gap ? 'inherit' : onColor(bg);
-      h += `<div class="${cls.join(' ')}" ${opt.print ? '' : `role="button" tabindex="0" aria-pressed="${!!sel?.has(s.id)}" aria-label="${esc([`${q.ri + 1}段${q.ci + 1}番`, d ? d.full : s.m ? '削除した部員' : s.gap ? '椅子なし' : '空席', !s.gap && role?.name, s.star && '着席の基準', s.label, m?.absent && '不参加', cmSeat[s.id] && `コメント${cmSeat[s.id]}件`].filter(Boolean).join('、'))}" data-seat="${s.id}" data-p="${p.id}" ${s.m ? `data-drag="seat" data-m="${s.m}"` : ''}`} style="left:${q.l}px;top:${q.t}px;background:${esc(bg)};color:${fg}" title="${esc(d?.full || '')}${role ? '・' + esc(role.name) : ''}">
+      h += `<div class="${cls.join(' ')}" ${opt.print ? '' : `role="button" tabindex="0" aria-pressed="${!!sel?.has(s.id)}" aria-label="${esc([`${q.ri + 1}段${q.ci + 1}番`, d ? d.full : s.m ? '削除した部員' : s.gap ? '椅子なし' : '空席', !s.gap && role && partOf(p, role), s.star && '着席の基準', s.label, m?.absent && '不参加', cmSeat[s.id] && `コメント${cmSeat[s.id]}件`].filter(Boolean).join('、'))}" data-seat="${s.id}" data-p="${p.id}" ${s.m ? `data-drag="seat" data-m="${s.m}"` : ''}`} style="left:${q.l}px;top:${q.t}px;background:${esc(bg)};color:${fg}" title="${esc(d?.full || '')}${role ? '・' + esc(partOf(p, role)) : ''}">
         ${s.star ? '<span class="star">★</span>' : ''}<span class="n">${esc(text)}</span>${d?.s ? `<span class="s">(${esc(d.s)})</span>` : ''}
         ${cmSeat[s.id] ? `<span class="cm">${ic('cmt')}${cmSeat[s.id]}</span>` : ''}
       </div>`;
@@ -550,9 +558,24 @@ function boardHTML(p, nm, opt = {}) {
 
 function pieceHeadHTML(p, opt = {}) {
   const st = pieceStats(p);
-  const rs = roles().filter(r => st.byRole[r.id]).map(r => `<span class="tag"><i style="background:${esc(r.color)}"></i>${esc(r.name)}${st.byRole[r.id]}</span>`).join(' ');
   return `<div class="phead"><h2 class="pt" title="${esc(pieceName(p))}">${esc(pieceName(p))}${p.tuning ? `(${esc(p.tuning)})` : ''}</h2><span class="aud">観客<div class="cross">✚</div></span>
     <span class="cnt"><span>計${st.total} (${st.rowsN.join('-') || 0})</span>${opt.print ? '' : `${st.filled < st.total ? `<span class="hint">配置${st.filled}</span>` : ''}<button class="ibtn" data-act="pieceMenu" data-p="${p.id}" title="曲の操作" aria-label="「${esc(pieceName(p))}」の操作">${ic('more')}</button>`}</span></div>`;
+}
+
+/* 使っている色と、そのパート名・人数。named＝パート名のある色だけ */
+const legendHTML = (p, st, named) => roles().filter(r => st.byRole[r.id] && (!named || partName(p, r.id))).map(r => `<span class="tag" title="${r.name}"><i style="background:${r.color}"></i>${esc(partOf(p, r))} ${st.byRole[r.id]}</span>`).join('');
+/* 色ごとのパート名を、曲ごとに決める */
+async function partsDialog(pid) {
+  const p = songList().find(x => x.id === pid); if (!p) return; const st = pieceStats(p), many = songList().length > 1;
+  const names = [...new Set(['本手', '替手', 'イントロ', ...songList().flatMap(q => roles().map(r => partName(q, r.id)))])].filter(Boolean);
+  const v = await modal('色とパート名', `<p class="hint" style="margin-top:0">「${esc(pieceName(p))}」で、それぞれの色が何のパートかを入れます。空にすると色の名前で出ます。</p>
+    <datalist id="ptL">${names.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
+    <div class="ptl">${roles().map(r => `<label><span><i style="background:${r.color}"></i>${r.name}<small>${st.byRole[r.id] || 0}席</small></span><input class="tin" data-part="${r.id}" list="ptL" maxlength="20" value="${esc(partName(p, r.id))}" placeholder="例：本手"></label>`).join('')}</div>
+    ${many ? '<label class="chk" style="margin-top:8px"><input type="checkbox" id="ptAll"> ほかの曲にも同じパート名を使う</label>' : ''}`,
+    [{ t: 'キャンセル', v: null }, { t: '決める', v: 'ok', pri: true }], { focus: '[data-part]', read: () => ({ parts: Object.fromEntries($$('.modal [data-part]').map(e => [e.dataset.part, e.value.trim()])), all: !!$('#ptAll')?.checked }) });
+  if (!v) return;
+  if (!v.all) return pieceTx(pid, OP.meta({ parts: v.parts }));
+  const rs = await commitMany(songList().map(q => ['pieces', q.id, x => x && { ...x, parts: v.parts }])); if (!rs.every(r => r.ok)) toast('変えられなかった曲があります。ネットの接続を確かめてください');
 }
 
 function pieceCardHTML(p, nm, W) {
@@ -561,7 +584,7 @@ function pieceCardHTML(p, nm, W) {
   if (st.dup.size) warn.push(`同じ人が2か所にいます：${[...st.dup].map(m => esc(nm[m]?.full || '?')).join('、')}`);
   if (st.absent) warn.push(`不参加の人が${st.absent}人座っています`);
   if (st.gone) warn.push(`削除した部員の席が${st.gone}つあります`);
-  const rs = roles().filter(r => st.byRole[r.id]).map(r => `<span class="tag"><i style="background:${esc(r.color)}"></i>${esc(r.name)} ${st.byRole[r.id]}</span>`).join('');
+  const rs = legendHTML(p, st);
   const nc = openComments(p.id).length;
   return `<section class="card ${ui.act === p.id && !ui.mv ? 'act' : ''}" data-card="${p.id}">
     ${pieceHeadHTML(p)}
@@ -570,6 +593,7 @@ function pieceCardHTML(p, nm, W) {
     <div class="pfoot"><button class="btn sm" data-act="rowAddEnd" data-p="${p.id}">＋ 段を追加</button>
       ${(p.rows || []).length ? `<button class="btn sm touch" data-act="rowsMenu" data-p="${p.id}">段の操作</button>` : ''}
       <button class="btn sm ${flowSet ? 'on' : ''}" data-act="flow" data-p="${p.id}">${ic('door')} 入退場の方向・順番</button>
+      <button class="btn sm" data-act="parts" data-p="${p.id}">パート名</button>
       <span class="sp"></span><span class="mb1">${fitBtn()}</span><button class="btn sm" data-act="comments" data-p="${p.id}">${ic('cmt')} コメント${nc ? ` ${nc}` : ''}</button></div>
   </section>`;
 }
@@ -638,11 +662,11 @@ function inspectorHTML(nm) {
   const seats = sids.map(s => findSeat(p, s).s), one = sids.length === 1 ? seats[0] : null;
   const allStar = seats.every(s => s.star);
   const label = one ? (one.m ? nm[one.m]?.full || '?' : `${findSeat(p, one.id).ri + 1}段目${findSeat(p, one.id).ci + 1}番`) : `${sids.length}席`;
-  const same = [...new Set(seats.map(s => s.r || ''))], cur = same.length === 1 ? same[0] : null;
-  const role = (v, name, bg) => `<button class="rolebtn ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-act="role" data-v="${v}" style="background:${esc(bg)};color:${onColor(bg)}">${esc(name)}</button>`;
+  const same = [...new Set(seats.map(s => roleId(s.r) || ''))], cur = same.length === 1 ? same[0] : null;
+  const role = (v, name, bg, col) => `<button ${col ? `title="${col}"` : ''} class="rolebtn ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-act="role" data-v="${v}" style="background:${esc(bg)};color:${onColor(bg)}">${esc(name)}</button>`;
   /* スマホでは席が隠れないように、よく使うものだけを出して、残りは「その他」に入れる（only-w＝広い画面だけ、only-s＝スマホだけ） */
   return `<div class="insp ${ui.sideMin ? 'low' : ui.side === 'roster' ? 'over' : ''}" role="toolbar" aria-label="選んだ席の操作"><span class="lbl">${esc(label)}</span>
-    ${roles().map(r => role(r.id, r.name, r.color)).join('')}${role('', '色なし', '#ffffff')}
+    ${roles().map(r => role(r.id, partOf(p, r), r.color, partName(p, r.id) ? r.name : '')).join('')}${role('', '色なし', '#ffffff')}
     <span class="sep only-w"></span>
     <button class="btn sm ${allStar ? 'on' : ''}" aria-pressed="${allStar}" data-act="star" title="着席の基準となる人">★ 基準</button>
     ${one ? '<button class="btn sm only-w" data-act="label">ラベル</button>' : ''}
@@ -827,7 +851,7 @@ const PSORT = { '': '期の順', most: '最前列が多い順', least: '最前�
 function personTable(nm, short) {
   const ps = songList(), F = ps.map(frontRow), info = Object.fromEntries(memberList().map(m => { const at = ps.map(p => seatOfMember(p, m.id)); return [m.id, { at, n: at.filter(Boolean).length, f: at.filter((q, i) => q && q.ri === F[i]).length }]; }));
   const ms = memberList(), dir = { most: -1, least: 1 }[ui.pSort]; if (dir) ms.sort((a, b) => !info[a.id].n - !info[b.id].n || dir * (info[a.id].f - info[b.id].f) || dir * (info[a.id].f / (info[a.id].n || 1) - info[b.id].f / (info[b.id].n || 1)));
-  const cell = (q, i) => { if (!q) return '<td class="c no">—</td>'; const r = roleOf(q.s.r); return `<td class="c ${q.ri === F[i] ? 'fr' : ''}">${q.ri + 1}段${q.ci + 1}番${r ? `<span class="tag" style="margin-left:4px"><i style="background:${esc(r.color)}"></i>${short ? '' : esc(r.name)}</span>` : ''}${q.s.star ? ' <span class="stx">★</span>' : ''}</td>`; };
+  const cell = (q, i) => { const p = ps[i]; if (!q) return '<td class="c no">—</td>'; const r = roleOf(q.s.r); return `<td class="c ${q.ri === F[i] ? 'fr' : ''}">${q.ri + 1}段${q.ci + 1}番${r ? `<span class="tag" style="margin-left:4px"><i style="background:${esc(r.color)}"></i>${short ? '' : esc(partOf(p, r))}</span>` : ''}${q.s.star ? ' <span class="stx">★</span>' : ''}</td>`; };
   return `<table class="tb grid-pers"><thead><tr><th class="nw">名前</th><th class="nw">最前列</th><th class="nw">出る曲</th>${ps.map(p => `<th title="${esc(p.title)}">${esc(pieceName(p))}</th>`).join('')}</tr></thead><tbody>
     ${ms.map(m => { const x = info[m.id]; return `<tr class="${m.absent ? 'abs' : ''}"><td style="white-space:nowrap">${esc(nm[m.id].full)}${m.absent ? '（不参加）' : ''}</td><td class="c num"><b>${x.f}</b>回</td><td class="c num">${x.n}曲</td>${x.at.map(cell).join('')}</tr>`; }).join('')}
   </tbody></table>`;
@@ -1090,14 +1114,13 @@ function versionsHTML() {
 
 /* --- 設定タブ --- */
 function settingsHTML() {
-  const m = S().meta, rs = roles();
+  const m = S().meta;
   return `<div class="page">
   <div class="panel"><h2>公演</h2>
     <div class="row2"><label class="fld" style="flex:3"><span>公演名</span><input data-defer data-bindmeta="title" value="${esc(m.title || '')}"></label><label class="fld"><span>日付</span><input type="date" data-bindmeta="date" value="${esc(m.date || '')}"></label></div></div>
   ${setlistHTML()}
-  <div class="panel"><h2>パートと色</h2><p class="hint" style="margin-top:0">席の色分けに使います。「イントロ」「替手(ソ)」なども追加できます。</p>
-    <div class="rlist">${rs.map((r, i) => `<div class="ritem"><input type="color" aria-label="「${esc(r.name)}」の色" data-role="${i}" data-rk="color" value="${esc(r.color)}"><input class="tin" aria-label="パートの名前（${i + 1}つ目）" data-defer data-role="${i}" data-rk="name" value="${esc(r.name)}" style="max-width:220px"><button class="ibtn" data-act="roleUp" data-v="${i}" title="上へ" aria-label="「${esc(r.name)}」を上へ" ${i ? '' : 'disabled'}>${ic('arrowUp')}</button><button class="ibtn" data-act="roleDel" data-v="${i}" title="削除" aria-label="「${esc(r.name)}」を削除">${ic('trash')}</button></div>`).join('')}</div>
-    <p><button class="btn" data-act="roleAdd">＋ パートを追加</button></p></div>
+  <div class="panel"><h2>席の色とパート名</h2><p class="hint" style="margin-top:0">席の色は次の5つです。パート名は曲ごとに決めます。「座席表」の曲の下にある「パート名」から入れてください。</p>
+    <div class="pmeta" style="padding:0">${roles().map(r => `<span class="tag"><i style="background:${r.color}"></i>${r.name}</span>`).join('')}</div></div>
   <div class="panel"><h2>共有</h2>${store.kind === 'F' ? `<p style="margin-top:0">このリンクを知っている人は、だれでもこの公演を見たり直したりできます。編集する人にだけ送ってください。</p>
       <pre style="white-space:pre-wrap;word-break:break-all">${esc(shareURL())}</pre><p><button class="btn pri" data-act="copyShare">リンクをコピー</button></p>`
       : `<p style="margin-top:0">今はこの端末だけに保存しています。共有すると、リンクを送った人と同時に編集したり、コメントしたりできます。</p><p><button class="btn pri" data-act="toShared">共有して複数人で編集する</button></p>`}
@@ -1193,7 +1216,7 @@ async function pieceDialog(p) {
     ${!isNew && p.memo ? `<label class="fld"><span>メモ</span><input id="pM" value="${esc(p.memo)}"></label>` : ''}
     ${isNew ? `<label class="fld"><span>席の並び</span><select id="pFrom"><option value="">段ごとの人数で作る</option>${ps.map(q => `<option value="${q.id}">「${esc(pieceName(q))}」の並びを写す（人は入れない）</option><option value="${q.id}*">「${esc(pieceName(q))}」の並びと人を写す</option>`).join('')}</select></label>
       <div id="pPat"><label class="fld"><span>人数（入れると、下の並びを自動で決めます）</span><input id="pN" inputmode="numeric" placeholder="例：35"></label><label class="fld"><span>段ごとの席の数（前の段から。「-」で区切る）</span><input id="pR" value="${esc(normPat(defPat()))}" placeholder="例：10-8-8-8"></label>
-      <label class="chk"><input type="checkbox" id="pS"> 各段の左半分を「${esc(roles()[0]?.name || '')}」、右半分を「${esc(roles()[1]?.name || '')}」にする</label></div>` : ''}`;
+      <label class="chk"><input type="checkbox" id="pS"> 各段の左半分を青、右半分を赤にする</label></div>` : ''}`;
   const v = await modal(isNew ? '曲を追加' : '曲の情報', body, [{ t: 'キャンセル', v: null }, { t: isNew ? '曲を追加' : '保存する', v: 'ok', pri: true }], {
     focus: '#pT', read: () => { const ts = $('#pUs').value; return { title: $('#pT').value.trim(), tuning: ts === 'other' ? $('#pU').value.trim() : ts === 'none' ? '' : ts, memo: $('#pM') ? $('#pM').value.trim() : (p?.memo || ''), from: $('#pFrom')?.value || '', pat: $('#pR')?.value || '', split: $('#pS')?.checked }; },
     init: bg => {
@@ -1206,7 +1229,7 @@ async function pieceDialog(p) {
   if (!isNew) { await pieceTx(p.id, OP.meta({ title: v.title, tuning: v.tuning, memo: v.memo })); return; }
   let rows, groups = [], rest = {};
   if (v.from) { const src = S().pieces[v.from.replace('*', '')]; ({ rows, groups, ...rest } = cloneLayout(src, v.from.endsWith('*'))); }
-  else { rows = makeRows(normPat(v.pat), v.split); if (v.split) { const rs = roles(); for (const r of rows) for (const s of r.seats) s.r = s.r === 'hon' ? rs[0]?.id ?? null : rs[1]?.id ?? null; } }
+  else { rows = makeRows(normPat(v.pat), v.split); }
   return addPiece({ title: v.title, tuning: v.tuning, memo: v.memo, rows, groups, ...rest });
 }
 /* 段ごとの入場・退場の方向と、段の順番 */
@@ -1269,6 +1292,7 @@ function pieceMenu(btn, pid) {
   openMenu(btn, [
     { t: '曲の情報を編集', f: () => pieceDialog({ ...p, id: pid }) },
     { t: '入退場の方向・順番', f: () => flowDialog(pid) },
+    { t: '色とパート名', f: () => partsDialog(pid) },
     { t: '人数から席を並べ直す', f: () => refitDialog(pid) },
     '-',
     ...order,
@@ -1570,7 +1594,7 @@ async function createConcert(kind, meta, data) {
   let st;
   if (kind === 'F') { if (!fb) return toast('先に Firebase を設定してください'); st = new FireStore({ c: cid, p: fb.p, k: fb.k, e: fb.e || '' }); await st.init(false); }
   else st = new LocalStore(cid);
-  const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { roles: DEFAULT_ROLES, ...(data?.meta || {}), ...meta, createdAt: Date.now() } }];
+  const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { ...(data?.meta || {}), ...meta, createdAt: Date.now() } }];
   if (data) for (const c of COLLS) for (const [id, v] of Object.entries(data[c] || {})) ops.push({ op: 'put', coll: c, id, v });
   try { await st.batch(ops); }
   catch (e) { return toast(e.code === 'resource-exhausted' ? QUOTA : e.code === 'permission-denied' ? 'Firebase のルールで書き込みが止められています。設定の手順を確かめてください' : `作れませんでした。ネットの接続を確かめて、もう一度押してください（${e.code || e.message}）`, 6000); }
@@ -1683,7 +1707,7 @@ function printOut(ids, n, per, mv, ch) {
   const sel = all.filter(p => ids.includes(p.id));
   for (let i = 0; i < sel.length; i += n) pages.push(sel.slice(i, i + n));
   const secH = (PAGE_H - 30) / n - 70;
-  let html = pages.map(pg => `<div class="pp">${head}${pg.map(p => { const L = layoutOf(p); const sc = Math.min(1, PAGE_W / L.w, secH / L.h); return `<div class="psec card">${pieceHeadHTML(p, { print: true })}${p.memo ? `<div class="pmeta"><span class="memo">${esc(p.memo)}</span></div>` : ''}<div class="bw" style="height:${Math.ceil(L.h * sc)}px"><div class="board" style="width:${L.w}px;height:${L.h}px;transform:scale(${sc});margin:0 auto;transform-origin:top center">${boardHTML(p, nm, { print: true })}</div></div></div>`; }).join('')}</div>`).join('');
+  let html = pages.map(pg => `<div class="pp">${head}${pg.map(p => { const L = layoutOf(p); const sc = Math.min(1, PAGE_W / L.w, secH / L.h); return `<div class="psec card">${pieceHeadHTML(p, { print: true })}${(l => p.memo || l ? `<div class="pmeta">${l}${p.memo ? `<span class="memo">${esc(p.memo)}</span>` : ''}</div>` : '')(legendHTML(p, pieceStats(p), true))}<div class="bw" style="height:${Math.ceil(L.h * sc)}px"><div class="board" style="width:${L.w}px;height:${L.h}px;transform:scale(${sc});margin:0 auto;transform-origin:top center">${boardHTML(p, nm, { print: true })}</div></div></div>`; }).join('')}</div>`).join('');
   if (per) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">個人別の出番</h3>${personTable(nm, true)}</div>`;
   if (ch) { const l = all.map((p, i) => i && ids.includes(p.id) ? moveTableHTML(all[i - 1], p, nm, true) : '').join(''); if (l) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">席移動の表</h3>${l}</div>`; }
   if (mv) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">入退場の一覧</h3>${moveListHTML(simBuild('both'), nm, true)}</div>`;
@@ -1729,6 +1753,7 @@ app.addEventListener('click', async e => {
     case 'slUp': case 'slDown': { const l = pieceList(), i = l.findIndex(p => p.id === d.p), o = l[i + (d.act === 'slUp' ? -1 : 1)]; if (i >= 0 && o) swapOrder(l[i], o); break; }
     case 'slOpen': ui.tab = 'board'; LS.set('seat.tab', 'board'); ui.act = d.p; ui.mv = null; render(); setTimeout(() => glide($(`[data-card="${d.p}"]`), 'start'), 60); break;
     case 'flow': flowDialog(d.p); break;
+    case 'parts': partsDialog(d.p); break;
     case 'video': videoDialog(); break;
     case 'simPlay': simPlay(!ui.sim.playing); break;
     case 'simMode': ui.sim.mode = v; ui.sim.t = 0; ui.sim.playing = false; render(); break;
@@ -1771,9 +1796,6 @@ app.addEventListener('click', async e => {
     case 'snapSave': saveSnap($('#snapLabel').value.trim()).then(render); break;
     case 'snapRestore': restoreSnap(v); break;
     case 'snapDel': if (await confirmBox('版を削除', 'この版を削除しますか？', '削除', true)) { await store.del('snapshots', v); delete snapCache[v]; render(); } break;
-    case 'roleAdd': commit('meta', 'main', m => ({ ...m, roles: [...roles(), { id: rid(5), name: '新しいパート', color: ROLE_SWATCH[roles().length % ROLE_SWATCH.length] }] })); break;
-    case 'roleDel': { const r = roles()[+v]; const used = pieceList().some(p => allSeats(p).some(x => x.s.r === r.id)); if (used && !await confirmBox('パートを削除', `「${esc(r.name)}」の席は色なしになります。削除しますか？`, '削除', true)) break; commit('meta', 'main', m => ({ ...m, roles: roles().filter((_, i) => i !== +v) })); break; }
-    case 'roleUp': { const i = +v; commit('meta', 'main', m => { const rs = [...roles()];[rs[i - 1], rs[i]] = [rs[i], rs[i - 1]]; return { ...m, roles: rs }; }); break; }
     case 'copyShare': copyText(shareURL()); break;
     case 'toShared': if (!fbConf()) { await fbSetup(); if (!fbConf()) break; } if (await confirmBox('共有する', 'この公演を写して、共有の公演を作ります（この端末の公演も残ります）。できたら「設定」のリンクを、いっしょに編集する人へ送ってください。', '共有する')) createConcert('F', {}, dump()); break;
     case 'name': askName(true); break;
@@ -1814,7 +1836,6 @@ app.addEventListener('change', e => {
   else if (t.dataset.bind) { const k = t.dataset.bind, mid = t.dataset.m, val = t.type === 'checkbox' ? t.checked : t.value.trim(); commit('members', mid, m => m && m[k] !== val ? { ...m, [k]: val } : undefined); }
   else if (t.dataset.pbind) { const k = t.dataset.pbind, val = t.value.trim(); pieceTx(t.dataset.p, p => (p[k] || '') === val ? false : OP.meta({ [k]: val })(p)); }
   else if (t.dataset.bindmeta) { const k = t.dataset.bindmeta, val = t.value.trim(); commit('meta', 'main', m => m && m[k] !== val ? { ...m, [k]: val } : undefined); }
-  else if (t.dataset.role != null) { const i = +t.dataset.role, k = t.dataset.rk, val = t.value; commit('meta', 'main', m => { const rs = clone(roles()); if (!rs[i] || rs[i][k] === val) return; rs[i][k] = val; return { ...m, roles: rs }; }); }
 });
 
 /* 追加の表：Enter で下の行へ。表をまるごと貼り付けたら取り込みの確認を出す */
