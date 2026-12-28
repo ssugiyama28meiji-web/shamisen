@@ -18,10 +18,10 @@ function paginate(root) {
     const wide = Math.max(W, pp.scrollWidth); if (wide > pp.offsetWidth) pp.style.width = wide + 'px';
     const max = H * wide / W; if (pp.scrollHeight <= max) continue;
     for (const th of pp.querySelectorAll('thead th')) th.style.width = th.offsetWidth + 'px'; /* 分けたあとも列の幅をそろえる */
-    const box = pp.querySelector('tbody'), items = box ? [...box.children] : [...pp.querySelectorAll('.mvseg')], top = pp.getBoundingClientRect().top;
+    const pick = e => { const l = e.querySelectorAll('.mvseg'); return [...(l.length ? l : e.querySelectorAll('tbody > tr'))]; }, items = pick(pp), top = pp.getBoundingClientRect().top;
     const k = items.findIndex((e, i) => i && e.getBoundingClientRect().bottom - top > max);
     if (k < 1) continue; /* 分けられないときは、縮めて入れる */
-    const nx = pp.cloneNode(true), copy = nx.querySelector('tbody') ? [...nx.querySelector('tbody').children] : [...nx.querySelectorAll('.mvseg')];
+    const nx = pp.cloneNode(true), copy = pick(nx);
     items.slice(k).forEach(e => e.remove()); copy.slice(0, k).forEach(e => e.remove()); pp.after(nx);
   }
 }
