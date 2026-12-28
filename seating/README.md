@@ -33,6 +33,7 @@
 | ファイル | 役目 |
 |---|---|
 | `index.html` / `style.css` / `app.js` | アプリ本体（ビルドはいりません。直せばそのまま反映されます） |
+| `fonts/` | 日本語の書体 [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（SIL Open Font License 1.1）。どの端末でも漢字が日本の字形で出るように同梱。字の種類ごとに分かれていて、使う字の分だけ読み込む（`@fontsource-variable/noto-sans-jp` 6.0.0 から） |
 | `firebase.js` | Firebase の SDK（app と firestore だけをまとめたもの。Apache License 2.0） |
 | `xlsx.core.min.js` | Excel を読む SheetJS 0.18.5（Apache License 2.0。取り込むときだけ読み込む） |
 | `sim.js` | 席の移り変わり（だれが・いつ・どこを通るか）の計算。画面には触らない |

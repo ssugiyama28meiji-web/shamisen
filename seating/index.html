@@ -7,13 +7,14 @@
 <meta name="theme-color" content="#1f2d4f">
 <link rel="icon" href="../icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app"><p class="loading">読み込み中…</p></div>
+<main id="app"><p class="loading">読み込み中…</p></main>
 <div id="print"></div>
-<div id="menu" hidden></div>
-<div id="toast" hidden></div>
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

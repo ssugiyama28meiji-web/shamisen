@@ -11,4 +11,4 @@
 | `taste-copywriting` | 同上 | 同上 | MIT | そのまま |
 
 次は同梱せず、`scripts/fetch.sh` で元の場所から取り寄せる：
-scroll-world、frontend-slides、diagram-design、ai-website-cloner-template（以上 MIT）、archify、stitch-skills（以上 Apache 2.0）。
+frontend-slides、diagram-design、ai-website-cloner-template（以上 MIT）、archify、stitch-skills（以上 Apache 2.0）。
