@@ -551,7 +551,7 @@ function boardHTML(p, nm, opt = {}) {
     }
   });
   if (!(p.rows || []).length && !opt.print) h += `<div class="hint" style="position:absolute;left:0;right:0;top:${TOP + 20}px;text-align:center">段がありません</div>`;
-  if (opt.print) return h; /* 印刷では、紙に合わせた枠を printOut が付ける */
+  if (opt.print) return h; /* 印刷では、紙に合わせた枠を slidesOut が付ける */
   const W = Math.max(L.w, opt.W || 0);
   return `<div class="bw" data-ks="bw-${p.id}"><div class="board" data-w="${W}" data-h="${L.h}" data-board="${p.id}" style="width:${W}px;height:${L.h}px"><div class="bin" style="left:${(W - L.w) / 2}px;width:${L.w}px;height:${L.h}px">${h}</div></div></div>`;
 }
@@ -1654,19 +1654,20 @@ async function fbSetup() {
 /* ---------- PDF ---------- */
 async function pdfDialog() {
   const ps = songList();
-  const v = await modal('PDF にする', `<label class="fld"><span>1ページに入れる数</span><select id="pdN"><option value="1">1つ</option><option value="2" selected>2つ</option><option value="3">3つ</option><option value="4">4つ</option></select></label>
-    <div class="fld"><span>入れるもの</span>${ps.map(p => `<label class="chk"><input type="checkbox" class="pdP" value="${p.id}" checked> ${esc(pieceName(p))}</label>`).join('')}</div>
+  const v = await modal('PDF にする', `<p class="hint" style="margin-top:0">座席表と席移動を1つずつ、横長のスライド（16:9）1枚に入れます。順番は「曲 → 席移動 → 次の曲」です。</p>
+    <div class="fld"><span>入れる曲</span>${ps.map(p => `<label class="chk"><input type="checkbox" class="pdP" value="${p.id}" checked> ${esc(pieceName(p))}</label>`).join('')}</div>
+    ${ps.length > 1 ? '<label class="chk"><input type="checkbox" id="pdCh" checked> 曲と曲の間に「席移動」を入れる</label>' : ''}
     <label class="chk"><input type="checkbox" id="pdPer"> 最後に「個人別の出番」の表を付ける</label>
-    ${ps.length > 1 ? '<label class="chk"><input type="checkbox" id="pdCh" checked> 最後に「席移動の表」を付ける</label>' : ''}
     <label class="chk"><input type="checkbox" id="pdMv"> 最後に「入退場の一覧」を付ける</label>`,
-    [{ t: 'キャンセル', v: null }, { t: 'PDF を作る', v: 'ok', pri: true }], { read: () => ({ n: +$('#pdN').value, ids: $$('.pdP').filter(c => c.checked).map(c => c.value), per: $('#pdPer').checked, mv: $('#pdMv').checked, ch: !!$('#pdCh')?.checked }) });
+    [{ t: 'キャンセル', v: null }, { t: 'PDF を作る', v: 'ok', pri: true }], { read: () => ({ ids: $$('.pdP').filter(c => c.checked).map(c => c.value), per: $('#pdPer').checked, mv: $('#pdMv').checked, ch: !!$('#pdCh')?.checked }) });
   if (!v) return;
-  printOut(v.ids, v.n, v.per, v.mv, v.ch);
+  if (!v.ids.length && !v.per && !v.mv) return toast('入れる曲を選んでください');
+  slidesOut(v.ids, v.per, v.mv, v.ch);
 }
 /* 指で使う端末（スマホ・タブレット）か。保存のしかたの案内を変えるのに使う */
 const byFile = () => matchMedia('(pointer: coarse)').matches;
 /* 印刷の画面は通さずに、その場で PDF のファイルを作って、保存・送信のボタンを出す */
-const outDoc = (html, name) => fileDialog({ head: 'PDF を作る', name, ext: 'pdf', type: 'application/pdf', make: async (step, title) => { const r = await makePDF(html, title, (i, n) => step(i / n, `${Math.min(i + 1, n)} / ${n}ページ`)); return r && { blob: r.blob, info: `${r.n}ページ` }; } });
+const outDoc = (html, name, page) => fileDialog({ head: 'PDF を作る', name, ext: 'pdf', type: 'application/pdf', make: async (step, title) => { const r = await makePDF(html, title, (i, n) => step(i / n, `${Math.min(i + 1, n)} / ${n}ページ`), page); return r && { blob: r.blob, info: `${r.n}ページ` }; } });
 /* 端末の中でファイルを作り、保存・ほかのアプリへ送るボタンを出す。make(step, 題名) は { blob, info } を返す（やめたときは null） */
 async function fileDialog({ head, name, ext, type, make, video }) {
   const title = `${S().meta.title || '座席表'}_${name}`, fname = title.replace(/[\\/:*?"<>|\s]+/g, '_') + '.' + ext; let stop = false, url = '';
@@ -1695,19 +1696,40 @@ async function fileDialog({ head, name, ext, type, make, video }) {
   });
   stop = true; if (url) setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-function printOut(ids, n, per, mv, ch) {
-  const nm = nameMap(), all = songList(), m = S().meta;
-  const PAGE_W = 720, PAGE_H = 1040; /* A4 の印刷できる範囲（だいたい、96dpi） */
-  const head = `<div class="ph"><span>${esc(m.title || '')}${m.date ? '　' + esc(m.date) : ''}</span><span>座席表</span></div>`;
-  const pages = [];
-  const sel = all.filter(p => ids.includes(p.id));
-  for (let i = 0; i < sel.length; i += n) pages.push(sel.slice(i, i + n));
-  const secH = (PAGE_H - 30) / n - 70;
-  let html = pages.map(pg => `<div class="pp">${head}${pg.map(p => { const L = layoutOf(p); const sc = Math.min(1, PAGE_W / L.w, secH / L.h); return `<div class="psec card">${pieceHeadHTML(p, { print: true })}${(l => p.memo || l ? `<div class="pmeta">${l}${p.memo ? `<span class="memo">${esc(p.memo)}</span>` : ''}</div>` : '')(legendHTML(p, pieceStats(p), true))}<div class="bw" style="height:${Math.ceil(L.h * sc)}px"><div class="board" style="width:${L.w}px;height:${L.h}px;transform:scale(${sc});margin:0 auto;transform-origin:top center">${boardHTML(p, nm, { print: true })}</div></div></div>`; }).join('')}</div>`).join('');
-  if (per) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">個人別の出番</h3>${personTable(nm, true)}</div>`;
-  if (ch) { const l = all.map((p, i) => i && ids.includes(p.id) ? moveTableHTML(all[i - 1], p, nm, true) : '').join(''); if (l) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">席移動の表</h3>${l}</div>`; }
-  if (mv) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">入退場の一覧</h3>${moveListHTML(simBuild('both'), nm, true)}</div>`;
-  outDoc(html, '座席表');
+/* 座席表と席移動を 1 枚ずつスライドにする。どの紙でも中央の線と席の位置・大きさをそろえ、めくると席の動きが分かるようにする */
+const SLIDE_W = 1280, SLIDE_H = 720, SLIDE_BOTTOM = 676, SLIDE_SIDE = 152; /* SIDE＝席移動の段の欄を置く、左右の余白 */
+function slidesOut(ids, per, mv, ch) {
+  const nm = nameMap(), all = songList(), m = S().meta, list = [];
+  all.forEach((p, i) => { if (!ids.includes(p.id)) return; if (ch && i) list.push({ p, prev: all[i - 1], plan: planOf(all[i - 1], p) }); list.push({ p, L: layoutOf(p) }); });
+  const rowsOf = x => x.L ? (x.p.rows || []).length : Math.max(0, ...x.plan.rows.map(r => r.ri + 1)), nR = Math.max(1, ...list.map(rowsOf)), h = TOP + nR * ROW_H - 12 + BOTTOM;
+  const chairs = Math.max(PITCH, ...list.map(x => x.L ? Math.max(0, ...Object.values(x.L.pos).map(q => 2 * Math.abs(q.x) + SEAT_W)) : 2 * planHalf(x.plan)));
+  const at = v => v < 0 ? '舞台袖' : `${v + 1}段目`, howOf = P => P.work ? P.moves.map(q => `${at(q.from)}から${at(q.to)}へ<b>${q.n}脚</b>`).join('、') || 'となりへずらすだけです' : '椅子は動かしません';
+  /* 見出しの下の文（メモ・椅子の動き）が長い公演では、どの紙も同じだけ下げて、文が切れないようにする */
+  const lines = Math.max(1, ...list.map(x => { const len = (x.L ? (x.p.memo || '') + '　'.repeat(6 * roles().filter(r => partName(x.p, r.id)).length) : howOf(x.plan).replace(/<[^>]+>/g, '')).length; return Math.ceil(len / 66); })), SLIDE_TOP = 100 + 28 * Math.min(lines, 6);
+  const sc = Math.min(1.6, (SLIDE_BOTTOM - SLIDE_TOP) / h, (SLIDE_W - 2 * SLIDE_SIDE) / chairs, ...list.filter(x => x.L).map(x => (SLIDE_W - 40) / x.L.w)), y0 = SLIDE_TOP + Math.max(0, (SLIDE_BOTTOM - SLIDE_TOP - h * sc) / 2);
+  const total = list.length, day = m.date ? '　' + esc(m.date) : '', foot = i => `<div class="sft"><span>${esc(m.title || '')}${day}</span><span>${i + 1} / ${total}</span></div>`;
+  const board = (w, inner) => `<div class="sbd" style="left:${SLIDE_W / 2 - w * sc / 2}px;top:${y0}px;width:${w}px;height:${h}px;transform:scale(${sc})">${inner}</div>`;
+  const aud = '<span class="aud">観客<div class="cross">✚</div></span>';
+  const song = (x, i) => {
+    const st = pieceStats(x.p), leg = legendHTML(x.p, st, true);
+    return `<div class="pp slide"><div class="shd"><h2>${esc(pieceName(x.p))}${x.p.tuning ? `<small>(${esc(x.p.tuning)})</small>` : ''}</h2>${aud}<span class="snt">計${st.total} (${st.rowsN.join('-') || 0})</span></div>
+      <div class="ssb">${leg}${x.p.memo ? `<span class="memo">${esc(x.p.memo)}</span>` : ''}</div>${board(x.L.w, boardHTML(x.p, nm, { print: true }))}${foot(i)}</div>`;
+  };
+  const move = (x, i) => {
+    const P = x.plan, crew = x.p.crew || {}, who = k => nm[crew[k]] ? crew[k] : '', w = 2 * planHalf(P), over = v => `<span class="ov ${v > 0 ? 'lack' : v < 0 ? 'over' : ''}">${overText(v)}</span>`;
+    const chair = (q, ri) => { const d = who(q.key) ? nm[crew[q.key]] : null, sg = q.kind === 'shift' ? (q.dx < 0 ? '←' : '→') : CH[q.kind][0]; return `<div class="ch ${q.kind} ${d ? sizeCls(d.n, d.s) : ''}" style="left:${q.px + w / 2 - SEAT_W / 2}px;top:${TOP + ri * ROW_H + LABEL_H}px">${d ? `<span class="n">${esc(d.n)}</span>${d.s ? `<span class="s">(${esc(d.s)})</span>` : ''}` : `<i>${sg}</i>`}</div>`; };
+    /* 段の欄は、その段のいちばん左の椅子の手前まで使う */
+    const wide = r => Math.max(118, Math.min(300, SLIDE_W / 2 + (Math.min(0, ...r.items.map(q => q.px)) - SEAT_W / 2) * sc - 40));
+    const side = r => { const cnt = {}; for (const q of r.items) if (who(q.key)) cnt[who(q.key)] = (cnt[who(q.key)] || 0) + 1; const e = Object.entries(cnt); return `<div class="srw" style="top:${y0 + (TOP + r.ri * ROW_H + LABEL_H + SEAT_H / 2 - ROW_H / 2) * sc}px;height:${ROW_H * sc}px;width:${wide(r)}px"><div class="srh"><span><b>${r.ri + 1}段目</b> ${r.before}→${r.after}</span>${over(r.diff)}</div>${e.length ? `<div class="scw ${e.length > 4 ? 'many' : ''}">${e.map(([k, n]) => `<span>${esc(nm[k].full)} ${n}</span>`).join('')}</div>` : ''}</div>`; };
+    return `<div class="pp slide mvs"><div class="shd"><h2><small>席移動</small>${esc(pieceName(x.prev))} → ${esc(between(x.prev, x.p))}${esc(pieceName(x.p))}</h2>${aud}<span class="snt">${P.before}→${P.after}脚 ${over(P.diff)}</span></div>
+      <div class="ssb">${howOf(P)}</div>${board(w, `<div class="cline" style="left:${w / 2}px"></div>${P.rows.flatMap(r => r.items.map(q => chair(q, r.ri))).join('')}`)}${P.rows.map(side).join('')}
+      <div class="skey"><span><i class="ch add">＋</i>出す</span><span><i class="ch del">−</i>片付ける</span><span><i class="ch shift">→</i>ずらす</span><span><i class="ch"></i>そのまま</span></div>${foot(i)}</div>`;
+  };
+  let html = list.map((x, i) => (x.L ? song : move)(x, i)).join('');
+  const sheet = (t, body) => `<div class="pp sheet"><h2>${t}</h2>${body}</div>`;
+  if (per) html += sheet('個人別の出番', personTable(nm, true));
+  if (mv) html += sheet('入退場の一覧', moveListHTML(simBuild('both'), nm, true));
+  outDoc(html, '座席表', 'slide');
 }
 
 /* ---------- 操作（クリック） ---------- */

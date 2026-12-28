@@ -398,3 +398,17 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 #print .board { margin: 0; flex: none; }
 #print table.tb { font-size: 11px; }
 #print table.tb th { position: static; }
+/* PDF のスライド（1280×720。1 枚に座席表か席移動を 1 つ） */
+#print .pp.slide { position: relative; height: 720px; font-variant-numeric: tabular-nums; }
+.shd { display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr); align-items: center; height: 84px; padding: 0 28px; background: #eee; border-top: 10px solid #222; border-bottom: 2px solid #222; box-sizing: border-box; }
+.mvs .shd { background: #dbe8fb; border-color: #1f2d4f; }
+.shd h2 { margin: 0; font-size: 32px; line-height: 1.2; font-weight: 700; } .shd h2 small { font-size: 20px; font-weight: 500; margin-left: 8px; }
+.mvs .shd h2 { font-size: 25px; } .mvs .shd h2 small { display: inline-block; margin: 0 14px 0 0; padding: 3px 12px; border-radius: 6px; background: #1f2d4f; color: #fff; font-size: 18px; font-weight: 700; }
+.shd .aud { font-size: 17px; font-weight: 700; text-align: center; line-height: 1.2; } .shd .snt { text-align: right; font-size: 23px; font-weight: 500; } .shd .ov { font-size: 21px; margin-left: 8px; }
+.ssb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 6px; padding: 0 28px; font-size: 17px; line-height: 28px; } .ssb .tag i { width: 16px; height: 16px; } .ssb .memo { font-size: 15px; } .mvs .ssb { display: block; }
+.sbd { position: absolute; transform-origin: 0 0; }
+.sbd .ch { position: absolute; width: 70px; height: 44px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; font-size: 15px; font-weight: 700; border-radius: 7px; border-width: 2px; } .sbd .ch i { font-style: normal; font-size: 18px; } .sbd .ch.sm { font-size: 13px; } .sbd .ch.xs { font-size: 11.5px; } .sbd .ch .n { white-space: nowrap; } .sbd .ch .s { font-size: 11px; font-weight: 600; }
+.srh { display: flex; flex-wrap: wrap; gap: 0 10px; } .srw { position: absolute; left: 28px; display: flex; flex-direction: column; justify-content: center; gap: 1px; font-size: 15px; line-height: 1.3; } .srw .ov { font-size: 14px; } .scw { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 12.5px; font-weight: 700; color: #1f2d4f; line-height: 1.3; } .scw span { white-space: nowrap; } .scw.many { font-size: 10.5px; line-height: 1.2; }
+.skey { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 22px; font-size: 14px; color: #444; } .skey span { display: inline-flex; align-items: center; gap: 6px; } .skey .ch { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 20px; font-size: 14px; font-weight: 700; line-height: 1; }
+.sft { position: absolute; left: 28px; right: 28px; bottom: 14px; display: flex; justify-content: space-between; font-size: 14px; color: #555; }
+#print .pp.sheet { padding: 28px 32px; box-sizing: border-box; } .pp.sheet > h2 { margin: 0 0 14px; font-size: 26px; }
