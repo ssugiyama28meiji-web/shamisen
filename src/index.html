@@ -991,7 +991,7 @@ function move(dx,dy,fine){
   const step=fine||it.tu?COL:it.k==='mark'&&it.type!=='tie'?beatAt(it.t):Math.min(it.d,TQ);
   let list=selItems();if(dx){list=tupWith(list);if(dx<0&&Math.min(...list.map(i=>i.t))+dx*step<0)return;} /* 横の移動は連符をまとめて */
   edit(()=>shiftItems(list,dx*step,dy));
-  if(it.k==='note')audition(it);scrollToSel();
+  scrollToSel(); /* 動かしている間は音を出さない（ドラッグも同じ） */
 }
 /* タイでつながった音の長さを変えたら、後ろの音とタイを合わせて動かす */
 function tieEdit(it,fn){const ms=chordOf(it)||[it]; /* 和音は3音とも同じように変える */
@@ -2493,7 +2493,6 @@ function dragStep(p){
       for(const it of selItems()){if(inC.has(it))continue;const o=drag.orig.get(it.id);if(it.k==='note'){const r=rows[rmap.get('n'+o.s+'_'+o.f)+dr];if(r&&r.k==='note'){it.s=r.s;it.f=r.f;}}else if(it.k==='lyr')it.ln=Math.min(lyrN()-1,Math.max(0,o.ln+dr));}
       for(const c of cg){const lead=c.includes(drag.hit)?drag.hit:c[0],lo=drag.orig.get(lead.id),r=rows[rmap.get('n'+lo.s+'_'+lo.f)+dr];chordShift(c,r&&r.k==='note'?r.p-(offs()[lo.s]+lo.f):0,drag.orig);}} /* 和音は糸を変えずに上下 */
     if(drag.hit.k==='note')remapTieTs(selItems(),drag.orig); /* タイの糸の指定も音に合わせる */
-    const key=drag.hit.k==='note'?drag.hit.s+'_'+drag.hit.f+'_'+drag.hit.t:'';if(key&&key!==drag.last){drag.last=key;audition(drag.hit);}
     renderLive();
   }else if(drag.mode==='resize'||drag.mode==='resizeL'){
     const it=drag.hit,o=drag.orig.get(it.id),end=o.t+o.d;let nt=it.t,nd=it.d;
