@@ -98,6 +98,43 @@ a { color: var(--accent); }
 .pfoot .sp { flex: 1; }
 .hidepos { opacity: 0; }
 
+/* 席移動のスライド・矢印・入退場の印 */
+.card.mv .phead { background: #e6eefb; border-top-color: var(--accent); }
+.arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 2; }
+.flow { position: absolute; width: 36px; height: var(--seat-h); display: flex; flex-direction: column; justify-content: center; gap: 3px; pointer-events: none; }
+.flow span { font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border-radius: 4px; color: #fff; white-space: nowrap; letter-spacing: -.02em; }
+.flow .i { background: #1b9a59; }
+.flow .o { background: #d9730d; }
+.flowt select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px; background: #fff; }
+.flowt td:first-child { white-space: nowrap; }
+.flowt tr.all td { background: #f3f7ff; font-weight: 600; }
+
+/* シミュレーション */
+.page.simp { max-width: 1240px; }
+.simtop { scroll-margin-top: calc(var(--topH, 50px) + 54px); }
+.simcap { display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: baseline; min-height: 26px; font-size: 16px; }
+.simcap span { color: var(--accent); font-weight: 700; font-size: 14px; }
+.stage { background: #fbfaf7; border-radius: 10px; overflow: hidden; }
+.wing { position: absolute; top: 2px; font-size: 13px; font-weight: 700; color: var(--mute); }
+.chair { position: absolute; width: var(--seat-w); height: var(--seat-h); border: 2px dashed #999; border-radius: 7px; background: #fff; opacity: .38; }
+.seat.man { left: 0; top: 0; cursor: default; touch-action: auto; will-change: transform; }
+.seat.man.win { border-color: #1b9a59; box-shadow: 0 0 0 3px rgba(27,154,89,.35); }
+.seat.man.wmove { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,111,214,.35); }
+.seat.man.wout { border-color: #d9730d; box-shadow: 0 0 0 3px rgba(217,115,13,.35); }
+.seat.man.dim { opacity: .4; }
+.seat.man.me { box-shadow: 0 0 0 5px #ffcf3f; }
+#simT { width: 100%; margin: 4px 0 8px; height: 28px; }
+.simctl { display: flex; gap: 8px 10px; flex-wrap: wrap; align-items: center; font-size: 14px; }
+.simctl select { border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; background: #fff; max-width: 170px; }
+#simB { min-width: 104px; }
+.simchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.mvseg { border-top: 1px solid #eceef2; padding: 10px 0; break-inside: avoid; }
+.mvseg h3 { margin: 0 0 6px; }
+.mk { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0; font-size: 14px; }
+.mk ul { margin: 0; padding: 0; list-style: none; line-height: 1.65; flex: 1; }
+.kd { flex: none; min-width: 74px; text-align: center; font-size: 12px; font-weight: 700; color: #fff; border-radius: 5px; padding: 2px 6px; }
+.kd.i { background: #1b9a59; } .kd.o { background: #d9730d; } .kd.m { background: var(--accent); }
+
 /* 部員の一覧（横） */
 .roster { display: flex; flex-wrap: wrap; gap: 5px; }
 .roster h4 { width: 100%; margin: 8px 0 2px; font-size: 13px; color: var(--mute); font-weight: 600; }
@@ -166,7 +203,7 @@ code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12
 pre { background: #f5f6f8; border: 1px solid #e3e6ec; border-radius: 8px; padding: 10px; overflow: auto; white-space: pre; }
 ol.steps li { margin-bottom: 8px; line-height: 1.6; }
 .empty-hint { padding: 30px 16px; text-align: center; color: var(--mute); background: #fff; border: 1px dashed var(--line); border-radius: 12px; }
-.addp { align-self: center; }
+.addp { align-self: center; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 
 /* メニューとダイアログ */
 #menu { position: fixed; z-index: 90; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 5px; min-width: 190px; }
@@ -204,6 +241,10 @@ ol.steps li { margin-bottom: 8px; line-height: 1.6; }
   .top .btn.sm { padding: 3px 7px; }
   .status .tx { display: none; }
   .top .hm { display: none; }
+  .tabs { padding: 0 4px; gap: 0; }
+  .tabs button { padding: 10px 7px; font-size: 14.5px; }
+  .page.simp { padding: 8px; }
+  .simp .panel { padding: 12px 10px; }
 }
 
 /* 印刷（PDF） */
