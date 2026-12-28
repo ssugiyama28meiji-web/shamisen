@@ -220,7 +220,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .pvnote{text-align:center;font-size:13px;color:var(--mut);margin:0 0 12px}
 .page{background:#fff;max-width:794px;margin:0 auto 16px;box-shadow:0 2px 14px #0002}
 .page svg,.page img{display:block;width:100%;height:auto}
-.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);box-shadow:var(--sh1);background:light-dark(#1b1c20,#ecebe7);color:light-dark(#fff,#1b1c20);padding:10px 18px;border-radius:var(--r3);z-index:70;font-size:14px;width:max-content;max-width:min(560px,calc(100% - 24px));text-wrap:pretty;text-align:center}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);box-shadow:var(--sh1);background:light-dark(#1b1c20,#ecebe7);color:light-dark(#fff,#1b1c20);padding:10px 18px;border-radius:var(--r3);z-index:70;font-size:14px;width:max-content;max-width:min(560px,calc(100% - 24px));text-wrap:pretty;overflow-wrap:anywhere;text-align:center}
 .keys{margin:0;padding-left:1.2em;font-size:14px}
 .keys li{margin:3px 0}
 kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radius:4px;padding:2px 5px;background:var(--panel)}
@@ -3031,7 +3031,7 @@ common:`あなたは日本の三味線（細棹・中棹・太棹）に精通し
 - 本数（base）: 一の糸の高さ。0=一本(A) 1=二本(A#) 2=三本(B) 3=四本(C) 4=五本(C#) 5=六本(D)
   6=七本(D#) 7=八本(E) 8=九本(F) 9=十本(F#) 10=十一本(G) 11=十二本(G#)
   一の糸の開放の MIDI 番号 = 45 + base です（三の糸は調子に応じて +10〜14）。
-- 奏法（tech）: "" なし / "sukui" スクイ（撥で下からすくい上げる。前の音と同じ糸で、弱拍・裏の細かい音に多い）
+- 奏法（tech）: "none" なし / "sukui" スクイ（撥で下からすくい上げる。前の音と同じ糸で、弱拍・裏の細かい音に多い）
   / "haji" ハジキ（左指で糸をはじく。同じ糸で、前の音より低い音か開放弦になる）
   / "uchi" ウチ（左指で打って鳴らす。同じ糸で、前の音より高くなる）
   / "suri" スリ（下から指をすべらせて上がる） / "koki" コキ（上から下へすべる） / "oshi" オシバチ（押し撥）
@@ -3071,7 +3071,7 @@ B:`
    - 開放の糸 + fret = midi になるように選んでください（調子と本数から計算できます）。
    - 低い糸の高い勘所より、高い糸の低い勘所を選ぶのが基本ですが、流れの中で手の位置が安定する方を優先してください。
    - 同じ糸で前の音より高く、撥の音が弱い（weight が小さい）音は uchi、低い音や開放弦は haji、
-     撥で弾いた直後の裏の短い音は sukui が多いです。確信がなければ "" にしてください。
+     撥で弾いた直後の裏の短い音は sukui が多いです。確信がなければ "none" にしてください。
 3. comment: 利用者に見せる短いひとこと（日本語、60文字以内）。
 `,
 C:`
@@ -3112,9 +3112,9 @@ D:`
 - title: 曲の雰囲気に合う日本語の題名（20文字以内）。
 - comment: どんな曲にしたかの短い説明（日本語、80文字以内）。
 `};
-/* responseSchema（Gemini の形）。enum は文字列にしか付けられないので、数の候補は説明に書く */
+/* responseSchema（Gemini の形）。enum は文字列にしか付けられないので、数の候補は説明に書く。空の文字は enum に入れられない（400 になる）ので、奏法なしは none */
 const AIS=(()=>{const O=(p,req)=>({type:'OBJECT',properties:p,...(req?{required:req}:{})}),A=i=>({type:'ARRAY',items:i}),N={type:'NUMBER'},I={type:'INTEGER'},T={type:'STRING'},B={type:'BOOLEAN'};
-  const TUNE={type:'STRING',enum:['hon','niage','sansage','ichisage','rokusage']},TECHE={type:'STRING',enum:['','sukui','haji','uchi','suri','koki','oshi']},BPM={type:'INTEGER',description:'2, 3, 4 のどれか'},STR={type:'INTEGER',description:'0, 1, 2 のどれか'};
+  const TUNE={type:'STRING',enum:['hon','niage','sansage','ichisage','rokusage']},TECHE={type:'STRING',enum:['none','sukui','haji','uchi','suri','koki','oshi']},BPM={type:'INTEGER',description:'2, 3, 4 のどれか'},STR={type:'INTEGER',description:'0, 1, 2 のどれか'};
   const NOTE=O({beat:N,dur:N,string:STR,fret:I,tech:TECHE},['beat','dur','string','fret','tech']),SEC=A(O({name:T,beat:N},['name','beat']));
   return{
     A:O({tempo:N,tempoChanges:A(O({sec:N,tempo:N},['sec','tempo'])),beatsPerMeasure:BPM,firstBeatSec:N,tuning:TUNE,base:I,sections:A(O({name:T,startSec:N},['name','startSec'])),
@@ -3171,7 +3171,7 @@ async function gemini(sys,user,schema,o={}){
     if(!r.ok){let m='';try{m=((await r.json()).error||{}).message||'';}catch(e){}
       throw new Error(r.status===400&&/api key/i.test(m)?'Gemini の API キーが正しくありません（メニューの「AI の設定」で入れ直してください）':r.status===403?'この API キーでは Gemini を使えません（キーの設定を確かめてください）':
         r.status===404?`モデル「${GEM.model()}」が見つかりません（「AI の設定」でモデルを選び直してください）`:r.status===429?'Gemini の利用の上限に達しました（しばらく待つか、明日もう一度お試しください'+(gTier(GEM.model())==='pro'?'。「AI の設定」でモデルを「おすすめ（標準）」にすると、もっとたくさん使えます':'')+'）':
-        r.status===413?'送るデータが大きすぎます（範囲を短くしてください）':`Gemini でエラーが起きました（${r.status}${m?'：'+m.slice(0,90):''}）`);}
+        r.status===413?'送るデータが大きすぎます（範囲を短くしてください）':r.status>=500?'Gemini が混み合っています。少し待ってから、もう一度お試しください（続くときは「AI の設定」で別のモデルを選んでください）':`Gemini でエラーが起きました（${r.status}${m?'：'+m.slice(0,90):''}）`);}
     const j=await r.json(),c=(j.candidates||[])[0],txt=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||'').join(''):'';
     if(!txt&&j.promptFeedback&&j.promptFeedback.blockReason)throw new Error('Gemini が答えられない内容でした（'+j.promptFeedback.blockReason+'）');
     try{const v=JSON.parse(txt);if(v&&typeof v==='object')return v;}catch(e){}
@@ -3365,7 +3365,7 @@ async function composeDialog(){
 }
 async function composeRun(L){
   const ov={num:L.num==='ai'?0:+L.num,kind:L.kind==='ai'?'':L.kind,base:L.base==='ai'?null:+L.base,bpm:+L.tempo||0,meas:L.meas};
-  let ref='';if(L.ref){const ns=S.items.filter(i=>i.k==='note').sort((a,b)=>a.t-b.t).slice(0,300).map(n=>({beat:+(n.t/TQ).toFixed(3),dur:+(n.d/TQ).toFixed(3),string:n.s,fret:n.f,tech:n.tech||''}));
+  let ref='';if(L.ref){const ns=S.items.filter(i=>i.k==='note').sort((a,b)=>a.t-b.t).slice(0,300).map(n=>({beat:+(n.t/TQ).toFixed(3),dur:+(n.d/TQ).toFixed(3),string:n.s,fret:n.f,tech:n.tech||'none'}));
     if(ns.length)ref=`\n参考にする旋律（調子: ${tunTxt(tunAt(0))}。この雰囲気・手の感じを参考にしてください。そのまま写さないでください）:\n${JSON.stringify(ns)}`;}
   const user=`雰囲気・イメージ: ${L.mood||'おまかせ'}\n構成: ${L.form||'おまかせ'}\n長さ: ${L.meas} 小節\n調子: ${ov.kind||'おまかせ'} / 本数: ${ov.base!=null?ov.base:'おまかせ'}\n拍子: ${ov.num?ov.num+'/4':'おまかせ'} / テンポ: ♩=${ov.bpm||'おまかせ'}\nジャンル寄せ: ${L.genre} / 難しさ: ${L.diff}${ref}`;
   const res=await aiRun('AI で作曲しています',`${aiName()} が曲を作っています…（1分ほどかかります）`,sig=>aiJSON(AIP.common+AIP.D,user,AIS.D,{temp:0.9,signal:sig,tier:'complex'}));
@@ -3384,7 +3384,7 @@ async function aiRedo(rg){
   if(!ok)return;const hint=$('#aiH').value.trim();
   const bpmM=Math.max(2,Math.min(4,Math.round(ma.len/TQ))),w0=Math.max(0,a-8*ma.len),w1=b+8*mb.len;
   const cur={title:S.title,tempo:Math.round(tempoAt(a)),beatsPerMeasure:bpmM,totalMeasures:contentMeas(),tuning:tun.kind,base:tun.base,sections:[],
-    notes:S.items.filter(i=>i.k==='note'&&i.t>=w0&&i.t<w1).sort((x,y)=>x.t-y.t).map(n=>({beat:+(n.t/TQ).toFixed(3),dur:+(n.d/TQ).toFixed(3),string:n.s,fret:n.f,tech:n.tech||''}))};
+    notes:S.items.filter(i=>i.k==='note'&&i.t>=w0&&i.t<w1).sort((x,y)=>x.t-y.t).map(n=>({beat:+(n.t/TQ).toFixed(3),dur:+(n.d/TQ).toFixed(3),string:n.s,fret:n.f,tech:n.tech||'none'}))};
   const user=`次の曲のうち、${ma.i+1}〜${mb.i+1} 小節目（拍で ${+(a/TQ).toFixed(3)}〜${+(b/TQ).toFixed(3)} の手前まで）だけを作り直してください。
 前後の小節とのつながり（直前の音・直後の音）が自然になるようにしてください。
 直し方の希望: ${hint||'おまかせ'}
