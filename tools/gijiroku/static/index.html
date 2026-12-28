@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>議事録メーカー</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <button id="home" class="brand">議事録メーカー</button>
+  <span class="safe">この PC の中だけで動いています</span>
+  <button id="openSettings" class="btn">設定</button>
+</header>
+<p id="alert" class="alert" role="alert" hidden></p>
+
+<main id="list">
+  <section class="card">
+    <h1>新しい会議</h1>
+    <form id="new">
+      <div class="grid">
+        <label>会議の名前<input name="title" placeholder="例：1月の定例会議" maxlength="80"></label>
+        <label>日付<input name="date" type="date" required></label>
+        <label>場所<input name="place" maxlength="80"></label>
+        <label class="wide">出席者（「、」で区切る。名前を正しく書き取る手がかりになります）<input name="attendees"></label>
+      </div>
+      <div class="row">
+        <button class="btn pri big" type="submit">● 録音を始める</button>
+        <button class="btn big" type="button" id="pick">録音したファイルから作る</button>
+        <input type="file" id="file" multiple accept="audio/*,video/mp4,video/quicktime,.m4a,.mp3,.wav,.aac,.flac,.ogg,.opus,.webm,.wma,.amr,.3gp,.caf" hidden>
+      </div>
+      <p id="sendNote" class="hint" role="status"></p>
+      <p class="hint">急な話し合いは、スマホなどで録音したファイルをこの画面に置くだけで作れます。何も入力しなくてかまいません（日付はファイルから入ります）。一度にいくつでも置けます。</p>
+      <p class="hint">録音の前に、録音することを出席者に伝えてください。</p>
+    </form>
+  </section>
+  <section>
+    <h2>これまでの会議</h2>
+    <ul id="meetings"></ul>
+  </section>
+</main>
+
+<main id="rec" hidden>
+  <section class="card center">
+    <h1 id="recTitle"></h1>
+    <p id="clock" class="clock">00:00</p>
+    <div class="meter"><div id="level"></div></div>
+    <p id="recNote" class="hint" role="status"></p>
+    <div class="row mid">
+      <button id="pause" class="btn big">一時停止</button>
+      <button id="stop" class="btn pri big">■ 終わって議事録を作る</button>
+    </div>
+    <p class="hint">この画面を開いたまま、PC の電源をつないでおいてください。</p>
+  </section>
+</main>
+
+<main id="detail" hidden></main>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>設定</h2>
+    <label>サークルの名前（PDF の下に入ります）<input name="club"></label>
+    <label>よく出る名前・曲名・言葉（「、」で区切る）<textarea name="terms" rows="4" placeholder="例：本手、替手、六段、合宿係"></textarea></label>
+    <label>PDF を開くパスワード（空なら付けません）<input name="pdf_password" autocomplete="off"></label>
+    <label>要約用の AI<select name="llm"></select></label>
+    <p class="hint">データの置き場所：<span id="folder"></span></p>
+    <div class="row"><button class="btn pri" value="save">保存</button><button class="btn" value="cancel" formnovalidate>やめる</button></div>
+  </form>
+</dialog>
+<audio id="player" controls hidden></audio>
+<script src="/static/app.js"></script>
+</body>
+</html>
