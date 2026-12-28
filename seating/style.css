@@ -119,8 +119,9 @@ a { color: var(--accent); }
 /* 席移動のスライド・矢印・入退場の印 */
 .card.mv .phead { background: #e6eefb; border-top-color: var(--accent); }
 .arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 2; }
-.flow { position: absolute; width: 36px; height: var(--seat-h); display: flex; flex-direction: column; justify-content: center; gap: 3px; pointer-events: none; }
-.flow span { font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border-radius: 4px; color: #fff; white-space: nowrap; letter-spacing: -.02em; }
+.flow { position: absolute; width: 46px; height: var(--seat-h); display: flex; flex-direction: column; justify-content: center; gap: 2px; pointer-events: none; }
+.flow span { font-size: 13px; font-weight: 700; line-height: 21px; text-align: center; border-radius: 4px; color: #fff; white-space: nowrap; letter-spacing: -.02em; }
+.flow b { font-size: 16px; line-height: 1; margin-right: 1px; }
 .flow .i { background: var(--in); }
 .flow .o { background: var(--out); }
 .flowt select { width: 100%; min-width: 0; border: 1px solid var(--field); border-radius: 8px; padding: 6px 4px; background: #fff; }
