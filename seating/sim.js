@@ -3,6 +3,8 @@
 
    座標は x＝舞台の中央から（左が負）、y＝いちばん前の段の席の真ん中から後ろへ。
    観客が上の図なので、左＝上手、右＝下手。
+   順番は、いつも前の段（観客側）から。退場は前の段の全員が立ってから次の段、席移動は前の段から少しずつ遅らせ、
+   入場は前の段の全員が座ってから次の段が座る。
    時間は目安：席の間隔 1 つぶん（pitch）を約 0.8m、歩く速さを毎秒約 1m と見ている。 */
 
 /* 席が変わったとみなすか。段の人数が変わって列ごと半席ずれただけの人は、動いたことにしない */
@@ -13,7 +15,7 @@ export const sideOf = (dir, x) => dir === 'L' || dir === 'R' ? dir : x <= 0 ? 'L
 
 /* slides: [{ seats:[{ sid, m, x, ri, ci, in, out }] }]（m は人。空席は入れない） */
 export function buildSim(slides, o = {}) {
-  const { pitch = 78, rowH = 74, speed = 100, gapIn = 1, gapOut = .6, hold = 2, order = 'seq' } = o;
+  const { pitch = 78, rowH = 74, speed = 100, gapIn = 1, gapOut = .6, gapRow = 1.2, hold = 2, order = 'seq' } = o;
   const maxX = slides.reduce((a, s) => s.seats.reduce((b, q) => Math.max(b, Math.abs(q.x)), a), Math.max(pitch, o.maxX || 0));
   const edge = maxX + pitch * .8, wing = edge + pitch * .7; /* edge＝舞台の端の通路、wing＝袖（見えない所） */
   const Y = ri => ri * rowH, lane = ri => Y(ri) + rowH / 2; /* lane＝その段の後ろの通路 */
@@ -30,6 +32,8 @@ export function buildSim(slides, o = {}) {
     (tracks[key] ||= []).push({ kind, pts: ps, cum, t0, t1, seat, slide });
     return t1;
   };
+  const lenOf = pts => pts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
+  const byRow = fs => { const g = []; for (const f of fs) (g.at(-1)?.[0].ri === f.ri ? g.at(-1) : (g.push([]), g.at(-1))).push(f); return g; }; /* files の結果を段ごとにまとめる */
   const route = (a, b) => {
     const d = b.ri - a.ri, end = [b.x, Y(b.ri)], start = [a.x, Y(a.ri)];
     if (d === 0) return [start, [a.x, lane(a.ri)], [b.x, lane(a.ri)], end];
@@ -58,19 +62,32 @@ export function buildSim(slides, o = {}) {
     }
     for (const [k, b] of B) if (!A.has(k)) ins.push({ key: k, m: b.m, seat: b, side: sideOf(b.in, b.x), auto: !b.in });
     const fo = files(outs, false), fi = files(ins, true), phases = [];
-    let end = t0, st = t0;
-    for (const f of fo) f.list.forEach((e, i) => { const q = e.seat, y = lane(q.ri); end = Math.max(end, walk(e.key, 'out', [[q.x, Y(q.ri)], [q.x, y], [sgn(f.side) * wing, y]], st + i * gapOut, q, from)); });
+    let end = t0, st = t0, r0 = t0;
+    for (const row of byRow(fo)) {
+      for (const f of row) f.list.forEach((e, i) => { const q = e.seat, y = lane(q.ri); end = Math.max(end, walk(e.key, 'out', [[q.x, Y(q.ri)], [q.x, y], [sgn(f.side) * wing, y]], r0 + i * gapOut, q, from)); });
+      r0 += Math.max(...row.map(f => f.list.length)) * gapOut;
+    }
     if (outs.length) phases.push({ kind: 'out', n: outs.length, t0: st, t1: end });
     if (seq) st = end;
     const tc = from < 0 ? t0 : st; /* 椅子の並びを次のスライドのものに替える時刻 */
     let e2 = st;
-    for (const e of moves) e2 = Math.max(e2, walk(e.key, 'move', route(e.a, e.b), st, e.b, to));
+    moves.sort((p, q) => p.a.ri - q.a.ri || p.a.x - q.a.x);
+    const rows = [...new Set(moves.map(e => e.a.ri))];
+    for (const e of moves) { e.pts = route(e.a, e.b); e.at = st + rows.indexOf(e.a.ri) * gapRow; e.wait = moves.find(q => q !== e && q.a.ri === e.b.ri && Math.abs(q.a.x - e.b.x) < pitch * .6); }
+    /* 行き先にまだ人がいるときは、その人が立ってから着くように、出るのを少し待つ */
+    for (let n = 0; n < moves.length; n++) for (const e of moves) if (e.wait) e.at = Math.max(e.at, e.wait.at + .3 - lenOf(e.pts) / speed);
+    for (const e of moves) { e2 = Math.max(e2, walk(e.key, 'move', e.pts, e.at, e.b, to)); delete e.wait; }
     for (const e of shifts) e2 = Math.max(e2, walk(e.key, 'shift', [[e.a.x, Y(e.a.ri)], [e.b.x, Y(e.b.ri)]], st, e.b, to, .8));
     for (const e of stays) walk(e.key, 'stay', [[e.b.x, Y(e.b.ri)]], st, e.b, to, 0);
     if (moves.length) phases.push({ kind: 'move', n: moves.length, t0: st, t1: e2 });
     end = Math.max(end, e2); if (seq) st = end;
-    let e3 = st;
-    for (const f of fi) f.list.forEach((e, i) => { const q = e.seat, y = lane(q.ri); e3 = Math.max(e3, walk(e.key, 'in', [[sgn(f.side) * wing, y], [q.x, y], [q.x, Y(q.ri)]], st + i * gapIn, q, to)); });
+    let e3 = st, s0 = st;
+    byRow(fi).forEach((row, n) => {
+      const pts = (f, e) => { const q = e.seat, y = lane(q.ri); return [[sgn(f.side) * wing, y], [q.x, y], [q.x, Y(q.ri)]]; };
+      const first = Math.min(...row.map(f => Math.min(...f.list.map((e, i) => i * gapIn + lenOf(pts(f, e)) / speed)))); /* 歩き出してから最初の人が座るまで */
+      if (n) s0 = Math.max(s0 + .4, e3 + .2 - first);
+      for (const f of row) f.list.forEach((e, i) => { e3 = Math.max(e3, walk(e.key, 'in', pts(f, e), s0 + i * gapIn, e.seat, to)); });
+    });
     if (ins.length) phases.push({ kind: 'in', n: ins.length, t0: st, t1: e3 });
     t = Math.max(end, e3);
     segs.push({ type: 'trans', from, to, t0, t1: t, tc, phases, out: fo, move: moves, in: fi });

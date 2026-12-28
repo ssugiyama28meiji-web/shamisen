@@ -744,7 +744,7 @@ function simHTML() {
       <div class="simchips">${M.segs.filter(g => g.type === 'hold').map(g => `<button class="btn sm" data-act="simGo" data-v="${g.t0}" data-sl="${g.slide}">${esc(slideName(M, g.slide))}</button>`).join('')}</div>
       <p class="hint" style="margin-bottom:0">枠の色：<b style="color:var(--in)">緑</b>＝入場、<b style="color:var(--accent)">青</b>＝席の移動、<b style="color:var(--out)">橙</b>＝退場。時間は、席の間隔を約80cm、歩く速さを毎秒約1mとした目安です。${undecided ? '方向が「未定」の段は、席に近い側を通っています（「座席表」タブの「入退場の方向」で決められます）。' : ''}</p>
     </div>
-    <div class="panel"><h2>入退場と席移動の一覧</h2><p class="hint" style="margin-top:0">名前は歩く順です（入場は奥の席の人から、退場は出口に近い人から）。</p>${moveListHTML(M, nm)}
+    <div class="panel"><h2>入退場と席移動の一覧</h2><p class="hint" style="margin-top:0">前の段（観客側）から順に動きます。名前は歩く順です（同じ段の中では、入場は奥の席の人から、退場は出口に近い人から）。</p>${moveListHTML(M, nm)}
       <p style="margin-bottom:0"><button class="btn" data-act="pdfMoves">この一覧を PDF にする</button></p></div></div>`;
 }
 /* 描き直したあとに、今の時刻の様子に合わせる */
