@@ -17,7 +17,7 @@
    同時に同じ曲を直しても、どちらかの変更が消えることはない。 */
 
 import { splitName } from './namesplit.js';
-import { buildSim, personAt, segAt, seatChanged } from './sim.js';
+import { buildSim, personAt, segAt } from './sim.js';
 import { SHARED } from './config.js';
 import { makePDF } from './pdf.js';
 import { makeVideo } from './video.js';
@@ -204,7 +204,7 @@ let store = null;
 const ui = {
   view: 'home', tab: LS.get('seat.tab', 'board'), side: 'roster', sideMin: false,
   addRows: [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }],
-  act: null, sel: null, pick: null, multi: false, fit: true, diff: {}, search: '', open: {}, slText: '', draft: '', draftSeat: true, showRes: false, reply: null, replyDraft: '',
+  act: null, sel: null, pick: null, multi: false, fit: true, search: '', open: {}, slText: '', draft: '', draftSeat: true, showRes: false, reply: null, replyDraft: '',
   sim: { t: 0, playing: false, speed: 2, order: 'seq', who: '' },
 };
 const ME = { get name() { return LS.get('seat.name', ''); }, set name(v) { LS.set('seat.name', v); } };
@@ -460,11 +460,9 @@ function seatPos(p) {
   (p.rows || []).forEach((r, ri) => r.seats.forEach((s, ci) => { pos[s.id] = { x: (ci - (r.seats.length - 1) / 2) * PITCH + (r.off || 0) * PITCH / 2, y: ri * ROW_H, ri, ci }; }));
   return pos;
 }
-/* dif を渡すと、席を移る人の前の席も収まる大きさにする */
-function layoutOf(p, dif) {
+function layoutOf(p) {
   const pos = seatPos(p), flow = p.ordIn || p.ordOut || (p.rows || []).some(r => r.in || r.out); let half = SEAT_W, nR = Math.max(1, (p.rows || []).length);
   for (const q of Object.values(pos)) half = Math.max(half, Math.abs(q.x) + SEAT_W / 2);
-  for (const m of dif?.moves || []) { half = Math.max(half, Math.abs(m.from.x) + SEAT_W / 2); nR = Math.max(nR, m.from.ri + 1); }
   const w = Math.ceil(2 * half + 2 * (PADX + (flow ? FLOW_W : 0))), h = TOP + nR * ROW_H - 12 + BOTTOM;
   for (const k in pos) { pos[k].l = pos[k].x - SEAT_W / 2 + w / 2; pos[k].t = TOP + pos[k].y + LABEL_H; }
   return { pos, w, h };
@@ -480,34 +478,6 @@ function pieceStats(p) {
   return { total: seats.length, rowsN, filled, byRole, dup, absent, gone };
 }
 
-function diffInfo(p) {
-  const pv = prevPiece(p.id); if (!pv) return null;
-  const marks = {}, moves = [], ins = [], A = seatPos(pv), B = seatPos(p);
-  for (const { s } of allSeats(p)) {
-    if (!s.m) continue; const q = seatOfMember(pv, s.m);
-    if (!q) { marks[s.id] = 'new'; ins.push(s.m); }
-    else if (seatChanged(A[q.s.id], B[s.id], PITCH)) { marks[s.id] = 'mv'; moves.push({ m: s.m, from: A[q.s.id], to: B[s.id] }); }
-  }
-  const cur = new Set(allSeats(p).map(x => x.s.m).filter(Boolean));
-  const out = [...new Set(allSeats(pv).map(x => x.s.m).filter(m => m && !cur.has(m)))];
-  return { marks, moves, ins, out, prev: pv, prevTitle: pieceName(pv) };
-}
-/* 前の曲との違いの矢印を出すか（PDF には出さない） */
-const diffOn = (p, print) => !print && !!ui.diff[p.id];
-const diffOf = (p, print) => diffOn(p, print) ? diffInfo(p) : null;
-function arrowsHTML(p, dif, L) {
-  if (!dif?.moves.length) return '';
-  const X = q => q.x + L.w / 2, T = q => TOP + q.y + LABEL_H, used = new Set(Object.values(L.pos).map(q => q.ri + '/' + Math.round(q.x)));
-  let ghost = '', arr = '';
-  for (const { from: a, to: b } of dif.moves) {
-    if (!used.has(a.ri + '/' + Math.round(a.x))) ghost += `<rect x="${X(a) - SEAT_W / 2}" y="${T(a)}" width="${SEAT_W}" height="${SEAT_H}" rx="7" fill="none" stroke="#9aa3b2" stroke-width="1.5" stroke-dasharray="4 4"/>`;
-    const dx = b.x - a.x, sx = Math.sign(dx); let d;
-    if (a.ri === b.ri) { const x1 = X(a) + sx * 14, x2 = X(b) - sx * 14, y = T(a) - 1, up = Math.min(26, 12 + Math.abs(dx) / 16); d = `M${x1} ${y} C${x1 + dx * .2} ${y - up} ${x2 - dx * .2} ${y - up} ${x2} ${y - 3}`; }
-    else { const dn = b.ri > a.ri, y1 = T(a) + (dn ? SEAT_H - 4 : 4), y2 = T(b) + (dn ? -3 : SEAT_H + 3), k = (y2 - y1) * .45; d = `M${X(a)} ${y1} C${X(a)} ${y1 + k} ${X(b) - sx * 6} ${y2 - k} ${X(b) - sx * 6} ${y2}`; }
-    arr += `<path d="${d}" fill="none" stroke="#fff" stroke-width="5" opacity=".7"/><path d="${d}" fill="none" stroke="#2f6fd6" stroke-width="2.4" opacity=".85" marker-end="url(#ah-${p.id})"/>`;
-  }
-  return `<svg class="arrows" width="${L.w}" height="${L.h}" viewBox="0 0 ${L.w} ${L.h}"><defs><marker id="ah-${p.id}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f6fd6"/></marker></defs>${ghost}${arr}</svg>`;
-}
 /* 段の両端に出す入場・退場の印。①②は段の順番（同じ番号はいっしょ）。方向が未定でも、順番を決めてあれば右側に出す */
 function flowHTML(p, ri, top, w, opt) {
   const r = p.rows[ri]; if (!r.seats.length) return '';
@@ -525,7 +495,7 @@ function openComments(pid) { return Object.values(S().comments).filter(c => c.pi
 /* 名前の長さに合わせた字の大きさ。t2・t3 は、スマホで盤面を縮めたときに名前を大きくするのに使う */
 const sizeCls = (text, sub) => { const n = [...text].length; return (n >= 5 ? 'xs' : n === 4 ? 'sm' : n === 3 ? 't3' : 't2') + (sub ? ' two' : ''); };
 function boardHTML(p, nm, opt = {}) {
-  const dif = diffOf(p, opt.print), L = layoutOf(p, dif), st = opt.print ? null : pieceStats(p);
+  const L = layoutOf(p), st = opt.print ? null : pieceStats(p);
   const sel = !opt.print && ui.sel?.pid === p.id ? ui.sel.sids : null;
   const cmSeat = {}; if (!opt.print) for (const c of openComments(p.id)) if (c.seat) cmSeat[c.seat] = (cmSeat[c.seat] || 0) + 1;
   /* 客席側から見た中央の線（盤面は中央をはさんで左右同じ幅にしてあるので、真ん中が舞台の中央） */
@@ -550,16 +520,14 @@ function boardHTML(p, nm, opt = {}) {
       const text = d ? d.n : s.m ? '（削除）' : '';
       cls.push(sizeCls(text, d?.s));
       const bg = s.gap ? 'transparent' : role?.color || '#fff', fg = s.gap ? 'inherit' : onColor(bg);
-      const dm = dif?.marks[s.id];
       h += `<div class="${cls.join(' ')}" ${opt.print ? '' : `role="button" tabindex="0" aria-pressed="${!!sel?.has(s.id)}" aria-label="${esc([`${q.ri + 1}段${q.ci + 1}番`, d ? d.full : s.m ? '削除した部員' : s.gap ? '椅子なし' : '空席', !s.gap && role?.name, s.star && '着席の基準', s.label, m?.absent && '不参加', cmSeat[s.id] && `コメント${cmSeat[s.id]}件`].filter(Boolean).join('、'))}" data-seat="${s.id}" data-p="${p.id}" ${s.m ? `data-drag="seat" data-m="${s.m}"` : ''}`} style="left:${q.l}px;top:${q.t}px;background:${esc(bg)};color:${fg}" title="${esc(d?.full || '')}${role ? '・' + esc(role.name) : ''}">
         ${s.star ? '<span class="star">★</span>' : ''}<span class="n">${esc(text)}</span>${d?.s ? `<span class="s">(${esc(d.s)})</span>` : ''}
-        ${cmSeat[s.id] ? `<span class="cm">${ic('cmt')}${cmSeat[s.id]}</span>` : ''}${dm === 'new' ? '<span class="df nw">新</span>' : dm === 'mv' ? '<span class="df">移</span>' : ''}
+        ${cmSeat[s.id] ? `<span class="cm">${ic('cmt')}${cmSeat[s.id]}</span>` : ''}
       </div>`;
       if (s.label) h += `<div class="slabel" style="left:${q.l}px;top:${q.t - LABEL_H}px">${esc(s.label)}</div>`;
     }
   });
   if (!(p.rows || []).length && !opt.print) h += `<div class="hint" style="position:absolute;left:0;right:0;top:${TOP + 20}px;text-align:center">段がありません</div>`;
-  h += arrowsHTML(p, dif, L);
   if (opt.print) return h; /* 印刷では、紙に合わせた枠を printOut が付ける */
   return `<div class="bw" data-ks="bw-${p.id}"><div class="board" data-w="${L.w}" data-h="${L.h}" data-board="${p.id}" style="width:${L.w}px;height:${L.h}px">${h}</div></div>`;
 }
@@ -571,14 +539,8 @@ function pieceHeadHTML(p, opt = {}) {
     <span class="cnt"><span>計${st.total} (${st.rowsN.join('-') || 0})</span>${opt.print ? '' : `${st.filled < st.total ? `<span class="hint">配置${st.filled}</span>` : ''}<button class="ibtn" data-act="pieceMenu" data-p="${p.id}" title="曲の操作" aria-label="「${esc(pieceName(p))}」の操作">${ic('more')}</button>`}</span></div>`;
 }
 
-function moveSumHTML(dif, nm) {
-  const names = l => l.map(m => esc(nm[m]?.full || '?')).join('、');
-  if (!dif.moves.length && !dif.ins.length && !dif.out.length) return `<span>「${esc(dif.prevTitle)}」から動く人はいません</span>`;
-  return `<span>「${esc(dif.prevTitle)}」から：席が変わる<b>${dif.moves.length}</b>人・入る<b>${dif.ins.length}</b>人${dif.ins.length ? `（${names(dif.ins)}）` : ''}・抜ける<b>${dif.out.length}</b>人${dif.out.length ? `（${names(dif.out)}）` : ''}</span>`;
-}
-
 function pieceCardHTML(p, nm) {
-  const st = pieceStats(p), dif = diffOf(p), flowSet = p.ordIn || p.ordOut || p.sit || p.stand || p.wings || (p.rows || []).some(r => r.in || r.out);
+  const st = pieceStats(p), flowSet = p.ordIn || p.ordOut || p.sit || p.stand || p.wings || (p.rows || []).some(r => r.in || r.out);
   const warn = [];
   if (st.dup.size) warn.push(`同じ人が2か所にいます：${[...st.dup].map(m => esc(nm[m]?.full || '?')).join('、')}`);
   if (st.absent) warn.push(`不参加の人が${st.absent}人座っています`);
@@ -587,13 +549,11 @@ function pieceCardHTML(p, nm) {
   const nc = openComments(p.id).length;
   return `<section class="card ${ui.act === p.id ? 'act' : ''}" data-card="${p.id}">
     ${pieceHeadHTML(p)}
-    <div class="pmeta">${rs}${p.memo ? `<span class="memo">${ic('note')} ${esc(p.memo)}</span>` : ''}${warn.map(w => `<span class="warn">${ic('warn')} ${w}</span>`).join('')}
-      ${dif ? moveSumHTML(dif, nm) : ''}</div>
+    <div class="pmeta">${rs}${p.memo ? `<span class="memo">${ic('note')} ${esc(p.memo)}</span>` : ''}${warn.map(w => `<span class="warn">${ic('warn')} ${w}</span>`).join('')}</div>
     ${boardHTML(p, nm)}
     <div class="pfoot"><button class="btn sm" data-act="rowAddEnd" data-p="${p.id}">＋ 段を追加</button>
       ${(p.rows || []).length ? `<button class="btn sm touch" data-act="rowsMenu" data-p="${p.id}">段の操作</button>` : ''}
       <button class="btn sm ${flowSet ? 'on' : ''}" data-act="flow" data-p="${p.id}">${ic('door')} 入退場の方向・順番</button>
-      ${prevPiece(p.id) ? `<button class="btn sm ${diffOn(p) ? 'on' : ''}" aria-pressed="${diffOn(p)}" data-act="diff" data-p="${p.id}">前との違い</button>` : ''}
       <span class="sp"></span><span class="mb1">${fitBtn()}</span><button class="btn sm" data-act="comments" data-p="${p.id}">${ic('cmt')} コメント${nc ? ` ${nc}` : ''}</button></div>
   </section>`;
 }
@@ -948,12 +908,17 @@ function simStep(d) {
 /* シミュレーションを動画にする */
 const VW = 1280, VTOP = 84;
 function simPainter(M) {
-  const { w, h } = stageSize(M), k = VW / w, H = Math.max(720, Math.ceil((h * k + VTOP + 12) / 2) * 2), y0 = VTOP + Math.max(0, (H - VTOP - 12 - h * k) / 2), who = ui.sim.who, nm = nameMap(), title = S().meta.title || '';
+  const { w, h } = stageSize(M), k = VW / w, H = Math.max(720, Math.ceil((h * k + VTOP + 12) / 2) * 2), y0 = Math.round(VTOP + Math.max(0, (H - VTOP - 12 - h * k) / 2)), who = ui.sim.who, nm = nameMap(), title = S().meta.title || '';
   const F = (px, wt = 700) => `${wt} ${px}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif`, POS = M.slides.map(sl => { const pos = seatPos(sl.p); return allSeats(sl.p).filter(x => !x.s.gap).map(({ s }) => ({ x: pos[s.id].x + w / 2 - SEAT_W / 2, y: STAGE_Y + pos[s.id].y + LABEL_H, c: roleOf(s.r)?.color || '#fff', label: s.label })); });
   const men = Object.keys(M.tracks).map(key => { const mid = key.split('#')[0], d = nm[mid], n = d ? d.n : '（削除）', c = [...n].length; return { t: M.tracks[key], mid, n, s: d?.s ? `(${d.s})` : '', px: c >= 5 ? 12.5 : c === 4 ? 16 : d?.s ? 20 : c === 3 ? 21 : 27 }; });
   const box = (g, x, y, bw, bh, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + bw, y, x + bw, y + bh, r); g.arcTo(x + bw, y + bh, x, y + bh, r); g.arcTo(x, y + bh, x, y, r); g.arcTo(x, y, x + bw, y, r); g.closePath(); };
   const EDGE = { in: ['#157a47', 'rgba(27,154,89,.35)'], move: ['#2f6fd6', 'rgba(47,111,214,.35)'], out: ['#b05205', 'rgba(217,115,13,.35)'] };
   const text = (g, s, x, y, max) => g.fillText(s, x, y, max);
+  /* 人の位置は画素にぴったり合わせる。にじみが変わらないので、前のコマをずらすだけで済み、画質を落とさずに軽くなる */
+  const px = v => Math.round(v * k) / k, at = a => [px(a.x + w / 2), px(a.y + STAGE_Y + LABEL_H + SEAT_H / 2)];
+  /* 絵が前のコマと同じかどうかを見分ける文字 */
+  const key = t => { const seg = segAt(M, t); return simCaption(M, seg, t).join() + simSlideAt(M, seg, t) + men.map(e => { const a = personAt(e.t, t); return a ? `${at(a)}/${a.k.toFixed(2)}${a.moving ? a.w.kind : a.w.seat.s.id}` : ''; }).join(); };
+  const busy = t => men.filter(e => personAt(e.t, t)?.moving).length;
   const draw = (g, t) => {
     const seg = segAt(M, t), [cap, ph] = simCaption(M, seg, t);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#fbfaf7'; g.fillRect(0, 0, VW, H); g.fillStyle = '#1f2d4f'; g.fillRect(0, 0, VW, VTOP - 8);
@@ -970,7 +935,7 @@ function simPainter(M) {
     on.sort((p, q) => p[2] - q[2]);
     for (const [e, a] of on) {
       const z = a.w.seat.s, me = who === e.mid, bg = roleOf(z.r)?.color || '#fff', sc = 1 - .28 * a.k, ed = a.moving && EDGE[a.w.kind];
-      g.save(); g.translate(a.x + w / 2, a.y + STAGE_Y + LABEL_H + SEAT_H / 2); g.scale(sc, sc); g.globalAlpha = who && !me ? .4 : 1;
+      g.save(); g.translate(...at(a)); g.scale(sc, sc); g.globalAlpha = who && !me ? .4 : 1;
       box(g, 1 - SEAT_W / 2, 1 - SEAT_H / 2, SEAT_W - 2, SEAT_H - 2, 6); if (me || ed) { g.strokeStyle = me ? '#ffcf3f' : ed[1]; g.lineWidth = me ? 12 : 8; g.stroke(); }
       g.fillStyle = bg; g.fill(); g.strokeStyle = ed ? ed[0] : '#222'; g.lineWidth = 2; g.stroke();
       g.fillStyle = onColor(bg); g.textAlign = 'center'; g.font = F(e.px); text(g, e.n, 0, e.s ? -7 : 1, SEAT_W - 6); if (e.s) { g.font = F(15, 600); text(g, e.s, 0, 12, SEAT_W - 6); }
@@ -978,7 +943,7 @@ function simPainter(M) {
       g.restore();
     }
   };
-  return { width: VW, height: H, draw, words: men.map(e => e.n + e.s).join('') + M.segs.map(g => simCaption(M, g, g.t0)[0]).join('') + POS.flat().map(c => c.label || '').join('') + title + '観客上手下手←→★入場退場移動おわり人・0123456789' };
+  return { width: VW, height: H, draw, key, busy, words: men.map(e => e.n + e.s).join('') + M.segs.map(g => simCaption(M, g, g.t0)[0]).join('') + POS.flat().map(c => c.label || '').join('') + title + '観客上手下手←→★入場退場移動おわり人・0123456789' };
 }
 async function videoDialog() {
   const M = simBuild(); if (!M.slides.length) return;
@@ -995,12 +960,12 @@ async function videoDialog() {
     });
   if (!v) return;
   simPlay(false);
-  const [a, b] = span(v.r), sec = (b - a) / v.s, P = simPainter(M);
+  const [a, b] = span(v.r), sec = (b - a) / v.s, P = simPainter(M), at = t => Math.min(b - .001, a + t * v.s);
   fileDialog({
     head: '動画を作る', name: v.r === 'all' ? '入退場' : '入退場_' + segTitle(M, T[+v.r]), ext: 'mp4', type: 'video/mp4', video: true,
     make: async step => {
       await Promise.race([Promise.all([500, 600, 700].map(x => document.fonts?.load(`${x} 20px "Noto Sans JP"`, P.words).catch(() => {}))), new Promise(r => setTimeout(r, 8000))]);
-      const r = await makeVideo({ width: P.width, height: P.height, sec, draw: (g, t) => P.draw(g, Math.min(b - .001, a + t * v.s)), step: x => step(x, `${Math.round(x * 100)}%`) });
+      const r = await makeVideo({ width: P.width, height: P.height, sec, draw: (g, t) => P.draw(g, at(t)), key: t => P.key(at(t)), busy: t => P.busy(at(t)), step: x => step(x, `${Math.round(x * 100)}%`) });
       return r && { blob: r.blob, info: len(sec) };
     },
   });
@@ -1609,7 +1574,7 @@ function printOut(ids, n, per, mv, ch) {
   const sel = all.filter(p => ids.includes(p.id));
   for (let i = 0; i < sel.length; i += n) pages.push(sel.slice(i, i + n));
   const secH = (PAGE_H - 30) / n - 70;
-  let html = pages.map(pg => `<div class="pp">${head}${pg.map(p => { const dif = diffOf(p, true), L = layoutOf(p, dif); const sc = Math.min(1, PAGE_W / L.w, secH / L.h); return `<div class="psec card">${pieceHeadHTML(p, { print: true })}${p.memo || dif ? `<div class="pmeta">${dif ? moveSumHTML(dif, nm) : ''}${p.memo ? `<span class="memo">${esc(p.memo)}</span>` : ''}</div>` : ''}<div class="bw" style="height:${Math.ceil(L.h * sc)}px"><div class="board" style="width:${L.w}px;height:${L.h}px;transform:scale(${sc});margin:0 auto;transform-origin:top center">${boardHTML(p, nm, { print: true })}</div></div></div>`; }).join('')}</div>`).join('');
+  let html = pages.map(pg => `<div class="pp">${head}${pg.map(p => { const L = layoutOf(p); const sc = Math.min(1, PAGE_W / L.w, secH / L.h); return `<div class="psec card">${pieceHeadHTML(p, { print: true })}${p.memo ? `<div class="pmeta"><span class="memo">${esc(p.memo)}</span></div>` : ''}<div class="bw" style="height:${Math.ceil(L.h * sc)}px"><div class="board" style="width:${L.w}px;height:${L.h}px;transform:scale(${sc});margin:0 auto;transform-origin:top center">${boardHTML(p, nm, { print: true })}</div></div></div>`; }).join('')}</div>`).join('');
   if (per) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">個人別の出番</h3>${personTable(nm, true)}</div>`;
   if (ch) { const l = all.map((p, i) => i && ids.includes(p.id) ? moveTableHTML(all[i - 1], p, nm, true) : '').join(''); if (l) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">席移動の表</h3>${l}</div>`; }
   if (mv) html += `<div class="pp">${head}<h3 style="margin:0 0 3mm">入退場の一覧</h3>${moveListHTML(simBuild(), nm, true)}</div>`;
@@ -1664,7 +1629,6 @@ app.addEventListener('click', async e => {
     case 'seatMenu': seatMenu(a); break;
     case 'rowMenu': rowMenu(a, d.p, +d.r); break;
     case 'rowAddEnd': { const p = S().pieces[d.p], n = p.rows.length ? p.rows[p.rows.length - 1].seats.length : 8; pieceTx(d.p, OP.rowAdd(p.rows.length - 1, true, Array.from({ length: n || 8 }, () => rid(6)))); break; }
-    case 'diff': ui.diff[d.p] = !diffOn(pieceList().find(p => p.id === d.p)); render(); break;
     case 'comments': ui.act = d.p; ui.side = 'comments'; ui.sideMin = false; render(); break;
     case 'pick': ui.pick = v && ui.pick !== v ? v : null; ui.sel = null; render(); break;
     case 'desel': ui.sel = null; ui.multi = false; render(); break;

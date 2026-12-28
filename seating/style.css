@@ -90,7 +90,7 @@ a { color: var(--accent); }
 .tiny .seat { letter-spacing: 0; padding: 0; }
 .tiny .seat.t2 { font-size: 27px; } .tiny .seat.t3 { font-size: 21px; } .tiny .seat.sm { font-size: 16px; } .tiny .seat.xs { font-size: 12.5px; }
 .tiny .seat.two { line-height: 1; } .tiny .seat.t2.two, .tiny .seat.t3.two { font-size: 20px; } .tiny .seat .s { font-size: 15px; }
-.tiny .seat .cm, .tiny .seat .df { font-size: 15px; line-height: 19px; border-radius: 11px; } .tiny .seat .cm { right: -12px; top: -17px; } .tiny .seat .df { right: -10px; bottom: -14px; }
+.tiny .seat .cm { font-size: 15px; line-height: 19px; border-radius: 11px; } .tiny .seat .cm { right: -12px; top: -17px; }
 .tiny .slabel, .tiny .glabel { font-size: 16px; line-height: 18px; } .tiny .cmark, .tiny .wing { font-size: 16px; line-height: 16px; }
 .tiny .rowh { display: none; }
 .tiny .glabel::after { content: ''; position: absolute; inset: -26px -20px 0; }
@@ -104,8 +104,6 @@ a { color: var(--accent); }
 .seat.absent .n { text-decoration: line-through; }
 .seat .star { position: absolute; left: -9px; top: -13px; color: #e8201a; font-size: 22px; line-height: 1; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; pointer-events: none; }
 .seat .cm { position: absolute; right: -8px; top: -9px; background: #ffcf3f; color: #222; border-radius: 9px; font-size: 11px; padding: 0 4px; line-height: 16px; border: 1px solid #b38b00; pointer-events: none; }
-.seat .df { position: absolute; right: -8px; bottom: -9px; background: var(--accent); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 4px; line-height: 16px; pointer-events: none; }
-.seat .df.nw { background: var(--in); }
 .slabel { position: absolute; width: var(--seat-w); text-align: center; color: var(--pink); font-size: 13px; white-space: nowrap; overflow: visible; pointer-events: none; }
 .cline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed rgba(224, 38, 27, .45); pointer-events: none; }
 .stage .cline { top: 15px; } /* 舞台の図は、線の上に「観客」の文字がある */
@@ -150,7 +148,6 @@ a { color: var(--accent); }
 .sll .no { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; padding-right: 4px; } .sll .dn .ic { transform: rotate(180deg); }
 .lk { grid-column: 2 / -1; justify-self: start; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 10px; border: none; background: none; padding: 4px 2px; color: var(--accent); font-size: 14px; text-align: left; }
 .setup { max-width: 640px; }
-.arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 2; }
 .flow { position: absolute; width: 46px; height: var(--seat-h); display: flex; flex-direction: column; justify-content: center; gap: 2px; pointer-events: none; }
 .flow span { font-size: 13px; font-weight: 700; line-height: 21px; text-align: center; border-radius: 4px; color: #fff; white-space: nowrap; letter-spacing: -.02em; }
 .flow b { font-size: 16px; line-height: 1; margin-right: 1px; }
