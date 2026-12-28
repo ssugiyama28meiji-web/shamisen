@@ -24,7 +24,7 @@
 | 保存先 | 内容 |
 |---|---|
 | この端末だけ | ブラウザの中（localStorage）に保存。設定はいりません |
-| 共有 | Firebase の Cloud Firestore に保存。最初に1人がアプリの「共有の設定（Firebase）」の手順どおりに設定すると、ほかの人は共有のリンクを開くだけで使えます |
+| 共有 | Firebase の Cloud Firestore に保存。保存先のプロジェクトを `config.js` に入れておくと、だれも設定しなくても「共有」で公演を作れ、リンクも短くなります（`#c=…`）。`config.js` が `null` のあいだは、最初に1人がアプリの「共有の設定（Firebase）」の手順どおりに設定します |
 
 共有のリンクには、公演ごとの長いランダムな ID が入っています。リンクを知っている人だけが読み書きでき、公演の一覧は取れません（`firestore.rules`）。
 
@@ -38,6 +38,7 @@
 | `fonts/` | 日本語の書体 [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（SIL Open Font License 1.1）。どの端末でも漢字が日本の字形で出るように同梱。字の種類ごとに分かれていて、使う字の分だけ読み込む（`@fontsource-variable/noto-sans-jp` 6.0.0 から） |
 | `firebase.js` | Firebase の SDK（app と firestore だけをまとめたもの。Apache License 2.0） |
 | `xlsx.core.min.js` | Excel を読む SheetJS 0.18.5（Apache License 2.0。取り込むときだけ読み込む） |
+| `config.js` | 共有の保存先（Firebase の projectId と apiKey。どちらも公開を前提にした値で、パスワードではない）。一度決めたら変えない |
 | `sim.js` | 席の移り変わり（だれが・いつ・どこを通るか）の計算。画面には触らない |
 | `namesplit.js` | フルネームを名字と下の名前に分ける（[NameDivider](https://github.com/rskmoi/namedivider-python) の BasicNameDivider を移したもの。MIT License） |
 | `firestore.rules` | Firestore に貼り付けるルール（アプリの設定画面にも同じものが出ます） |

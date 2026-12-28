@@ -16,6 +16,7 @@
 
 import { splitName } from './namesplit.js';
 import { buildSim, personAt, segAt, seatChanged } from './sim.js';
+import { SHARED } from './config.js';
 
 /* ---------- 小さな道具 ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -71,7 +72,8 @@ const GROUP_NAMES = ['うすい桃色', 'うすい灰色', 'うすい緑', 'う�
 const SEAT_W = 70, SEAT_H = 44, PITCH = 78, LABEL_H = 18, ROW_H = SEAT_H + LABEL_H + 12, PADX = 32, FLOW_W = 38, TOP = 24, BOTTOM = 14;
 const COLLS = ['members', 'pieces', 'comments'];
 
-const SAVE_ERR = e => `保存できませんでした。ページを開き直して、もう一度試してください（${e.code || e.message}）`;
+const QUOTA = '今日の、無料で使える量を超えました。夕方5時ごろに元に戻るので、そのあとでもう一度試してください'; /* 太平洋時間の 0 時に戻る */
+const SAVE_ERR = e => e.code === 'resource-exhausted' ? QUOTA : `保存できませんでした。ページを開き直して、もう一度試してください（${e.code || e.message}）`;
 
 /* ---------- 保存先：この端末だけ ---------- */
 class LocalStore {
@@ -125,7 +127,7 @@ class FireStore {
     this.fs = F.getFirestore(this.app);
     if (this.conf.e) { const [h, p] = this.conf.e.split(':'); F.connectFirestoreEmulator(this.fs, h, +p || 8080); }
     if (!listen) return;
-    const onErr = e => { console.error(e); this.err = e.code === 'permission-denied' ? 'Firebase のルールで読み書きが止められています。設定の手順の「ルール」を貼り付けたか確かめてください' : 'Firebase につながりませんでした：' + (e.message || e.code); this.emit(); };
+    const onErr = e => { console.error(e); this.err = e.code === 'resource-exhausted' ? QUOTA : e.code === 'permission-denied' ? 'Firebase のルールで読み書きが止められています。設定の手順の「ルール」を貼り付けたか確かめてください' : 'Firebase につながりませんでした：' + (e.message || e.code); this.emit(); };
     F.onSnapshot(F.doc(this.fs, 'concerts', this.cid), s => { this.raw.meta = s.exists() ? s.data() : null; this.got.add('meta'); this.recompute(); }, onErr);
     for (const c of [...COLLS, 'presence']) {
       F.onSnapshot(F.collection(this.fs, 'concerts', this.cid, c), qs => { const o = {}; qs.forEach(d => o[d.id] = d.data()); this.raw[c] = o; this.got.add(c); this.recompute(); }, onErr);
@@ -309,8 +311,11 @@ function cloneLayout(src, withMembers) {
 /* ---------- 起動 ---------- */
 const app = $('#app');
 function parseHash() { const o = {}; for (const kv of location.hash.replace(/^#/, '').split('&')) { const [k, v] = kv.split('='); if (k) o[k] = decodeURIComponent(v || ''); } return o; }
-const fbConf = () => LS.get('seat.fb', null);
-function shareURL(c = store) { const q = `c=${c.cid}&p=${encodeURIComponent(c.conf.p)}&k=${encodeURIComponent(c.conf.k)}${c.conf.e ? '&e=' + encodeURIComponent(c.conf.e) : ''}`; return location.origin + location.pathname + '#' + q; }
+/* 共有の保存先。config.js に入れてあればそれを使い、なければこの端末で設定したものを使う */
+const fbConf = () => SHARED || LS.get('seat.fb', null);
+/* 公演を開くリンクの # から後ろ。config.js の保存先なら、公演の ID だけで足りる */
+const linkHash = ({ cid, p, k, e }) => SHARED && p === SHARED.p ? `c=${cid}` : `c=${cid}&p=${encodeURIComponent(p)}&k=${encodeURIComponent(k)}${e ? '&e=' + encodeURIComponent(e) : ''}`;
+function shareURL(c = store) { return location.origin + location.pathname + '#' + linkHash({ ...c.conf, cid: c.cid }); }
 function remember() {
   const m = S().meta; if (!m) return;
   const list = LS.get('seat.recent', []).filter(r => r.cid !== store.cid);
@@ -320,7 +325,7 @@ function remember() {
 addEventListener('hashchange', () => location.reload());
 
 async function boot() {
-  const h = parseHash();
+  const h = parseHash(); if (h.c && !h.p && SHARED) Object.assign(h, SHARED);
   if (h.c && h.p) {
     store = new FireStore({ c: h.c, p: h.p, k: h.k || '', e: h.e || '' });
     if (!fbConf()) LS.set('seat.fb', { p: h.p, k: h.k || '', ...(h.e ? { e: h.e } : {}) });
@@ -859,9 +864,9 @@ function homeHTML() {
       <label class="fld"><span>保存先</span><select id="nKind"><option value="F" ${fb ? 'selected' : ''} ${fb ? '' : 'disabled'}>共有（複数人で同時に編集・コメント）${fb ? '' : '— 先に Firebase の設定が必要'}</option><option value="L" ${fb ? '' : 'selected'}>この端末だけ</option></select></label>
       <div class="acts2"><button class="btn pri" data-act="create">公演を作る</button><button class="btn" data-act="importNew">控えのファイルから作る</button></div></div>
     <div class="panel"><h2>最近開いた公演</h2>${list.length ? `<div class="recent">${list.map((r, i) => `<div class="it"><button class="go" data-act="openRecent" data-v="${i}"><span class="t">${esc(r.title)}</span>${r.date ? `<span class="hint">${esc(r.date)}</span>` : ''}<span class="badge ${r.kind === 'F' ? 'sh' : ''}">${r.kind === 'F' ? '共有' : 'この端末'}</span></button><button class="ibtn" data-act="forget" data-v="${i}" title="一覧から外す" aria-label="「${esc(r.title)}」を一覧から外す">${ic('x')}</button></div>`).join('')}</div>` : '<p class="hint">まだありません。共有のリンクを受け取ったときは、そのリンクを開いてください。</p>'}</div>
-    <div class="panel"><h2>共有の設定（Firebase）</h2>
+    ${SHARED ? '' : `<div class="panel"><h2>共有の設定（Firebase）</h2>
       ${fb ? `<p style="margin-top:0">設定ずみ：プロジェクト <code>${esc(fb.p)}</code></p>` : '<p style="margin-top:0">複数人で同時に編集するには、無料の Firebase に保存場所を作ります。最初に1人（管理する人）が一度だけ設定すれば、ほかの人は共有のリンクを開くだけで使えます。</p>'}
-      <button class="btn" data-act="fbSetup">${fb ? '設定を見る・変える' : 'Firebase を設定する'}</button></div>
+      <button class="btn" data-act="fbSetup">${fb ? '設定を見る・変える' : 'Firebase を設定する'}</button></div>`}
   </div>`;
 }
 
@@ -1318,8 +1323,8 @@ async function createConcert(kind, meta, data) {
   const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { roles: DEFAULT_ROLES, ...(data?.meta || {}), ...meta, createdAt: Date.now() } }];
   if (data) for (const c of COLLS) for (const [id, v] of Object.entries(data[c] || {})) ops.push({ op: 'put', coll: c, id, v });
   try { await st.batch(ops); }
-  catch (e) { return toast(e.code === 'permission-denied' ? 'Firebase のルールで書き込みが止められています。設定の手順を確かめてください' : `作れませんでした。ネットの接続を確かめて、もう一度押してください（${e.code || e.message}）`, 6000); }
-  location.hash = kind === 'F' ? `c=${cid}&p=${encodeURIComponent(fb.p)}&k=${encodeURIComponent(fb.k)}${fb.e ? '&e=' + encodeURIComponent(fb.e) : ''}` : `l=${cid}`;
+  catch (e) { return toast(e.code === 'resource-exhausted' ? QUOTA : e.code === 'permission-denied' ? 'Firebase のルールで書き込みが止められています。設定の手順を確かめてください' : `作れませんでした。ネットの接続を確かめて、もう一度押してください（${e.code || e.message}）`, 6000); }
+  location.hash = kind === 'F' ? linkHash({ ...fb, cid }) : `l=${cid}`;
 }
 
 /* ---------- Firebase の設定 ---------- */
@@ -1474,7 +1479,7 @@ app.addEventListener('click', async e => {
     case 'roleDel': { const r = roles()[+v]; const used = pieceList().some(p => allSeats(p).some(x => x.s.r === r.id)); if (used && !await confirmBox('パートを削除', `「${esc(r.name)}」の席は色なしになります。削除しますか？`, '削除', true)) break; commit('meta', 'main', m => ({ ...m, roles: roles().filter((_, i) => i !== +v) })); break; }
     case 'roleUp': { const i = +v; commit('meta', 'main', m => { const rs = [...roles()];[rs[i - 1], rs[i]] = [rs[i], rs[i - 1]]; return { ...m, roles: rs }; }); break; }
     case 'copyShare': copyText(shareURL()); break;
-    case 'toShared': if (!fbConf()) { await fbSetup(); if (!fbConf()) break; } if (await confirmBox('共有する', 'この公演を Firebase に写して、共有の公演を作ります（この端末の公演も残ります）。', '共有する')) createConcert('F', {}, dump()); break;
+    case 'toShared': if (!fbConf()) { await fbSetup(); if (!fbConf()) break; } if (await confirmBox('共有する', 'この公演を写して、共有の公演を作ります（この端末の公演も残ります）。できたら「設定」のリンクを、いっしょに編集する人へ送ってください。', '共有する')) createConcert('F', {}, dump()); break;
     case 'name': askName(true); break;
     case 'export': download(`${S().meta.title || '座席表'}.json`, JSON.stringify(dump(), null, 1)); break;
     case 'import': { const dd = await pickFile(); if (dd && await confirmBox('読み込む', '今の公演の中身を、ファイルの中身で置き換えます。今の状態は版として控えておきます。', '置き換える')) { await saveSnap('読み込む前の自動保存', true); await loadData(dd, true); toast('読み込みました'); } break; }
@@ -1482,7 +1487,7 @@ app.addEventListener('click', async e => {
     /* ホーム */
     case 'create': { const t = $('#nTitle').value.trim(); if (!t) { toast('公演名を入れてください'); $('#nTitle').focus(); break; } createConcert($('#nKind').value, { title: t, date: $('#nDate').value }); break; }
     case 'importNew': { const dd = await pickFile(); if (dd) createConcert(fbConf() ? (await modal('保存先', '<p style="margin:0">どこに作りますか？</p>', [{ t: 'この端末だけ', v: 'L' }, { t: '共有', v: 'F', pri: true }])) || 'L' : 'L', {}, dd); break; }
-    case 'openRecent': { const r = LS.get('seat.recent', [])[+v]; if (!r) break; location.hash = r.kind === 'F' ? `c=${r.cid}&p=${encodeURIComponent(r.p)}&k=${encodeURIComponent(r.k)}${r.e ? '&e=' + encodeURIComponent(r.e) : ''}` : `l=${r.cid}`; break; }
+    case 'openRecent': { const r = LS.get('seat.recent', [])[+v]; if (!r) break; location.hash = r.kind === 'F' ? linkHash(r) : `l=${r.cid}`; break; }
     case 'forget': { e.stopPropagation(); const l = LS.get('seat.recent', []), r = l[+v]; if (r?.kind === 'L' && !await confirmBox('一覧から外す', 'この端末だけに保存した公演です。一覧から外すと開けなくなり、データも消えます。', '消す', true)) break; if (r?.kind === 'L') LS.del('seat.L.' + r.cid); l.splice(+v, 1); LS.set('seat.recent', l); render(); break; }
     case 'fbSetup': fbSetup(); break;
   }
