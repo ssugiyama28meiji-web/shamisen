@@ -20,6 +20,7 @@ import { splitName } from './namesplit.js';
 import { buildSim, personAt, segAt, seatChanged } from './sim.js';
 import { SHARED } from './config.js';
 import { makePDF } from './pdf.js';
+import { makeVideo } from './video.js';
 import { parseSetlist } from './setlist.js';
 import { chairPlan } from './chairs.js';
 
@@ -855,12 +856,17 @@ function moveListHTML(M, nm, print) {
   }).join('');
 }
 
+const stageSize = M => ({ w: Math.ceil(2 * (M.wing - 28)), h: STAGE_Y + Math.max(1, ...M.slides.map(s => (s.p.rows || []).length)) * ROW_H + 10 });
+/* その時刻の題名（曲名か、どの曲からどの曲へ）と、今していること */
+function simCaption(M, g, t) {
+  return [g.type === 'hold' ? slideName(M, g.slide) : segTitle(M, g), g.type === 'hold' ? '' : t >= M.dur ? 'おわり' : g.phases.filter(p => p.t0 <= t && t < p.t1).map(p => `${{ out: '退場', move: '移動', in: '入場' }[p.kind]} ${p.n}人`).join('・')];
+}
+const simSlideAt = (M, g, t) => Math.max(0, Math.min(M.slides.length - 1, g.type === 'hold' ? g.slide : t >= g.tc ? g.to : g.from));
 function simHTML() {
   const M = simBuild(), nm = nameMap(), U = ui.sim;
   if (!M.slides.length) { SIM = null; return '<div class="page"><div class="empty-hint"><p>まだ曲がありません。「セトリ」タブで曲を入れて席に人を並べると、ここで入場・退場の動きを見られます。</p></div></div>'; }
   U.t = Math.min(U.t, M.dur);
-  const nR = Math.max(1, ...M.slides.map(s => (s.p.rows || []).length));
-  const w = Math.ceil(2 * (M.wing - 28)), h = STAGE_Y + nR * ROW_H + 10;
+  const { w, h } = stageSize(M);
   SIM = { model: M, w, h, els: {}, last: {}, slide: null, phase: null };
   const chairs = M.slides.map((sl, i) => { const pos = seatPos(sl.p); return `<div class="chairs" data-sl="${i}" hidden>${allSeats(sl.p).filter(x => !x.s.gap).map(({ s }) => { const q = pos[s.id], c = roleOf(s.r)?.color; return `<div class="chair" style="left:${q.x + w / 2 - SEAT_W / 2}px;top:${STAGE_Y + q.y + LABEL_H}px;${c ? `background:${esc(c)}` : ''}"></div>${s.label ? `<div class="slabel" style="left:${q.x + w / 2 - SEAT_W / 2}px;top:${STAGE_Y + q.y}px">${esc(s.label)}</div>` : ''}`; }).join('')}</div>`; }).join('');
   const men = Object.keys(M.tracks).map(k => { const mid = k.split('#')[0], d = nm[mid], text = d ? d.n : '（削除）', sz = sizeCls(text, d?.s); return `<div class="seat man ${sz}" data-k="${esc(k)}" hidden><span class="star" hidden>★</span><span class="n">${esc(text)}</span>${d?.s ? `<span class="s">(${esc(d.s)})</span>` : ''}</div>`; }).join('');
@@ -879,7 +885,7 @@ function simHTML() {
         <span class="hint" id="simN"></span>
         <label>速さ <select data-sim="speed">${[.5, 1, 2, 4].map(x => `<option value="${x}" ${U.speed === x ? 'selected' : ''}>${x}倍</option>`).join('')}</select></label>
         <label>追う人 <select data-sim="who"><option value="">なし</option>${memberList().filter(m => inIt.has(m.id)).map(m => `<option value="${m.id}" ${U.who === m.id ? 'selected' : ''}>${esc(nm[m.id].full)}</option>`).join('')}</select></label>
-        <label>動き方 <select data-sim="order"><option value="seq" ${U.order === 'seq' ? 'selected' : ''}>退場→移動→入場</option><option value="same" ${U.order === 'same' ? 'selected' : ''}>いっせいに</option></select></label><span class="mb1">${fitBtn()}</span></div>
+        <label>動き方 <select data-sim="order"><option value="seq" ${U.order === 'seq' ? 'selected' : ''}>退場→移動→入場</option><option value="same" ${U.order === 'same' ? 'selected' : ''}>いっせいに</option></select></label><button class="btn" data-act="video">動画にする</button><span class="mb1">${fitBtn()}</span></div>
       <div class="simchips">${M.segs.filter(g => g.type === 'hold').map(g => `<button class="btn sm" data-act="simGo" data-v="${g.t0}" data-sl="${g.slide}">${esc(slideName(M, g.slide))}</button>`).join('')}</div>
       <p class="hint" style="margin-bottom:0">枠の色：<b style="color:var(--in)">緑</b>＝入場、<b style="color:var(--accent)">青</b>＝席の移動、<b style="color:var(--out)">橙</b>＝退場。時間は、席の間隔を約80cm、歩く速さを毎秒約1mとした目安です。${undecided ? '方向が「未定」の段は、席に近い側を通っています（下の「方向・順番を変える」で決められます）。' : ''}</p>
     </div>
@@ -897,9 +903,9 @@ function simMount() {
 function simApply() {
   const M = SIM?.model; if (!M || !$('.stage', app)) return;
   const t = ui.sim.t, g = segAt(M, t), who = ui.sim.who;
-  const sl = Math.max(0, Math.min(M.slides.length - 1, g.type === 'hold' ? g.slide : t >= g.tc ? g.to : g.from));
+  const sl = simSlideAt(M, g, t);
   if (sl !== SIM.slide) { SIM.slide = sl; for (const e of $$('.chairs', app)) e.hidden = +e.dataset.sl !== sl; }
-  const cap = g.type === 'hold' ? slideName(M, g.slide) : segTitle(M, g), ph = g.type === 'hold' ? '' : t >= M.dur ? 'おわり' : g.phases.filter(p => p.t0 <= t && t < p.t1).map(p => `${{ out: '退場', move: '移動', in: '入場' }[p.kind]} ${p.n}人`).join('・');
+  const [cap, ph] = simCaption(M, g, t);
   if (cap + ph !== SIM.phase) { SIM.phase = cap + ph; $('#simC').textContent = cap; $('#simP').textContent = ph; for (const b of $$('.simchips button', app)) b.classList.toggle('on', g.type === 'hold' && +b.dataset.sl === g.slide); }
   for (const k in SIM.els) {
     const e = SIM.els[k], a = personAt(M.tracks[k], t);
@@ -937,6 +943,67 @@ function simStep(d) {
   const M = SIM?.model; if (!M) return;
   const ts = [0, ...M.segs.filter(g => g.type === 'hold').map(g => g.t0), M.dur], t = ui.sim.t;
   simGo(d > 0 ? ts.find(x => x > t + .01) ?? M.dur : [...ts].reverse().find(x => x < t - (ui.sim.playing ? 1 : .01)) ?? 0, ui.sim.playing);
+}
+
+/* シミュレーションを動画にする */
+const VW = 1280, VTOP = 84;
+function simPainter(M) {
+  const { w, h } = stageSize(M), k = VW / w, H = Math.max(720, Math.ceil((h * k + VTOP + 12) / 2) * 2), y0 = VTOP + Math.max(0, (H - VTOP - 12 - h * k) / 2), who = ui.sim.who, nm = nameMap(), title = S().meta.title || '';
+  const F = (px, wt = 700) => `${wt} ${px}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif`, POS = M.slides.map(sl => { const pos = seatPos(sl.p); return allSeats(sl.p).filter(x => !x.s.gap).map(({ s }) => ({ x: pos[s.id].x + w / 2 - SEAT_W / 2, y: STAGE_Y + pos[s.id].y + LABEL_H, c: roleOf(s.r)?.color || '#fff', label: s.label })); });
+  const men = Object.keys(M.tracks).map(key => { const mid = key.split('#')[0], d = nm[mid], n = d ? d.n : '（削除）', c = [...n].length; return { t: M.tracks[key], mid, n, s: d?.s ? `(${d.s})` : '', px: c >= 5 ? 12.5 : c === 4 ? 16 : d?.s ? 20 : c === 3 ? 21 : 27 }; });
+  const box = (g, x, y, bw, bh, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + bw, y, x + bw, y + bh, r); g.arcTo(x + bw, y + bh, x, y + bh, r); g.arcTo(x, y + bh, x, y, r); g.arcTo(x, y, x + bw, y, r); g.closePath(); };
+  const EDGE = { in: ['#157a47', 'rgba(27,154,89,.35)'], move: ['#2f6fd6', 'rgba(47,111,214,.35)'], out: ['#b05205', 'rgba(217,115,13,.35)'] };
+  const text = (g, s, x, y, max) => g.fillText(s, x, y, max);
+  const draw = (g, t) => {
+    const seg = segAt(M, t), [cap, ph] = simCaption(M, seg, t);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#fbfaf7'; g.fillRect(0, 0, VW, H); g.fillStyle = '#1f2d4f'; g.fillRect(0, 0, VW, VTOP - 8);
+    g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = F(32); const cw = Math.min(860, g.measureText(cap).width); text(g, cap, 24, 39, 860); g.font = F(26); g.fillStyle = '#ffd98a'; text(g, ph, 24 + cw + 24, 40, 330);
+    g.textAlign = 'right'; g.font = F(18, 500); g.fillStyle = '#cfd6e6'; if (cw + g.measureText(title).width + 420 < VW) text(g, title, VW - 24, 40, 300);
+    g.setTransform(k, 0, 0, k, 0, y0);
+    g.strokeStyle = 'rgba(224,38,27,.45)'; g.lineWidth = 2; g.setLineDash([7, 5]); g.beginPath(); g.moveTo(w / 2, 20); g.lineTo(w / 2, h); g.stroke(); g.setLineDash([]);
+    g.font = F(16); g.textAlign = 'center'; g.fillStyle = '#c71f15'; text(g, '観客', w / 2, 9); g.fillStyle = '#59616f'; g.textAlign = 'left'; text(g, '← 上手', 8, 10); g.textAlign = 'right'; text(g, '下手 →', w - 8, 10);
+    for (const c of POS[simSlideAt(M, seg, t)]) {
+      g.globalAlpha = .38; box(g, c.x + 1, c.y + 1, SEAT_W - 2, SEAT_H - 2, 6); g.fillStyle = c.c; g.fill(); g.strokeStyle = '#999'; g.lineWidth = 2; g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]); g.fillStyle = '#555'; g.fillRect(c.x, c.y + SEAT_H - 6, SEAT_W, 6); g.globalAlpha = 1;
+      if (c.label) { g.font = F(14, 500); g.textAlign = 'center'; g.fillStyle = '#bd3d56'; text(g, c.label, c.x + SEAT_W / 2, c.y - 9); }
+    }
+    const on = []; for (const e of men) { const a = personAt(e.t, t); if (a) on.push([e, a, who === e.mid ? 2 : a.moving ? 1 : 0]); }
+    on.sort((p, q) => p[2] - q[2]);
+    for (const [e, a] of on) {
+      const z = a.w.seat.s, me = who === e.mid, bg = roleOf(z.r)?.color || '#fff', sc = 1 - .28 * a.k, ed = a.moving && EDGE[a.w.kind];
+      g.save(); g.translate(a.x + w / 2, a.y + STAGE_Y + LABEL_H + SEAT_H / 2); g.scale(sc, sc); g.globalAlpha = who && !me ? .4 : 1;
+      box(g, 1 - SEAT_W / 2, 1 - SEAT_H / 2, SEAT_W - 2, SEAT_H - 2, 6); if (me || ed) { g.strokeStyle = me ? '#ffcf3f' : ed[1]; g.lineWidth = me ? 12 : 8; g.stroke(); }
+      g.fillStyle = bg; g.fill(); g.strokeStyle = ed ? ed[0] : '#222'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = onColor(bg); g.textAlign = 'center'; g.font = F(e.px); text(g, e.n, 0, e.s ? -7 : 1, SEAT_W - 6); if (e.s) { g.font = F(15, 600); text(g, e.s, 0, 12, SEAT_W - 6); }
+      if (z.star && !a.moving) { g.font = F(24); g.lineWidth = 4; g.strokeStyle = '#fff'; g.strokeText('★', -SEAT_W / 2 + 2, -SEAT_H / 2 - 1); g.fillStyle = '#e8201a'; g.fillText('★', -SEAT_W / 2 + 2, -SEAT_H / 2 - 1); }
+      g.restore();
+    }
+  };
+  return { width: VW, height: H, draw, words: men.map(e => e.n + e.s).join('') + M.segs.map(g => simCaption(M, g, g.t0)[0]).join('') + POS.flat().map(c => c.label || '').join('') + title + '観客上手下手←→★入場退場移動おわり人・0123456789' };
+}
+async function videoDialog() {
+  const M = simBuild(); if (!M.slides.length) return;
+  const T = M.segs.filter(g => g.type === 'trans'), len = s => s < 60 ? `${Math.max(1, Math.round(s))}秒` : `${Math.floor(s / 60)}分${String(Math.round(s % 60)).padStart(2, '0')}秒`.replace('分60秒', '分59秒');
+  /* 曲の間は、前の曲の並びから次の曲がそろったところまでを入れる */
+  const span = v => { if (v === 'all') return [0, M.dur]; const g = T[+v], i = M.segs.indexOf(g); return [M.segs[i - 1]?.t0 ?? g.t0, M.segs[i + 1]?.t1 ?? g.t1]; };
+  const now = segAt(M, ui.sim.t), cur = T.indexOf(now.type === 'trans' ? now : null);
+  const v = await modal('動画にする', `<label class="fld"><span>入れるところ</span><select id="vdR"><option value="all">全部（はじめの入場 → おわりの退場）</option>${T.map((g, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${esc(segTitle(M, g))}</option>`).join('')}</select></label>
+    <label class="fld"><span>速さ</span><select id="vdS">${[1, 2, 4].map(x => `<option value="${x}" ${x === (ui.sim.speed < 1 ? 1 : ui.sim.speed) ? 'selected' : ''}>${x}倍</option>`).join('')}</select></label>
+    <p style="margin:0 0 6px">動画の長さ：<b id="vdL"></b></p><p class="hint" style="margin:0">音は入りません。${ui.sim.who ? `「${esc(nameMap()[ui.sim.who]?.full || '')}」を目立たせたまま作ります（「追う人」の設定）。` : ''}</p>`,
+    [{ t: 'キャンセル', v: null }, { t: '動画を作る', v: 'ok', pri: true }], {
+      focus: '#vdR', read: () => ({ r: $('#vdR').value, s: +$('#vdS').value }),
+      init: bg => { const f = () => { const [a, b] = span($('#vdR', bg).value); $('#vdL', bg).textContent = len((b - a) / +$('#vdS', bg).value); }; f(); for (const e of $$('select', bg)) e.addEventListener('change', f); },
+    });
+  if (!v) return;
+  simPlay(false);
+  const [a, b] = span(v.r), sec = (b - a) / v.s, P = simPainter(M);
+  fileDialog({
+    head: '動画を作る', name: v.r === 'all' ? '入退場' : '入退場_' + segTitle(M, T[+v.r]), ext: 'mp4', type: 'video/mp4', video: true,
+    make: async step => {
+      await Promise.race([Promise.all([500, 600, 700].map(x => document.fonts?.load(`${x} 20px "Noto Sans JP"`, P.words).catch(() => {}))), new Promise(r => setTimeout(r, 8000))]);
+      const r = await makeVideo({ width: P.width, height: P.height, sec, draw: (g, t) => P.draw(g, Math.min(b - .001, a + t * v.s)), step: x => step(x, `${Math.round(x * 100)}%`) });
+      return r && { blob: r.blob, info: len(sec) };
+    },
+  });
 }
 
 /* --- 版タブ --- */
@@ -1502,29 +1569,34 @@ async function pdfDialog() {
 /* スマホ・タブレットでは、印刷の画面を通さずに PDF のファイルを作る。パソコンでは印刷の画面を出す */
 const byFile = () => matchMedia('(pointer: coarse)').matches;
 function outDoc(html, name) {
-  if (byFile()) return fileDialog(html, name);
+  if (byFile()) return fileDialog({ head: 'PDF を作る', name, ext: 'pdf', type: 'application/pdf', make: async (step, title) => { const r = await makePDF(html, title, (i, n) => step(i / n, `${Math.min(i + 1, n)} / ${n}ページ`)); return r && { blob: r.blob, info: `${r.n}ページ` }; } });
   $('#print').innerHTML = html;
   /* 日本語の書体を読み終えてから印刷の画面を出す（ネットにつながらないときは待ちすぎない） */
   const font = document.fonts?.load('15px "Noto Sans JP"', $('#print').textContent).catch(() => {});
   Promise.race([font, new Promise(r => setTimeout(r, 2500))]).then(() => setTimeout(() => print(), 80));
 }
-async function fileDialog(html, name) {
-  const title = `${S().meta.title || '座席表'}_${name}`, fname = title.replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf'; let stop = false, url = '';
-  await modal('PDF を作る', '<div id="pfB" aria-live="polite"><p style="margin:0">準備しています…</p></div>', [{ t: '閉じる', v: null }], {
+/* 端末の中でファイルを作り、保存・ほかのアプリへ送るボタンを出す。make(step, 題名) は { blob, info } を返す（やめたときは null） */
+async function fileDialog({ head, name, ext, type, make, video }) {
+  const title = `${S().meta.title || '座席表'}_${name}`, fname = title.replace(/[\\/:*?"<>|\s]+/g, '_') + '.' + ext; let stop = false, url = '';
+  await modal(head, '<div id="pfB" aria-live="polite"><p style="margin:0">準備しています…</p></div>', [{ t: '閉じる', v: null }], {
     sticky: true,
     init: async bg => {
       const box = $('#pfB', bg), say = h => { box.innerHTML = h; };
       try {
-        const r = await makePDF(html, title, (i, n) => { if (stop) return false; say(`<p style="margin:0 0 10px">作っています… ${Math.min(i + 1, n)} / ${n}ページ</p><progress max="${n}" value="${i}" aria-label="できた割合"></progress>`); });
+        say('<p style="margin:0 0 10px">作っています… <span id="pfN"></span></p><progress max="1" value="0" aria-label="できた割合"></progress>' + (video ? '<p class="hint" style="margin-bottom:0">できるまで、この画面を開いたままにしてください。</p>' : ''));
+        const r = await make((x, t) => { if (stop) return false; $('#pfN', bg).textContent = t; $('progress', bg).value = x; }, title);
         if (!r || stop) return;
-        const file = new File([r.blob], fname, { type: 'application/pdf' }), share = !!navigator.canShare?.({ files: [file] }), mb = r.blob.size / 1048576; url = URL.createObjectURL(r.blob);
+        const file = new File([r.blob], fname, { type }), share = !!navigator.canShare?.({ files: [file] }), mb = r.blob.size / 1048576; url = URL.createObjectURL(r.blob);
         /* ホーム画面から開いたときや、LINE などのアプリの中では、ファイルのダウンロードが動かないことがある */
-        const inApp = /Line\/|FBA[NV]|Instagram/i.test(navigator.userAgent), only = share && (inApp || navigator.standalone);
-        say(`<p style="margin:0 0 14px">できました（${r.n}ページ・${mb < .1 ? '0.1' : mb.toFixed(1)}MB）</p><div class="pfb">${only ? '' : `<a class="btn pri" id="pfS" href="${url}" download="${esc(fname)}">保存する</a>`}${share ? `<button class="btn ${only ? 'pri' : ''}" id="pfT">${only ? '保存・送る' : 'ほかのアプリに送る'}</button>` : ''}</div>
-          <p class="hint" style="margin-bottom:0">${only ? '次に出る画面で「ファイルに保存」を選ぶと、この端末に保存できます。' : '「保存する」を押すと、「ファイル」アプリの「ダウンロード」などに入ります。'}${inApp ? '保存できないときは、このページを Safari や Chrome で開いてください。' : ''}</p>`);
+        const inApp = /Line\/|FBA[NV]|Instagram/i.test(navigator.userAgent), phoneVideo = video && share && byFile(), only = share && (inApp || navigator.standalone) && !phoneVideo;
+        /* スマホの動画は、共有の画面から「ビデオを保存」で写真に入れるのがいちばん簡単なので、そちらを先にする */
+        const save = `<a class="btn ${phoneVideo ? '' : 'pri'}" id="pfS" href="${url}" download="${esc(fname)}">${phoneVideo ? 'ファイルとして保存' : '保存する'}</a>`, send = share ? `<button class="btn ${only || phoneVideo ? 'pri' : ''}" id="pfT">${only || phoneVideo ? '保存・送る' : 'ほかのアプリに送る'}</button>` : '';
+        const how = phoneVideo ? '「保存・送る」を押すと、LINE などに送れます。iPhone では「ビデオを保存」を選ぶと「写真」に入ります。' : only ? '次に出る画面で「ファイルに保存」を選ぶと、この端末に保存できます。' : byFile() ? '「保存する」を押すと、「ファイル」アプリの「ダウンロード」などに入ります。' : '「保存する」を押すと、「ダウンロード」のフォルダーに入ります。';
+        say(`<p style="margin:0 0 14px">できました（${r.info}・${mb < .1 ? '0.1' : mb.toFixed(1)}MB）</p>${video ? `<video src="${url}" controls playsinline muted preload="metadata"></video>` : ''}<div class="pfb">${phoneVideo ? send + (inApp ? '' : save) : (only ? '' : save) + send}</div>
+          <p class="hint" style="margin-bottom:0">${how}${inApp ? '保存できないときは、このページを Safari や Chrome で開いてください。' : ''}</p>`);
         $('#pfT', bg)?.addEventListener('click', () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast('送れませんでした。「保存する」を試してください'); }));
-        (($('#pfS', bg) || $('#pfT', bg)))?.focus({ preventScroll: true });
-      } catch (e) { console.error(e); if (!stop) say(`<p class="err" style="margin:0">${esc(e.message || 'PDF を作れませんでした')}</p>`); }
+        $('.pfb .pri', bg)?.focus({ preventScroll: true });
+      } catch (e) { console.error(e); if (!stop) say(`<p class="err" style="margin:0">${esc(e.message || '作れませんでした')}</p>`); }
     },
   });
   stop = true; if (url) setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -1580,6 +1652,7 @@ app.addEventListener('click', async e => {
     case 'slUp': case 'slDown': { const l = pieceList(), i = l.findIndex(p => p.id === d.p), o = l[i + (d.act === 'slUp' ? -1 : 1)]; if (i >= 0 && o) swapOrder(l[i], o); break; }
     case 'slOpen': ui.tab = 'board'; LS.set('seat.tab', 'board'); ui.act = d.p; render(); setTimeout(() => glide($(`[data-card="${d.p}"]`), 'start'), 60); break;
     case 'flow': flowDialog(d.p); break;
+    case 'video': videoDialog(); break;
     case 'simPlay': simPlay(!ui.sim.playing); break;
     case 'simStep': simStep(+v); break;
     case 'simGo': simGo(+v); break;
