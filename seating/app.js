@@ -641,6 +641,9 @@ function openComments(pid) { return Object.values(S().comments).filter(c => c.pi
 
 /* 名前の長さに合わせた字の大きさ。t2・t3 は、スマホで盤面を縮めたときに名前を大きくするのに使う */
 const sizeCls = (text, sub) => { const n = [...text].length; return (n >= 5 ? 'xs' : n === 4 ? 'sm' : n === 3 ? 't3' : 't2') + (sub ? ' two' : ''); };
+/* 段と段の境目の薄い横線。n＝段の数、top＝1段目の上の位置 */
+const rowLines = (n, left, width, top = TOP) => Array.from({ length: Math.max(0, n - 1) }, (_, i) => `<div class="rline" style="left:${left}px;width:${width}px;top:${lineY(i + 1, top)}px"></div>`).join('');
+const lineY = (ri, top = TOP) => top + ri * ROW_H - 6; /* 前の段の席の下と、次の段のラベルの上の真ん中 */
 function boardHTML(p, nm, opt = {}) {
   const paper = opt.print; if (RO()) opt = { ...opt, print: true }; /* 見るだけのときは、紙と同じで押せる所のない図にする */
   const L = layoutOf(p), st = opt.print ? null : pieceStats(p);
@@ -678,7 +681,7 @@ function boardHTML(p, nm, opt = {}) {
   if (!(p.rows || []).length && !opt.print) h += `<div class="hint" style="position:absolute;left:0;right:0;top:${TOP + 20}px;text-align:center">段がありません</div>`;
   if (paper) return h; /* 印刷では、紙に合わせた枠を slidesOut が付ける */
   const W = Math.max(L.w, opt.W || 0);
-  return `<div class="bw" data-ks="bw-${p.id}"><div class="board" data-w="${W}" data-h="${L.h}" data-board="${p.id}" style="width:${W}px;height:${L.h}px"><div class="bin" style="left:${(W - L.w) / 2}px;width:${L.w}px;height:${L.h}px">${h}</div></div></div>`;
+  return `<div class="bw" data-ks="bw-${p.id}"><div class="board" data-w="${W}" data-h="${L.h}" data-board="${p.id}" style="width:${W}px;height:${L.h}px">${rowLines((p.rows || []).length, 0, W)}<div class="bin" style="left:${(W - L.w) / 2}px;width:${L.w}px;height:${L.h}px">${h}</div></div></div>`;
 }
 
 /* 見出しの人数。増減なしでは席の数がどの曲も同じなので、出る人の数を先に書く */
@@ -1109,7 +1112,7 @@ function simHTML() {
       ${noMoves() ? '' : `<div class="segm" role="group" aria-label="見るもの">${Object.entries(MODES).map(([k, t]) => `<button data-act="simMode" data-v="${k}" class="${U.mode === k ? 'on' : ''}" aria-pressed="${U.mode === k}">${t}</button>`).join('')}</div>`}
       <div class="simcap"><b id="simC"></b><span id="simP"></span></div>
       <div class="bw" data-ks="stage"><div class="board stage" data-w="${w}" data-h="${h}" style="width:${w}px;height:${h}px">
-        <div class="cline" style="left:${w / 2}px"></div><div class="cmark" style="left:${w / 2}px">✚ 観客（中央）</div>
+        ${rowLines(Math.max(1, ...M.slides.map(s => (s.p.rows || []).length)), 0, w, STAGE_Y)}<div class="cline" style="left:${w / 2}px"></div><div class="cmark" style="left:${w / 2}px">✚ 観客（中央）</div>
         <div class="wing" style="left:6px">← 上手</div><div class="wing" style="right:6px">下手 →</div>
         ${chairs}<div id="simW"></div>${men}${hands}</div></div>
       <input type="range" id="simT" data-defer min="0" max="${M.dur.toFixed(2)}" step="0.05" value="${U.t}" aria-label="時刻">
@@ -1196,7 +1199,7 @@ function simStep(d) {
 /* シミュレーションを動画にする */
 const VW = 1280, VTOP = 84;
 function simPainter(M) {
-  const { w, h } = stageSize(M), k = VW / w, H = Math.max(720, Math.ceil((h * k + VTOP + 12) / 2) * 2), y0 = Math.round(VTOP + Math.max(0, (H - VTOP - 12 - h * k) / 2)), who = ui.sim.who, nm = nameMap(), title = S().meta.title || '';
+  const { w, h } = stageSize(M), k = VW / w, H = Math.max(720, Math.ceil((h * k + VTOP + 12) / 2) * 2), y0 = Math.round(VTOP + Math.max(0, (H - VTOP - 12 - h * k) / 2)), who = ui.sim.who, nm = nameMap(), title = S().meta.title || '', nR = Math.max(1, ...M.slides.map(s => (s.p.rows || []).length));
   const F = (px, wt = 700) => `${wt} ${px}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif`, POS = M.slides.map(sl => { const pos = seatPos(sl.p); return allSeats(sl.p).filter(x => !x.s.gap).map(({ s }) => ({ x: pos[s.id].x + w / 2 - SEAT_W / 2, y: STAGE_Y + pos[s.id].y + LABEL_H, c: roleOf(s.r)?.color || '#fff', label: s.label })); });
   const men = Object.keys(M.tracks).map(key => { const mid = key.split('#')[0], d = nm[mid], n = d ? d.n : '（削除）', c = [...n].length; return { t: M.tracks[key], mid, n, s: d?.s ? `(${d.s})` : '', px: c >= 5 ? 12.5 : c === 4 ? 16 : d?.s ? 20 : c === 3 ? 21 : 27 }; });
   const hands = Object.keys(M.crew).map(key => { const d = nm[key], n = d ? d.n : '未定', c = [...n].length; return { t: M.crew[key], mid: key, crew: true, n, s: d?.s ? `(${d.s})` : '', px: c >= 5 ? 12.5 : c === 4 ? 16 : d?.s ? 20 : c === 3 ? 21 : 27 }; });
@@ -1215,6 +1218,7 @@ function simPainter(M) {
     g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = F(32); const cw = Math.min(860, g.measureText(cap).width); text(g, cap, 24, 39, 860); g.font = F(26); g.fillStyle = '#ffd98a'; text(g, ph, 24 + cw + 24, 40, 330);
     g.textAlign = 'right'; g.font = F(18, 500); g.fillStyle = '#cfd6e6'; if (cw + g.measureText(title).width + 420 < VW) text(g, title, VW - 24, 40, 300);
     g.setTransform(k, 0, 0, k, 0, y0);
+    g.fillStyle = '#cdd4df'; for (let ri = 1; ri < nR; ri++) g.fillRect(0, px(lineY(ri, STAGE_Y)), w, 2 / k); /* 段の境目 */
     g.strokeStyle = 'rgba(224,38,27,.45)'; g.lineWidth = 2; g.setLineDash([7, 5]); g.beginPath(); g.moveTo(w / 2, 20); g.lineTo(w / 2, h); g.stroke(); g.setLineDash([]);
     g.font = F(16); g.textAlign = 'center'; g.fillStyle = '#c71f15'; text(g, '観客', w / 2, 9); g.fillStyle = '#59616f'; g.textAlign = 'left'; text(g, '← 上手', 8, 10); g.textAlign = 'right'; text(g, '下手 →', w - 8, 10);
     const wk = workAt(seg, t) && WORK.get(seg), put = (x, y, c, on) => ({ x: px(x + w / 2) - SEAT_W / 2, y: px(y + STAGE_Y + LABEL_H), c, on });
@@ -1875,12 +1879,12 @@ function slidesOut(ids, per, mv, ch) {
   const lines = Math.max(1, ...list.map(x => { const len = (x.L ? (x.p.memo || '') + '　'.repeat(6 * roles().filter(r => partName(x.p, r.id)).length) : howOf(x.plan).replace(/<[^>]+>/g, '')).length; return Math.ceil(len / 66); })), SLIDE_TOP = 100 + 28 * Math.min(lines, 6);
   const sc = Math.min(1.6, (SLIDE_BOTTOM - SLIDE_TOP) / h, (SLIDE_W - 2 * SLIDE_SIDE) / chairs, ...list.filter(x => x.L).map(x => (SLIDE_W - 40) / x.L.w)), y0 = SLIDE_TOP + Math.max(0, (SLIDE_BOTTOM - SLIDE_TOP - h * sc) / 2);
   const total = list.length, day = m.date ? '　' + esc(m.date) : '', foot = i => `<div class="sft"><span>${esc(m.title || '')}${day}</span><span>${i + 1} / ${total}</span></div>`;
-  const board = (w, inner) => `<div class="sbd" style="left:${SLIDE_W / 2 - w * sc / 2}px;top:${y0}px;width:${w}px;height:${h}px;transform:scale(${sc})">${inner}</div>`;
+  const board = (w, n, inner) => `<div class="sbd" style="left:${SLIDE_W / 2 - w * sc / 2}px;top:${y0}px;width:${w}px;height:${h}px;transform:scale(${sc})">${rowLines(n, w / 2 - (SLIDE_W / 2 - 28) / sc, (SLIDE_W - 56) / sc)}${inner}</div>`;
   const aud = '<span class="aud">観客<div class="cross">✚</div></span>';
   const song = (x, i) => {
     const st = pieceStats(x.p), leg = legendHTML(x.p, st, true);
     return `<div class="pp slide"><div class="shd"><h2>${esc(pieceName(x.p))}${x.p.tuning ? `<small>(${esc(x.p.tuning)})</small>` : ''}</h2>${aud}<span class="snt">${cntHTML(st)}</span></div>
-      <div class="ssb">${leg}${x.p.memo ? `<span class="memo">${esc(x.p.memo)}</span>` : ''}</div>${board(x.L.w, boardHTML(x.p, nm, { print: true }))}${foot(i)}</div>`;
+      <div class="ssb">${leg}${x.p.memo ? `<span class="memo">${esc(x.p.memo)}</span>` : ''}</div>${board(x.L.w, rowsOf(x), boardHTML(x.p, nm, { print: true }))}${foot(i)}</div>`;
   };
   const move = (x, i) => {
     const P = x.plan, crew = x.p.crew || {}, who = k => nm[crew[k]] ? crew[k] : '', w = 2 * planHalf(P), over = v => `<span class="ov ${v > 0 ? 'lack' : v < 0 ? 'over' : ''}">${overText(v)}</span>`;
@@ -1889,7 +1893,7 @@ function slidesOut(ids, per, mv, ch) {
     const wide = r => Math.max(118, Math.min(300, SLIDE_W / 2 + (Math.min(0, ...r.items.map(q => q.px)) - SEAT_W / 2) * sc - 40));
     const side = r => { const cnt = {}; for (const q of r.items) if (who(q.key)) cnt[who(q.key)] = (cnt[who(q.key)] || 0) + 1; const e = Object.entries(cnt); return `<div class="srw" style="top:${y0 + (TOP + r.ri * ROW_H + LABEL_H + SEAT_H / 2 - ROW_H / 2) * sc}px;height:${ROW_H * sc}px;width:${wide(r)}px"><div class="srh"><span><b>${r.ri + 1}段目</b> ${r.before}→${r.after}</span>${over(r.diff)}</div>${e.length ? `<div class="scw ${e.length > 4 ? 'many' : ''}">${e.map(([k, n]) => `<span>${esc(nm[k].full)} ${n}</span>`).join('')}</div>` : ''}</div>`; };
     return `<div class="pp slide mvs"><div class="shd"><h2><small>席移動</small>${esc(pieceName(x.prev))} → ${esc(between(x.prev, x.p))}${esc(pieceName(x.p))}</h2>${aud}<span class="snt">${P.before}→${P.after}脚 ${over(P.diff)}</span></div>
-      <div class="ssb">${howOf(P)}</div>${board(w, `<div class="cline" style="left:${w / 2}px"></div>${P.rows.flatMap(r => r.items.map(q => chair(q, r.ri))).join('')}`)}${P.rows.map(side).join('')}
+      <div class="ssb">${howOf(P)}</div>${board(w, rowsOf(x), `<div class="cline" style="left:${w / 2}px"></div>${P.rows.flatMap(r => r.items.map(q => chair(q, r.ri))).join('')}`)}${P.rows.map(side).join('')}
       <div class="skey"><span><i class="ch add">＋</i>出す</span><span><i class="ch del">−</i>片付ける</span><span><i class="ch shift">→</i>ずらす</span><span><i class="ch"></i>そのまま</span>${P.work ? `<span>${crewDirText(x.p)}</span>` : ''}</div>${foot(i)}</div>`;
   };
   let html = list.map((x, i) => (x.L ? song : move)(x, i)).join('');

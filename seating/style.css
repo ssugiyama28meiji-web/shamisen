@@ -134,7 +134,7 @@ a { color: var(--accent); }
 .mvt .how { margin: 4px 0 8px; font-size: 14px; }
 /* 椅子の並びは、上下の座席表と同じ幅・同じ中央に置く（表の余白の分だけ外へ広げる） */
 .mrows { position: relative; margin: 0 -12px; isolation: isolate; } .mrows > .mcl { top: 0; bottom: 0; z-index: -1; }
-.mr { border-top: 1px solid #eceef2; padding: 6px 0; break-inside: avoid; } .mrows .ml { margin: 0 12px 6px; max-width: calc(100% - 24px); }
+.mr { border-top: 1px solid #cdd4df; padding: 6px 0; break-inside: avoid; } .mrows .ml { margin: 0 12px 6px; max-width: calc(100% - 24px); }
 .mrows.wide .mr { display: grid; align-items: center; } .mrows.wide .mr > * { grid-area: 1 / 1; } .mrows.wide .ml { width: 132px; margin: 0 0 0 12px; z-index: 1; }
 .mrows:not(.wide) .cws { flex-basis: auto; }
 .mvseg .mr { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: center; }
@@ -415,6 +415,8 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .cdl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; padding: 0 12px; font-size: 13px; }
 .mvs .skey { left: 256px; right: 84px; gap: 16px; white-space: nowrap; }
 .mvs .sft span:first-child { max-width: 215px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 段の境目の線。縮めて表示するときは、消えないように太くする */
+.rline { position: absolute; height: 1px; background: #cdd4df; pointer-events: none; } .tiny .rline { height: 2px; }
 /* 見るだけのリンクの画面 */
 .layout.view { display: block; max-width: 1100px; margin: 0 auto; }
 .layout.view .phead { min-height: 50px; box-sizing: border-box; }
