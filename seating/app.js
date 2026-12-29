@@ -3,7 +3,7 @@
    共有のときは、同じリンクを開いた人どうしで同時に編集でき、コメントも付けられる。
 
    データの形（公演 1 つぶん）
-     meta                  { title, date, defPat（はじめの席の並び）, setFix（セトリを確定した）, same（座席の増減なし）, createdAt }
+     meta                  { title, date, defPat（はじめの席の並び）, setFix（セトリを確定した）, same（座席の増減なし）, view（見るだけのリンクの ID）, createdAt }
      members/{id}          { name（名字）, given（下の名前）, year, alias, absent, order }
      pieces/{id}           { order, title, tuning, memo, rows:[{off, in, out, seats:[{id, m, r, star, label, gap（椅子を置かないすき間）}]}], groups:[{id, seats:[席id], label, color}] }
                            kind:'break' のものは休憩・MC など（曲ではないので、番号も席も無い）。以前の kind:'move'（席移動だけの
@@ -13,6 +13,8 @@
      comments/{id}         { piece, seat, text, author, at, resolved, parent }
      snapshots/{id}        { label, at, author, data }   （版。data は JSON の文字列）
      presence/{id}         { name, at }                  （今開いている人。共有のときだけ）
+     見るだけのリンクは、公演とは別の ID のドキュメント { ro, title, at, data } を開く。data は見せてよい分だけの写し（JSON の文字列）で、
+     編集した人の画面が書きかえる。元の公演の ID は入れないので、見る人は元の座席表にたどり着けない。
    曲の座席は 1 つのドキュメントにまとめ、変更はトランザクション（読んで→直して→書く）で行うので、
    同時に同じ曲を直しても、どちらかの変更が消えることはない。 */
 
@@ -102,7 +104,7 @@ class LocalStore {
   save() {
     if (!LS.set(this.key, this.db)) toast('この端末の保存できる量がいっぱいです。古い版を消すか、JSON で控えを取ってください', 5000);
     this.state = { loaded: true, meta: this.db.meta, members: this.db.members, pieces: this.db.pieces, comments: this.db.comments, presence: {} };
-    this.emit();
+    this.emit(); touched();
   }
   get(coll, id) { return coll === 'meta' ? this.db.meta : (this.db[coll] || {})[id] || null; }
   setRaw(coll, id, v) { if (coll === 'meta') this.db.meta = v; else if (v == null) delete (this.db[coll] ??= {})[id]; else (this.db[coll] ??= {})[id] = v; }
@@ -160,7 +162,7 @@ class FireStore {
     this.state = s; this.emit();
   }
   get(coll, id) { return coll === 'meta' ? this.state.meta : this.state[coll]?.[id] || null; }
-  track(p) { this.pending++; this.emit(); return p.catch(e => { console.error(e); toast(SAVE_ERR(e)); throw e; }).finally(() => { this.pending--; this.emit(); }); }
+  track(p) { this.pending++; this.emit(); return p.catch(e => { console.error(e); toast(SAVE_ERR(e)); throw e; }).finally(() => { this.pending--; this.emit(); touched(); }); }
   put(coll, id, v) { return this.track(F.setDoc(this.ref(coll, id), clone(v))); }
   patch(coll, id, p) { return this.track(F.setDoc(this.ref(coll, id), clone(p), { merge: true })); }
   del(coll, id) { return this.track(F.deleteDoc(this.ref(coll, id))); }
@@ -187,7 +189,7 @@ class FireStore {
         (local === null ? F.deleteDoc(this.ref(coll, id)) : F.setDoc(this.ref(coll, id), clone(local))).catch(() => { });
         toast('ネットにつながっていません。つながったら保存されます');
       } else { ok = false; toast(SAVE_ERR(e)); }
-    } finally { this.pending--; }
+    } finally { this.pending--; touched(); }
     if (this.overlay[key] === o) { if (ok) { o.done = after === null ? null : clone(after); setTimeout(() => { if (this.overlay[key] === o) { delete this.overlay[key]; this.recompute(); } }, 4000); } else delete this.overlay[key]; }
     this.recompute();
     return ok ? { ok: true, before, after } : { ok: false };
@@ -202,6 +204,77 @@ class FireStore {
   }
   setPresence(name) { F.setDoc(this.ref('presence', this.me), { name, at: Date.now() }).catch(() => { }); }
   leave() { try { F.deleteDoc(this.ref('presence', this.me)); } catch { } }
+}
+
+/* ---------- 見るだけのリンク ---------- */
+/* リンクを開いた人の側。写しを読むだけで、書きこみは何もしない */
+class ViewStore extends FireStore {
+  constructor(conf) { super(conf); this.kind = 'V'; }
+  async init() {
+    await super.init(false);
+    F.onSnapshot(F.doc(this.fs, 'concerts', this.cid), s => {
+      const v = s.exists() ? s.data() : null, none = { meta: null, members: {}, pieces: {} }; let d = none;
+      try { if (v?.ro && v.data) d = JSON.parse(v.data); } catch (e) { console.error(e); }
+      this.off = !!v?.off; this.at = v?.at || 0; this.state = { loaded: true, ...none, ...d, comments: {}, presence: {} }; this.emit();
+    }, e => { console.error(e); this.err = e.code === 'resource-exhausted' ? QUOTA : `つながりませんでした。ネットの接続を確かめて、開き直してください（${e.code || e.message}）`; this.emit(); });
+  }
+  async put() { } async patch() { } async del() { } async batch() { } async tx() { return { ok: false }; } async list() { return {}; }
+  setPresence() { } leave() { }
+}
+const RO = () => store?.kind === 'V';
+/* 見せてよい分だけの写し。下の名前・コメント・版・セトリの確定などは入れない。同じ名字の人の区別は、表示の字だけを入れる */
+function viewData() {
+  const s = S(), m = s.meta, nm = nameMap(), members = {};
+  for (const [id, x] of Object.entries(s.members)) members[id] = { name: x.name || '', year: x.year ?? '', alias: nm[id].s, absent: !!x.absent, order: x.order ?? 0 };
+  return stable({ meta: { title: m.title || '', date: m.date || '', same: !!m.same, ...(m.roles ? { roles: m.roles } : {}) }, members, pieces: s.pieces });
+}
+let viewT = 0, viewSent = null, viewW = null;
+/* 写しを書く先。共有の公演では同じ保存先、この端末だけの公演では、写しだけを共有の保存先に置く */
+async function viewDb() {
+  if (store.kind === 'F') return store;
+  if (!viewW) { const f = fbConf(); viewW = new FireStore({ c: '', p: f.p, k: f.k, e: f.e || '' }); await viewW.init(false); }
+  return viewW;
+}
+const viewDoc = (w, id) => F.doc(w.fs, 'concerts', id);
+const soon = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 12000))]);
+/* 変更のあと、少し待ってから写しを書きかえる（続けて直している間は 1 回にまとめる） */
+function touched() { clearTimeout(viewT); viewT = setTimeout(() => pushView().catch(() => { }), 2000); }
+async function pushView() {
+  clearTimeout(viewT); viewT = 0;
+  if (!store || RO() || !S().loaded || !S().meta?.view || !fbConf()) return;
+  const data = viewData(); if (data === viewSent) return; viewSent = data;
+  try { const w = await viewDb(); await soon(F.setDoc(viewDoc(w, S().meta.view), { ro: true, title: S().meta.title || '', at: Date.now(), data })); if (ui.viewErr) { ui.viewErr = false; render(); } }
+  catch (e) { console.error(e); viewSent = null; ui.viewErr = true; render(); throw e; }
+}
+/* 開いたとき、写しが古いまま（前の人が閉じるのが早かったなど）なら直す */
+async function checkView() {
+  if (RO() || !S().meta?.view || !fbConf()) return;
+  try { const w = await viewDb(), q = await F.getDoc(viewDoc(w, S().meta.view)); if (q.exists() && q.data().data === viewData()) viewSent = q.data().data; else await pushView(); } catch (e) { console.error(e); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && viewT) pushView().catch(() => { }); });
+const viewURL = () => { const f = store.kind === 'F' ? store.conf : fbConf(); return location.origin + location.pathname + '#' + linkHash({ cid: S().meta.view, p: f.p, k: f.k, e: f.e }, 'v'); };
+async function makeView() {
+  if (!fbConf()) { await fbSetup(); if (!fbConf()) return; }
+  if (!navigator.onLine) return toast('ネットにつながっていません。つながってから、もう一度押してください');
+  const id = rid(22), r = await store.tx('meta', 'main', m => m && !m.view ? { ...m, view: id } : undefined);
+  if (!r.ok && !S().meta?.view) return;
+  render(); try { await pushView(); toast('見るだけのリンクを作りました'); } catch { toast('リンクの中身を送れませんでした。ネットの接続を確かめて「もう一度送る」を押してください'); }
+}
+async function stopView() {
+  if (!await confirmBox('見るだけのリンクを止める', 'このリンクを開いても、座席表が見られなくなります。もう一度作ると、別のリンクになります。', '止める', true)) return;
+  const id = S().meta?.view; if (!id) return;
+  try { const w = await viewDb(); await soon(F.setDoc(viewDoc(w, id), { ro: true, off: true, title: '', at: Date.now(), data: '' })); } catch (e) { console.error(e); return toast('止められませんでした。ネットの接続を確かめて、もう一度押してください'); }
+  viewSent = null; ui.viewErr = false; await store.tx('meta', 'main', m => { if (!m || m.view !== id) return; const { view, ...x } = m; return x; }); render(); toast('見るだけのリンクを止めました');
+}
+function viewPanelHTML() {
+  const on = S().meta.view;
+  return `<div class="panel" id="view"><h2>見るだけのリンク</h2>
+    <p style="margin-top:0">部員に座席表を見せるためのリンクです。開いた人は、座席表・個人別・シミュレーションを見たり、PDF にしたりできます。直すことはできません。</p>
+    ${on ? `<pre style="white-space:pre-wrap;word-break:break-all">${esc(viewURL())}</pre>
+      ${ui.viewErr ? '<p class="err">最新の座席表を送れていません。ネットの接続を確かめてください。<button class="btn sm" data-act="viewPush">もう一度送る</button></p>' : ''}
+      <div class="acts2"><button class="btn pri" data-act="viewCopy">リンクをコピー</button><a class="btn" href="${esc(viewURL())}" target="_blank" rel="noopener">開いて確かめる</a><button class="btn dng" data-act="viewStop">リンクを止める</button></div>
+      <p class="hint">座席表を直すと、数秒で見る人の画面も変わります。下の名前・コメント・版は、見る人には出ません。</p>`
+      : `<p><button class="btn pri" data-act="viewMake">見るだけのリンクを作る</button></p>${store.kind === 'L' ? '<p class="hint">この公演はこの端末に保存したまま、見せる分の写しだけをネットに置きます。</p>' : ''}`}</div>`;
 }
 
 /* ---------- 画面の状態 ---------- */
@@ -377,10 +450,10 @@ function parseHash() { const o = {}; for (const kv of location.hash.replace(/^#/
 /* 共有の保存先。config.js に入れてあればそれを使い、なければこの端末で設定したものを使う */
 const fbConf = () => SHARED || LS.get('seat.fb', null);
 /* 公演を開くリンクの # から後ろ。config.js の保存先なら、公演の ID だけで足りる */
-const linkHash = ({ cid, p, k, e }) => SHARED && p === SHARED.p ? `c=${cid}` : `c=${cid}&p=${encodeURIComponent(p)}&k=${encodeURIComponent(k)}${e ? '&e=' + encodeURIComponent(e) : ''}`;
+const linkHash = ({ cid, p, k, e }, kind = 'c') => SHARED && p === SHARED.p ? `${kind}=${cid}` : `${kind}=${cid}&p=${encodeURIComponent(p)}&k=${encodeURIComponent(k)}${e ? '&e=' + encodeURIComponent(e) : ''}`;
 function shareURL(c = store) { return location.origin + location.pathname + '#' + linkHash({ ...c.conf, cid: c.cid }); }
 function remember() {
-  const m = S().meta; if (!m) return;
+  const m = S().meta; if (!m || RO()) return;
   const list = LS.get('seat.recent', []).filter(r => r.cid !== store.cid);
   list.unshift({ cid: store.cid, kind: store.kind, title: m.title || '（名前なし）', date: m.date || '', at: Date.now(), ...(store.kind === 'F' ? { p: store.conf.p, k: store.conf.k, e: store.conf.e || '' } : {}) });
   LS.set('seat.recent', list.slice(0, 40));
@@ -388,8 +461,12 @@ function remember() {
 addEventListener('hashchange', () => location.reload());
 
 async function boot() {
-  const h = parseHash(); if (h.c && !h.p && SHARED) Object.assign(h, SHARED);
-  if (h.c && h.p) {
+  const h = parseHash(); if ((h.c || h.v) && !h.p && SHARED) Object.assign(h, SHARED);
+  if (h.v && h.p) {
+    store = new ViewStore({ c: h.v, p: h.p, k: h.k || '', e: h.e || '' }); ui.view = 'concert';
+    try { await store.init(); } catch (e) { console.error(e); store.err = 'つながりませんでした。ネットの接続を確かめて、開き直してください'; }
+    addEventListener('online', render); addEventListener('offline', render);
+  } else if (h.c && h.p) {
     store = new FireStore({ c: h.c, p: h.p, k: h.k || '', e: h.e || '' });
     if (!fbConf()) LS.set('seat.fb', { p: h.p, k: h.k || '', ...(h.e ? { e: h.e } : {}) });
     try { await store.init(); } catch (e) { console.error(e); app.innerHTML = `<div class="page"><div class="panel"><h2>開けませんでした</h2><p class="err">${esc(e.message)}</p><a href="./">公演の一覧へ</a></div></div>`; return; }
@@ -399,15 +476,18 @@ async function boot() {
     addEventListener('online', render); addEventListener('offline', render);
   } else if (h.l) { store = new LocalStore(h.l); ui.view = 'concert'; }
   else ui.view = 'home';
-  let named = false, remembered = '';
+  let named = false, remembered = '', checked = false;
   store?.on(() => {
+    /* 見るだけのリンクの ID を、編集用のリンクの形で開いたときも、見るだけにする */
+    if (store.kind === 'F' && S().meta?.ro) { location.hash = linkHash({ ...store.conf, cid: store.cid }, 'v'); return; }
     render();
     if (S().loaded && S().meta) {
+      if (!checked) { checked = true; checkView(); }
       const key = S().meta.title + '|' + S().meta.date; if (key !== remembered) { remembered = key; remember(); }
       if (!named && store.kind === 'F') { named = true; if (!ME.name) askName(); else store.setPresence(ME.name); }
     }
   });
-  render();
+  render(); if (store?.kind === 'L' && S().meta) { checked = true; checkView(); }
 }
 
 async function askName(force) {
@@ -462,6 +542,7 @@ function statusHTML() {
   const tag = (k, short, t, cls = '') => `<span class="status ${cls}" title="${esc(t)}">${ic(k)}<span class="tx"> ${short}</span></span>`;
   if (store.kind === 'L') return tag('save', 'この端末に保存', 'この端末だけに保存しています');
   const st = store.status;
+  if (RO()) return st === 'off' ? tag('off', 'オフライン', 'ネットにつながると、最新の座席表になります', 'off') : `<span class="badge sh ro" title="${store.at ? esc(fmtTime(store.at)) + ' に更新' : ''}">見るだけ</span>`;
   return st === 'err' ? tag('warn', '接続エラー', store.err, 'off') : st === 'off' ? tag('off', 'オフライン', 'ネットにつながると保存されます', 'off') : st === 'saving' ? tag('wait', '保存中', '保存しています') : tag('check', '保存済み', '保存済み');
 }
 function presenceHTML() {
@@ -472,21 +553,24 @@ function presenceHTML() {
 }
 
 const fitBtn = () => `<button class="btn sm" data-act="fit">${ui.fit ? ic('zoom') + ' 大きく表示' : ic('fit') + ' 幅に合わせる'}</button>`;
+const VIEW_TABS = ['board', 'person', 'sim'];
 function concertHTML() {
   const s = S();
-  if (store.kind === 'F' && store.err && !s.loaded) return `<div class="page"><div class="panel"><h2>開けませんでした</h2><p class="err">${esc(store.err)}</p><a href="./">公演の一覧へ</a></div></div>`;
+  if (store.kind !== 'L' && store.err && !s.loaded) return `<div class="page"><div class="panel"><h2>開けませんでした</h2><p class="err">${esc(store.err)}</p>${RO() ? '' : '<a href="./">公演の一覧へ</a>'}</div></div>`;
   if (!s.loaded) return '<p class="loading">読み込み中…</p>';
+  if (!s.meta && RO()) return `<div class="page"><div class="panel"><h2>${store.off ? 'このリンクは止められています' : '座席表が見つかりませんでした'}</h2><p style="margin-bottom:0">${store.off ? '新しいリンクがないか、リンクを送ってくれた人に聞いてください。' : 'リンクが途中で切れていないか確かめてください。'}</p></div></div>`;
   if (!s.meta) return `<div class="page"><div class="panel"><h2>この公演は見つかりませんでした</h2><p>リンクが正しいか確かめてください。</p><a href="./">公演の一覧へ</a></div></div>`;
   if (ui.tab === 'setlist') ui.tab = 'settings'; /* 以前のセトリのタブ */
-  const tabs = [['board', '座席表'], ['members', '部員'], ['person', '個人別'], ['sim', 'シミュレーション'], ['versions', '版'], ['settings', '設定']];
+  const tabs = [['board', '座席表'], ['members', '部員'], ['person', '個人別'], ['sim', 'シミュレーション'], ['versions', '版'], ['settings', '設定']].filter(([k]) => !RO() || VIEW_TABS.includes(k));
+  if (!tabs.some(([k]) => k === ui.tab)) ui.tab = 'board';
   if (setupOn()) return setupHTML();
   const body = ui.tab === 'members' ? membersHTML() : ui.tab === 'person' ? personHTML() : ui.tab === 'sim' ? simHTML() : ui.tab === 'versions' ? versionsHTML() : ui.tab === 'settings' ? settingsHTML() : boardTabHTML();
   return `<header class="top">
-    <a class="btn sm" href="./" title="公演の一覧" aria-label="公演の一覧へ">${ic('back')}<span class="hm"> 一覧</span></a>
+    ${RO() ? '' : `<a class="btn sm" href="./" title="公演の一覧" aria-label="公演の一覧へ">${ic('back')}<span class="hm"> 一覧</span></a>`}
     <h1 class="ttl" title="${esc(s.meta.title || '')}">${esc(s.meta.title || '（名前なし）')}</h1>
     ${presenceHTML()}${statusHTML()}
-    <button class="btn sm" data-act="undo" title="元に戻す（Ctrl+Z）" aria-label="元に戻す" ${UNDO.stack.length ? '' : 'disabled'}>${ic('undo')}<span class="hm"> 戻す</span></button>
-    <button class="btn sm" data-act="redo" title="やり直す（Ctrl+Shift+Z）" aria-label="やり直す" ${UNDO.redo.length ? '' : 'disabled'}>${ic('redo')}</button>
+    ${RO() ? '' : `<button class="btn sm" data-act="undo" title="元に戻す（Ctrl+Z）" aria-label="元に戻す" ${UNDO.stack.length ? '' : 'disabled'}>${ic('undo')}<span class="hm"> 戻す</span></button>
+    <button class="btn sm" data-act="redo" title="やり直す（Ctrl+Shift+Z）" aria-label="やり直す" ${UNDO.redo.length ? '' : 'disabled'}>${ic('redo')}</button>`}
     ${ui.tab === 'board' || ui.tab === 'sim' ? `<span class="hm">${fitBtn()}</span>` : ''}
     <button class="btn sm" data-act="pdf">PDF</button>
   </header>
@@ -506,6 +590,7 @@ function boardTabHTML() {
   const W = Math.max(0, ...songs.map((p, i) => Math.max(layoutOf(p).w, i ? 2 * planHalf(planOf(songs[i - 1], p)) : 0)));
   let prev = null; const still = noMoves();
   const cards = ps.map(p => { if (isBreak(p)) return breakHTML(p); const h = (prev && !still ? moveTableHTML(prev, p, nm, false, W) : '') + pieceCardHTML(p, nm, W); prev = p; return h; }).join('');
+  if (RO()) return `<div class="layout view"><div class="pieces">${songs.length ? cards : '<div class="empty-hint"><p>まだ曲がありません。</p></div>'}</div></div>`;
   const empty = !songs.length ? `<div class="empty-hint">${memberList().length ? '' : '<p>はじめに「部員」タブで部員を登録すると、曲の座席に並べられます。</p><p><button class="btn" data-act="tab" data-v="members">部員を登録する</button></p>'}<p>まだ曲がありません。セトリを入れると、曲の数だけ座席表ができます。</p><p><button class="btn" data-act="goSetlist">セトリを入力する</button></p></div>` : '';
   return `<div class="layout ${ui.sideMin ? 'sidemin' : ''}">
     <div class="pieces">${empty}${cards}<div class="addp"><button class="btn pri" data-act="addPiece">＋ 曲を追加</button></div></div>
@@ -556,6 +641,7 @@ function openComments(pid) { return Object.values(S().comments).filter(c => c.pi
 /* 名前の長さに合わせた字の大きさ。t2・t3 は、スマホで盤面を縮めたときに名前を大きくするのに使う */
 const sizeCls = (text, sub) => { const n = [...text].length; return (n >= 5 ? 'xs' : n === 4 ? 'sm' : n === 3 ? 't3' : 't2') + (sub ? ' two' : ''); };
 function boardHTML(p, nm, opt = {}) {
+  const paper = opt.print; if (RO()) opt = { ...opt, print: true }; /* 見るだけのときは、紙と同じで押せる所のない図にする */
   const L = layoutOf(p), st = opt.print ? null : pieceStats(p);
   const sel = !opt.print && ui.sel?.pid === p.id ? ui.sel.sids : null;
   const cmSeat = {}; if (!opt.print) for (const c of openComments(p.id)) if (c.seat) cmSeat[c.seat] = (cmSeat[c.seat] || 0) + 1;
@@ -589,7 +675,7 @@ function boardHTML(p, nm, opt = {}) {
     }
   });
   if (!(p.rows || []).length && !opt.print) h += `<div class="hint" style="position:absolute;left:0;right:0;top:${TOP + 20}px;text-align:center">段がありません</div>`;
-  if (opt.print) return h; /* 印刷では、紙に合わせた枠を slidesOut が付ける */
+  if (paper) return h; /* 印刷では、紙に合わせた枠を slidesOut が付ける */
   const W = Math.max(L.w, opt.W || 0);
   return `<div class="bw" data-ks="bw-${p.id}"><div class="board" data-w="${W}" data-h="${L.h}" data-board="${p.id}" style="width:${W}px;height:${L.h}px"><div class="bin" style="left:${(W - L.w) / 2}px;width:${L.w}px;height:${L.h}px">${h}</div></div></div>`;
 }
@@ -624,17 +710,18 @@ function pieceCardHTML(p, nm, W) {
   if (st.dup.size) warn.push(`同じ人が2か所にいます：${[...st.dup].map(m => esc(nm[m]?.full || '?')).join('、')}`);
   if (st.absent) warn.push(`不参加の人が${st.absent}人座っています`);
   if (st.gone) warn.push(`削除した部員の席が${st.gone}つあります`);
+  if (RO()) warn.length = 0;
   const rs = legendHTML(p, st);
   const nc = openComments(p.id).length;
-  return `<section class="card ${ui.act === p.id && !ui.mv ? 'act' : ''}" data-card="${p.id}">
-    ${pieceHeadHTML(p)}
+  return `<section class="card ${ui.act === p.id && !ui.mv && !RO() ? 'act' : ''}" data-card="${p.id}">
+    ${pieceHeadHTML(p, { print: RO() })}
     <div class="pmeta">${rs}${p.memo ? `<span class="memo">${ic('note')} ${esc(p.memo)}</span>` : ''}${warn.map(w => `<span class="warn">${ic('warn')} ${w}</span>`).join('')}</div>
     ${boardHTML(p, nm, { W })}
-    <div class="pfoot"><button class="btn sm" data-act="rowAddEnd" data-p="${p.id}">＋ 段を追加</button>
+    ${RO() ? `<div class="pfoot"><span class="mb1">${fitBtn()}</span></div>` : `<div class="pfoot"><button class="btn sm" data-act="rowAddEnd" data-p="${p.id}">＋ 段を追加</button>
       ${(p.rows || []).length ? `<button class="btn sm touch" data-act="rowsMenu" data-p="${p.id}">段の操作</button>` : ''}
       <button class="btn sm ${flowSet ? 'on' : ''}" data-act="flow" data-p="${p.id}">${ic('door')} 入退場の方向・順番</button>
       <button class="btn sm" data-act="parts" data-p="${p.id}">パート名</button>
-      <span class="sp"></span><span class="mb1">${fitBtn()}</span><button class="btn sm" data-act="comments" data-p="${p.id}">${ic('cmt')} コメント${nc ? ` ${nc}` : ''}</button></div>
+      <span class="sp"></span><span class="mb1">${fitBtn()}</span><button class="btn sm" data-act="comments" data-p="${p.id}">${ic('cmt')} コメント${nc ? ` ${nc}` : ''}</button></div>`}
   </section>`;
 }
 
@@ -723,7 +810,7 @@ function inspectorHTML(nm) {
 function pickbarHTML(nm) { return ui.pick && S().members[ui.pick] ? `<div class="pickbar" role="status">「${esc(nm[ui.pick].full)}」${ui.mv ? 'が動かす椅子を押してください' : 'を座らせる席を押してください'}<button data-act="pick" data-v="">やめる</button></div>` : ''; }
 
 /* --- 休憩など・席移動の表（座席表のタブの、曲と曲の間に出る） --- */
-const breakHTML = p => `<div class="brk"><span>${esc(pieceName(p))}</span><button class="ibtn" data-act="pieceMenu" data-p="${p.id}" title="操作" aria-label="「${esc(pieceName(p))}」の操作">${ic('more')}</button></div>`;
+const breakHTML = p => `<div class="brk"><span>${esc(pieceName(p))}</span>${RO() ? '' : `<button class="ibtn" data-act="pieceMenu" data-p="${p.id}" title="操作" aria-label="「${esc(pieceName(p))}」の操作">${ic('more')}</button>`}</div>`;
 const chairsOf = p => { const pos = seatPos(p); return (p.rows || []).map(r => r.seats.filter(s => !s.gap).map(s => ({ id: s.id, x: pos[s.id].x }))); };
 const planOf = (prev, p) => chairPlan(chairsOf(prev), chairsOf(p), PITCH);
 const planHalf = P => Math.max(PITCH, ...P.rows.flatMap(r => r.items.map(i => Math.abs(i.px)))) + SEAT_W / 2 + 6;
@@ -731,27 +818,27 @@ const CH = { add: ['＋', '出す'], del: ['−', '片付ける'], shift: ['', '
 const overText = d => d > 0 ? `不足${d}` : d < 0 ? `余り${-d}` : '過不足なし';
 /* 席移動の表。左端に段ごとの過不足と担当、段ごとに椅子を 1 列。W＝座席表の盤面の幅（同じ縮め方にして、前後の曲の席と位置をそろえる） */
 function moveTableHTML(prev, p, nm, print, W) {
-  const P = planOf(prev, p), crew = p.crew || {}, who = k => nm[crew[k]] ? crew[k] : '';
+  const flat = print || RO(), P = planOf(prev, p), crew = p.crew || {}, who = k => nm[crew[k]] ? crew[k] : '';
   const need = planHalf(P); if (!W) W = 2 * need; const half = W / 2, open = ui.open['mv-' + p.id] !== false;
   const todo = P.rows.reduce((a, r) => a + r.items.filter(i => i.kind !== 'stay' && !who(i.key)).length, 0);
   const over = d => `<span class="ov ${d > 0 ? 'lack' : d < 0 ? 'over' : ''}">${overText(d)}</span>`;
   const chair = (i, ri) => {
     const m = who(i.key), t = m ? nm[m].n : '', sg = i.kind === 'shift' ? (i.dx < 0 ? '←' : '→') : CH[i.kind][0], n = [...t].length;
     const st = `left:${(i.px - SEAT_W / 2 + half) / W * 100}%;width:${SEAT_W / W * 100}%`, inn = `${sg ? `<i>${sg}</i>` : ''}${t ? `<b class="${n > 3 ? 'n4' : n === 3 ? 'n3' : ''}">${esc(t)}</b>` : ''}`;
-    return print ? `<span class="ch ${i.kind}" style="${st}">${inn}</span>` : `<button class="ch ${i.kind}" tabindex="-1" data-act="crew" data-p="${p.id}" data-r="${ri}" data-v="${i.key}" ${i.kind === 'stay' ? '' : `data-ck="${i.key}" ${m ? `data-drag="crew" data-m="${m}"` : ''}`} style="${st}" title="${CH[i.kind][1]}${m ? '・担当 ' + esc(nm[m].full) : ''}" aria-label="${ri + 1}段目の椅子（${CH[i.kind][1]}）${m ? '。担当 ' + esc(nm[m].full) : ''}">${inn}</button>`;
+    return flat ? `<span class="ch ${i.kind}" style="${st}">${inn}</span>` : `<button class="ch ${i.kind}" tabindex="-1" data-act="crew" data-p="${p.id}" data-r="${ri}" data-v="${i.key}" ${i.kind === 'stay' ? '' : `data-ck="${i.key}" ${m ? `data-drag="crew" data-m="${m}"` : ''}`} style="${st}" title="${CH[i.kind][1]}${m ? '・担当 ' + esc(nm[m].full) : ''}" aria-label="${ri + 1}段目の椅子（${CH[i.kind][1]}）${m ? '。担当 ' + esc(nm[m].full) : ''}">${inn}</button>`;
   };
   const rows = P.rows.map(r => {
     const cnt = {}; for (const i of r.items) if (who(i.key)) cnt[who(i.key)] = (cnt[who(i.key)] || 0) + 1;
     const names = Object.entries(cnt).map(([m, n]) => `<span class="cw">${esc(nm[m].full)}<small>${n}</small></span>`).join(''), work = r.items.some(i => i.kind !== 'stay');
-    const left = `<span class="rn"><b>${r.ri + 1}段目</b>${r.before}→${r.after}</span>${over(r.diff)}<span class="cws">${names || (print || !work ? '' : '<span class="ask">担当を決める</span>')}</span>`;
-    return `<div class="mr">${print ? `<div class="ml">${left}</div>` : `<button class="ml" data-act="crew" data-p="${p.id}" data-r="${r.ri}" ${work ? `data-ckrow="${r.ri}"` : ''}>${left}</button>`}
+    const left = `<span class="rn"><b>${r.ri + 1}段目</b>${r.before}→${r.after}</span>${over(r.diff)}<span class="cws">${names || (flat || !work ? '' : '<span class="ask">担当を決める</span>')}</span>`;
+    return `<div class="mr">${flat ? `<div class="ml">${left}</div>` : `<button class="ml" data-act="crew" data-p="${p.id}" data-r="${r.ri}" ${work ? `data-ckrow="${r.ri}"` : ''}>${left}</button>`}
       <div class="mc"><div class="ms" style="max-width:${W}px;--w:${W}">${print ? '<i class="mcl"></i>' : ''}<div class="lane">${r.items.map(i => chair(i, r.ri)).join('')}</div></div></div></div>`;
   }).join('');
   const at = i => i < 0 ? '舞台袖' : `${i + 1}段目`, moves = P.moves.map(m => `${at(m.from)}から${at(m.to)}へ<b>${m.n}脚</b>`).join('、');
   const ttl = `${esc(pieceName(prev))} → ${esc(between(prev, p))}${esc(pieceName(p))}`;
-  const head = `<span class="mt"><b>席移動</b><span>${ttl}</span></span><span class="mn">${P.before}→${P.after}脚 ${over(P.diff)}${todo && !print ? `<span class="todo">担当未定${todo}</span>` : ''}</span>`;
-  const body = P.work ? `${moves ? `<p class="how">${moves}</p>` : ''}${print ? rows : `<div class="mrows" data-need="${2 * need}"><i class="mcl"></i>${rows}</div>`}<p class="key"><span><i class="ch add">＋</i>出す</span><span><i class="ch del">−</i>片付ける</span><span><i class="ch shift">→</i>ずらす</span><span><i class="ch"></i>そのまま</span>${todo && !print ? `<button class="btn sm" data-act="crewAuto" data-p="${p.id}">未定の${todo}脚に仮の担当を入れる</button>` : ''}</p>` : '<p class="how">椅子は動かしません。</p>';
-  return print ? `<div class="mvt mvseg"><div class="mh">${head}</div>${body}</div>` : `<details class="mvt ${ui.mv === p.id ? 'act' : ''}" data-open="mv-${p.id}" ${open ? `open data-card="mv-${p.id}"` : ''}><summary>${head}</summary>${body}</details>`;
+  const head = `<span class="mt"><b>席移動</b><span>${ttl}</span></span><span class="mn">${P.before}→${P.after}脚 ${over(P.diff)}${todo && !flat ? `<span class="todo">担当未定${todo}</span>` : ''}</span>`;
+  const body = P.work ? `${moves ? `<p class="how">${moves}</p>` : ''}${print ? rows : `<div class="mrows" data-need="${2 * need}"><i class="mcl"></i>${rows}</div>`}<p class="key"><span><i class="ch add">＋</i>出す</span><span><i class="ch del">−</i>片付ける</span><span><i class="ch shift">→</i>ずらす</span><span><i class="ch"></i>そのまま</span>${todo && !flat ? `<button class="btn sm" data-act="crewAuto" data-p="${p.id}">未定の${todo}脚に仮の担当を入れる</button>` : ''}</p>` : '<p class="how">椅子は動かしません。</p>';
+  return print ? `<div class="mvt mvseg"><div class="mh">${head}</div>${body}</div>` : `<details class="mvt ${ui.mv === p.id && !RO() ? 'act' : ''}" data-open="mv-${p.id}" ${open ? `open data-card="mv-${p.id}"` : ''}><summary>${head}</summary>${body}</details>`;
 }
 /* 椅子を動かす担当を決める。key があればその椅子だけ、なければその段の動かす椅子 */
 async function crewDialog(pid, ri, key) {
@@ -912,7 +999,7 @@ function personHTML() {
   return `<div class="page" style="max-width:none"><div class="panel"><h2>個人別の出番</h2>
     <p class="hint" style="margin-top:0">「2段3番」は、前（観客側）から2段目の、左から3番目の席です。★は着席の基準となる人です。「最前列」は、いちばん前の段に座る曲の数で、その席は黄色で示します。</p>
     <p style="margin:0 0 10px"><label class="srt">並べ方 <select data-psort>${Object.entries(PSORT).map(([k, t]) => `<option value="${k}" ${ui.pSort === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></p>
-    ${none.length ? `<p class="warn err">どの曲にも座っていない人：${none.map(m => esc(nm[m.id].full)).join('、')}</p>` : ''}
+    ${none.length && !RO() ? `<p class="warn err">どの曲にも座っていない人：${none.map(m => esc(nm[m.id].full)).join('、')}</p>` : ''}
     <div class="tbw" data-ks="pt">${personTable(nm)}</div>
     <p><button class="btn" data-act="pdfPerson">この表を PDF にする</button></p></div></div>`;
 }
@@ -962,7 +1049,7 @@ function moveListHTML(M, nm, print) {
   /* 段の順番と、それを変えるボタン（入場は次のスライド、退場は前のスライドの設定） */
   const ord = (f, si, K) => {
     const p = M.slides[si].p, o = p['ord' + K] || '', many = new Set(f.map(x => x.ri)).size > 1, how = K === 'In' ? (p.sit === 'all' ? '全員そろってから座る' : '着いた人から座る') : p.stand === 'each' ? '出る番の人から立つ' : 'いっせいに立ってから出る', t = (many ? (o === 'row' ? '決めた順番で' : o === 'all' ? '全部の段がいっしょに' : ORDERS[o] + '順に') + '・' : '') + how;
-    return `<li class="mord"><span class="hint">${t}</span>${print ? '' : `<button class="btn sm" data-act="flow" data-p="${p.id}" data-v="${K}" aria-label="「${esc(pieceName(p))}」の入退場の方向・順番を変える">方向・順番を変える</button>`}</li>`;
+    return `<li class="mord"><span class="hint">${t}</span>${print || RO() ? '' : `<button class="btn sm" data-act="flow" data-p="${p.id}" data-v="${K}" aria-label="「${esc(pieceName(p))}」の入退場の方向・順番を変える">方向・順番を変える</button>`}</li>`;
   };
   return M.segs.map((g, i) => {
     if (g.type !== 'trans') return '';
@@ -970,7 +1057,7 @@ function moveListHTML(M, nm, print) {
     return `<div class="mvseg"><h3>${esc(segTitle(M, g))}${any ? `<span class="hint">　約${Math.max(1, Math.round(g.t1 - g.t0))}秒</span>` : ''}${print || !any ? '' : ` <button class="btn sm" data-act="simSeg" data-v="${g.to}">${ic('play')} 見る</button>`}</h3>
       ${g.out.length ? `<div class="mk"><span class="kd o">退場 ${n(g.out)}人</span><ul>${ord(g.out, g.from, 'Out')}${g.out.map(f => file(f)).join('')}</ul></div>` : ''}
       ${g.tasks.length ? `<div class="mk"><span class="kd c">席移動 ${g.tasks.length}脚</span><ul><li>${Object.entries(load).sort((a, b) => !a[0] - !b[0] || b[1] - a[1]).map(([m, k]) => `${m ? N(m) : '<b>担当未定</b>'} ${k}脚`).join('、')}</li></ul></div>` : ''}
-      ${g.move.length ? `<div class="mk"><span class="kd m">移動 ${g.move.length}人</span><ul>${g.in.length || print || g.to >= M.slides.length ? '' : `<li class="mord"><span class="hint">舞台の上で席を移る</span><button class="btn sm" data-act="flow" data-p="${M.slides[g.to].p.id}" aria-label="「${esc(slideName(M, g.to))}」の入退場の方向・順番を変える">方向・順番を変える</button></li>`}${g.move.map(e => `<li>${N(e.m)}：${at(e.a)} → <b>${at(e.b)}</b>${by(e.a, e.b)}</li>`).join('')}</ul></div>` : ''}
+      ${g.move.length ? `<div class="mk"><span class="kd m">移動 ${g.move.length}人</span><ul>${g.in.length || print || RO() || g.to >= M.slides.length ? '' : `<li class="mord"><span class="hint">舞台の上で席を移る</span><button class="btn sm" data-act="flow" data-p="${M.slides[g.to].p.id}" aria-label="「${esc(slideName(M, g.to))}」の入退場の方向・順番を変える">方向・順番を変える</button></li>`}${g.move.map(e => `<li>${N(e.m)}：${at(e.a)} → <b>${at(e.b)}</b>${by(e.a, e.b)}</li>`).join('')}</ul></div>` : ''}
       ${g.in.length ? `<div class="mk"><span class="kd i">入場 ${n(g.in)}人</span><ul>${ord(g.in, g.to, 'In')}${g.in.map(f => file(f, true)).join('')}</ul></div>` : ''}
       ${any ? '' : '<p class="hint" style="margin:0">動く人はいません</p>'}</div>`;
   }).join('');
@@ -984,7 +1071,7 @@ function simCaption(M, g, t) {
 const simSlideAt = (M, g, t) => Math.max(0, Math.min(M.slides.length - 1, g.type === 'hold' ? g.slide : t >= g.tc ? g.to : g.from));
 function simHTML() {
   const M = simBuild(), nm = nameMap(), U = ui.sim;
-  if (!M.slides.length) { SIM = null; return '<div class="page"><div class="empty-hint"><p>まだ曲がありません。「設定」の「セトリ」で曲を入れて席に人を並べると、ここで入場・退場の動きを見られます。</p></div></div>'; }
+  if (!M.slides.length) { SIM = null; return '<div class="page"><div class="empty-hint"><p>まだ曲がありません。' + (RO() ? '' : '「設定」の「セトリ」で曲を入れて席に人を並べると、ここで入場・退場の動きを見られます。') + '</p></div></div>'; }
   U.t = Math.min(U.t, M.dur);
   const { w, h } = stageSize(M);
   SIM = { model: M, w, h, els: {}, last: {}, slide: null, phase: null };
@@ -993,7 +1080,7 @@ function simHTML() {
   const hands = Object.keys(M.crew).map(k => { const d = nm[k], text = d ? d.n : '未定'; return `<div class="seat man crew ${sizeCls(text, d?.s)}" data-k="c:${esc(k)}" hidden><span class="n">${esc(text)}</span>${d?.s ? `<span class="s">(${esc(d.s)})</span>` : ''}</div>`; }).join('');
   const inIt = new Set([...Object.keys(M.tracks), ...Object.keys(M.crew)].map(k => k.split('#')[0]));
   if (U.who && !inIt.has(U.who)) U.who = '';
-  const un = simMode() === 'people' ? 0 : undecided().length, noSide = M.segs.some(g => g.type === 'trans' && [...g.out, ...g.in].some(f => f.auto));
+  const un = RO() || simMode() === 'people' ? 0 : undecided().length, noSide = M.segs.some(g => g.type === 'trans' && [...g.out, ...g.in].some(f => f.auto));
   return `<div class="page simp">
     <div class="panel simtop">
       ${noMoves() ? '' : `<div class="segm" role="group" aria-label="見るもの">${Object.entries(MODES).map(([k, t]) => `<button data-act="simMode" data-v="${k}" class="${U.mode === k ? 'on' : ''}" aria-pressed="${U.mode === k}">${t}</button>`).join('')}</div>`}
@@ -1010,9 +1097,9 @@ function simHTML() {
         <label>追う人 <select data-sim="who"><option value="">なし</option>${memberList().filter(m => inIt.has(m.id)).map(m => `<option value="${m.id}" ${U.who === m.id ? 'selected' : ''}>${esc(nm[m.id].full)}</option>`).join('')}</select></label>
         <label>動き方 <select data-sim="order"><option value="seq" ${U.order === 'seq' ? 'selected' : ''}>退場→移動→入場</option><option value="same" ${U.order === 'same' ? 'selected' : ''}>いっせいに</option></select></label><button class="btn" data-act="video">動画にする</button><span class="mb1">${fitBtn()}</span></div>
       <div class="simchips">${M.segs.filter(g => g.type === 'hold').map(g => `<button class="btn sm" data-act="simGo" data-v="${g.t0}" data-sl="${g.slide}">${esc(slideName(M, g.slide))}</button>`).join('')}</div>
-      <p class="hint" style="margin-bottom:0">枠の色：<b style="color:var(--in)">緑</b>＝入場、<b style="color:var(--accent)">青</b>＝席の移動、<b style="color:var(--out)">橙</b>＝退場。紺の札は、椅子を動かす人です。時間は、席の間隔を約80cm、歩く速さを毎秒約1mとした目安です。${noSide ? '方向が「未定」の段は、席に近い側を通っています（下の「方向・順番を変える」で決められます）。' : ''}</p>
+      <p class="hint" style="margin-bottom:0">枠の色：<b style="color:var(--in)">緑</b>＝入場、<b style="color:var(--accent)">青</b>＝席の移動、<b style="color:var(--out)">橙</b>＝退場。紺の札は、椅子を動かす人です。時間は、席の間隔を約80cm、歩く速さを毎秒約1mとした目安です。${noSide ? `方向が「未定」の段は、席に近い側を通っています${RO() ? '' : '（下の「方向・順番を変える」で決められます）'}。` : ''}</p>
     </div>
-    <div class="panel"><h2>入退場の一覧</h2><p class="hint" style="margin-top:0">曲と曲の間では、続けて出る人も含めて全員がいったん舞台袖にはけます。段の順番、立つ・座るタイミング、舞台に残るかどうかは「方向・順番を変える」で曲ごとに決められます。${noMoves() ? '' : '椅子を動かす担当は「座席表」タブの「席移動」の表で決めます。'}名前は歩く順です（同じ段の中では、入場は奥の席の人から、退場は出口に近い人から）。</p>${moveListHTML(U.mode === 'chairs' ? simBuild('both') : M, nm)}
+    <div class="panel"><h2>入退場の一覧</h2><p class="hint" style="margin-top:0">${RO() ? '' : '曲と曲の間では、続けて出る人も含めて全員がいったん舞台袖にはけます。段の順番、立つ・座るタイミング、舞台に残るかどうかは「方向・順番を変える」で曲ごとに決められます。'}${RO() || noMoves() ? '' : '椅子を動かす担当は「座席表」タブの「席移動」の表で決めます。'}名前は歩く順です（同じ段の中では、入場は奥の席の人から、退場は出口に近い人から）。</p>${moveListHTML(U.mode === 'chairs' ? simBuild('both') : M, nm)}
       <p style="margin-bottom:0"><button class="btn" data-act="pdfMoves">この一覧を PDF にする</button></p></div></div>`;
 }
 /* 描き直したあとに、今の時刻の様子に合わせる */
@@ -1176,10 +1263,11 @@ function settingsHTML() {
   ${setlistHTML()}
   <div class="panel"><h2>席の色とパート名</h2><p class="hint" style="margin-top:0">席の色は次の5つです。パート名は曲ごとに決めます。「座席表」の曲の下にある「パート名」から入れてください。</p>
     <div class="pmeta" style="padding:0">${roles().map(r => `<span class="tag"><i style="background:${r.color}"></i>${r.name}</span>`).join('')}</div></div>
-  <div class="panel"><h2>共有</h2>${store.kind === 'F' ? `<p style="margin-top:0">このリンクを知っている人は、だれでもこの公演を見たり直したりできます。編集する人にだけ送ってください。</p>
+  <div class="panel"><h2>いっしょに編集するリンク</h2>${store.kind === 'F' ? `<p style="margin-top:0">このリンクを知っている人は、だれでもこの公演を見たり直したりできます。編集する人にだけ送ってください。見せるだけなら、下の「見るだけのリンク」を使ってください。</p>
       <pre style="white-space:pre-wrap;word-break:break-all">${esc(shareURL())}</pre><p><button class="btn pri" data-act="copyShare">リンクをコピー</button></p>`
       : `<p style="margin-top:0">今はこの端末だけに保存しています。共有すると、リンクを送った人と同時に編集したり、コメントしたりできます。</p><p><button class="btn pri" data-act="toShared">共有して複数人で編集する</button></p>`}
     <h3>あなたの名前</h3><p style="margin:0">${esc(ME.name || '（未設定）')} <button class="btn sm" data-act="name">変える</button></p></div>
+  ${viewPanelHTML()}
   <div class="panel"><h2>控えと複製</h2>
     <p class="hint" style="margin-top:0">この公演の中身を、1つのファイルに控えておけます。</p>
     <div class="acts2"><button class="btn" data-act="export">控えをファイルに保存</button><button class="btn" data-act="import">控えのファイルから戻す</button></div>
@@ -1627,7 +1715,7 @@ async function saveSnap(label, quiet) {
   if (!quiet) toast('版を保存しました');
 }
 async function loadData(d, withComments) {
-  const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { ...S().meta, ...d.meta, same: !!d.meta?.same, createdAt: S().meta?.createdAt || Date.now() } }];
+  const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { ...S().meta, ...d.meta, same: !!d.meta?.same, createdAt: S().meta?.createdAt || Date.now() } }]; delete ops[0].v.view; if (S().meta?.view) ops[0].v.view = S().meta.view;
   for (const c of withComments ? COLLS : ['members', 'pieces']) {
     const cur = S()[c], nx = d[c] || {};
     for (const id of Object.keys(cur)) if (!nx[id]) ops.push({ op: 'del', coll: c, id });
@@ -1650,7 +1738,7 @@ async function createConcert(kind, meta, data) {
   let st;
   if (kind === 'F') { if (!fb) return toast('先に Firebase を設定してください'); st = new FireStore({ c: cid, p: fb.p, k: fb.k, e: fb.e || '' }); await st.init(false); }
   else st = new LocalStore(cid);
-  const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { ...(data?.meta || {}), ...meta, createdAt: Date.now() } }];
+  const ops = [{ op: 'put', coll: 'meta', id: 'main', v: { ...(data?.meta || {}), ...meta, createdAt: Date.now() } }]; delete ops[0].v.view; /* 見るだけのリンクは、元の公演のもの */
   if (data) for (const c of COLLS) for (const [id, v] of Object.entries(data[c] || {})) ops.push({ op: 'put', coll: c, id, v });
   try { await st.batch(ops); }
   catch (e) { return toast(e.code === 'resource-exhausted' ? QUOTA : e.code === 'permission-denied' ? 'Firebase のルールで書き込みが止められています。設定の手順を確かめてください' : `作れませんでした。ネットの接続を確かめて、もう一度押してください（${e.code || e.message}）`, 6000); }
@@ -1795,6 +1883,8 @@ function setSel(pid, sid, add) {
 }
 const selList = () => ui.sel ? [...ui.sel.sids] : [];
 let skipClick = false;
+/* 見るだけのときに使える操作 */
+const VIEW_ACTS = ['tab', 'fit', 'pdf', 'pdfMoves', 'pdfPerson', 'video', 'simPlay', 'simMode', 'simStep', 'simGo', 'simSeg'];
 
 app.addEventListener('click', async e => {
   if (skipClick) { skipClick = false; return; }
@@ -1807,7 +1897,7 @@ app.addEventListener('click', async e => {
     setSel(pid, sid, ui.multi || e.shiftKey || e.metaKey || e.ctrlKey); if (!ui.sel) ui.multi = false; render(); showSel = true; return;
   }
   if (!a) { if (e.target.closest('.board') && ui.sel && !ui.multi) { ui.sel = null; render(); } return; }
-  const d = a.dataset, v = d.v;
+  const d = a.dataset, v = d.v; if (RO() && !VIEW_ACTS.includes(d.act)) return;
   switch (d.act) {
     case 'tab': ui.sim.playing = false; ui.tab = v; LS.set('seat.tab', v); ui.sel = null; ui.pick = null; scrollTo(0, 0); render(); break;
     case 'side': ui.side = v; ui.sideMin = false; render(); break;
@@ -1871,6 +1961,10 @@ app.addEventListener('click', async e => {
     case 'snapSave': saveSnap($('#snapLabel').value.trim()).then(render); break;
     case 'snapRestore': restoreSnap(v); break;
     case 'snapDel': if (await confirmBox('版を削除', 'この版を削除しますか？', '削除', true)) { await store.del('snapshots', v); delete snapCache[v]; render(); } break;
+    case 'viewMake': a.disabled = true; await makeView(); a.disabled = false; break;
+    case 'viewCopy': copyText(viewURL()); break;
+    case 'viewPush': pushView().then(() => toast('最新の座席表を送りました'), () => toast('送れませんでした。ネットの接続を確かめてください')); break;
+    case 'viewStop': stopView(); break;
     case 'copyShare': copyText(shareURL()); break;
     case 'toShared': if (!fbConf()) { await fbSetup(); if (!fbConf()) break; } if (await confirmBox('共有する', 'この公演を写して、共有の公演を作ります（この端末の公演も残ります）。できたら「設定」のリンクを、いっしょに編集する人へ送ってください。', '共有する')) createConcert('F', {}, dump()); break;
     case 'name': askName(true); break;
@@ -1949,7 +2043,7 @@ app.addEventListener('toggle', e => {
   if (mv) { if (e.target.open) setAct(k); else if (ui.mv === k.slice(3)) { ui.mv = null; ui.pick = null; } render(); }
 }, true);
 /* 対象の曲か、席移動の表（mv-…）を選ぶ */
-function setAct(k) { const mv = k.startsWith('mv-') ? k.slice(3) : null, act = mv || k; if (ui.act === act && ui.mv === mv) return; ui.act = act; ui.mv = mv; ui.reply = null; if (ui.sel && (mv || ui.sel.pid !== act)) dropSel(); render(); }
+function setAct(k) { if (RO()) return; const mv = k.startsWith('mv-') ? k.slice(3) : null, act = mv || k; if (ui.act === act && ui.mv === mv) return; ui.act = act; ui.mv = mv; ui.reply = null; if (ui.sel && (mv || ui.sel.pid !== act)) dropSel(); render(); }
 /* 選んだ曲の外へ行ったら、席の選択を外す */
 function dropSel() { ui.sel = null; ui.multi = false; }
 document.addEventListener('keydown', e => {
