@@ -83,7 +83,7 @@ const hue = h => { const [a, b, c] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 
 const nearColor = h => /^#[0-9a-f]{6}$/i.test(h || '') ? COLORS.map(c => { const d = Math.abs(hue(h) - hue(c.color)); return [Math.min(d, 360 - d), c.id]; }).sort((a, b) => a[0] - b[0])[0][1] : 'b';
 const GROUP_COLORS = ['#fde2e4', '#ececec', '#d6ecc9', '#fff1c9', '#dbe8fb', '#efdcf7'];
 const GROUP_NAMES = ['うすい桃色', 'うすい灰色', 'うすい緑', 'うすい黄色', 'うすい青', 'うすい紫'];
-const SEAT_W = 70, SEAT_H = 44, PITCH = 78, LABEL_H = 18, ROW_H = SEAT_H + LABEL_H + 12, PADX = 32, FLOW_W = 48, TOP = 24, BOTTOM = 14;
+const SEAT_W = 70, SEAT_H = 44, PITCH = 78, LABEL_H = 18, ROW_H = SEAT_H + LABEL_H + 12, PADX = 32, FLOW_W = 48, FLOW_IN = 22, /* FLOW_IN＝右の「入・退」の印を、盤面の端から離す長さ */ TOP = 24, BOTTOM = 14;
 const COLLS = ['members', 'pieces', 'comments'];
 
 const QUOTA = '今日の、無料で使える量を超えました。夕方5時ごろに元に戻るので、そのあとでもう一度試してください'; /* 太平洋時間の 0 時に戻る */
@@ -524,18 +524,34 @@ function focusKey(e) {
   const keys = e.dataset.seat ? ['seat'] : ['act', 'v', 'p', 'r', 'g'];
   return { sel: keys.filter(k => e.dataset[k] != null).map(k => `[data-${k}="${CSS.escape(e.dataset[k])}"]`).join(''), insp: !!e.closest('.insp') };
 }
+/* 座席表と席移動の表の、縮め方と中央の線の位置。席移動の表の左端に段の欄（幅 box）を置き、椅子に重ならないようにする。
+   余裕がなければ、座席表も表もいっしょに右へ寄せて縮めるので、席の位置と中央の線はいつもそろう。cw＝枠の幅（px）、half＝表の椅子の、中央から端まで */
+function boardGeo(cw) {
+  const e = $('.pieces', app), half = +e?.dataset.half, W = +e?.dataset.w; if (!half || !cw) return null;
+  const box = Math.round(Math.max(62, Math.min(158, cw * .15))), nar = box < 100, C = box + (nar ? 9 : 20), R = W / 2 - FLOW_IN; /* C＝椅子を置いてはいけない左の幅 */
+  const sc = Math.min(1, cw / W, (cw - C) / (half + R)), cx = Math.max(cw / 2, C + half * sc);
+  return { sc, cx, box, nar, W };
+}
 function fitBoards(root = app) {
   for (const bw of $$('.bw', root)) {
-    const b = bw.firstElementChild, w = +b.dataset.w, h = +b.dataset.h;
-    if (!ui.fit && root === app) { bw.classList.add('scroll'); b.style.transform = ''; bw.style.height = ''; b.classList.remove('tiny'); continue; }
-    const sc = Math.min(1, bw.clientWidth / w);
+    const b = bw.firstElementChild, w = +b.dataset.w, h = +b.dataset.h, cw = bw.clientWidth, big = !ui.fit && root === app, geo = !big && b.dataset.board ? boardGeo(cw) : null;
+    bw.classList.toggle('geo', !!geo);
+    if (big) { bw.classList.add('scroll'); b.style.transform = ''; bw.style.height = ''; b.classList.remove('tiny'); continue; }
+    const sc = geo ? geo.sc : Math.min(1, cw / w), left = geo ? geo.cx - w * sc / 2 : 0;
     b.classList.toggle('tiny', root === app && sc < .75);
-    b.style.transform = sc < 1 ? `scale(${sc})` : ''; b.style.marginLeft = sc < 1 ? '0' : 'auto';
+    b.style.transform = sc < 1 ? `scale(${sc})` : ''; b.style.marginLeft = geo ? left + 'px' : sc < 1 ? '0' : 'auto';
+    if (geo) { b.style.setProperty('--ll', -left / sc + 'px'); b.style.setProperty('--lw', cw / sc + 'px'); } /* 段の線は、枠の端から端まで引く */
     bw.style.height = Math.ceil(h * sc) + 'px';
   }
 }
-/* 席移動の表：左に余裕があれば段の欄を椅子の横に、なければ椅子の上に置く（椅子の位置は変えない） */
-function fitMoves() { for (const e of $$('.mrows', app)) e.classList.toggle('wide', (e.clientWidth - e.dataset.need) / 2 >= 152); }
+/* 席移動の表を、座席表と同じ縮め方・同じ中央の線に合わせる */
+function fitMoves() {
+  for (const e of $$('.mrows', app)) {
+    const g = boardGeo(e.clientWidth); if (!g) continue; /* 閉じている表は、開いたときに合わせる */
+    e.classList.toggle('nar', g.nar); for (const [k, v] of [['box', g.box], ['cx', g.cx], ['msw', g.W * g.sc]]) e.style.setProperty('--' + k, v + 'px');
+  }
+  const bw = $('.pieces .bw.geo', app); $('.pieces', app)?.style.setProperty('--shift', (bw ? boardGeo(bw.clientWidth).cx - bw.clientWidth / 2 : 0) + 'px');
+}
 addEventListener('resize', () => { fitBoards(); fitMoves(); });
 
 function statusHTML() {
@@ -589,12 +605,12 @@ function boardTabHTML() {
   if (ui.mv && (ui.open['mv-' + ui.mv] === false || !prevPiece(ui.mv) || noMoves())) ui.mv = null;
   /* 盤面の幅を全部の曲と席移動の表でそろえる。中央の線と席の位置が、上から下まで同じ所に来る */
   const W = Math.max(0, ...songs.map((p, i) => Math.max(layoutOf(p).w, i ? 2 * planHalf(planOf(songs[i - 1], p)) : 0)));
-  let prev = null; const still = noMoves();
-  const cards = ps.map(p => { if (isBreak(p)) return breakHTML(p); const h = (prev && !still ? moveTableHTML(prev, p, nm, false, W) : '') + pieceCardHTML(p, nm, W); prev = p; return h; }).join('');
-  if (RO()) return `<div class="layout view"><div class="pieces">${songs.length ? cards : '<div class="empty-hint"><p>まだ曲がありません。</p></div>'}</div></div>`;
+  let prev = null; const still = noMoves(), half = still ? 0 : Math.max(0, ...songs.map((p, i) => i ? planHalf(planOf(songs[i - 1], p)) : 0)), size = `data-w="${W}" data-half="${half}"`;
+  const cards = ps.map(p => { if (isBreak(p)) return breakHTML(p); const h = (prev && !still ? moveTableHTML(prev, p, nm, W) : '') + pieceCardHTML(p, nm, W); prev = p; return h; }).join('');
+  if (RO()) return `<div class="layout view"><div class="pieces" ${size}>${songs.length ? cards : '<div class="empty-hint"><p>まだ曲がありません。</p></div>'}</div></div>`;
   const empty = !songs.length ? `<div class="empty-hint">${memberList().length ? '' : '<p>はじめに「部員」タブで部員を登録すると、曲の座席に並べられます。</p><p><button class="btn" data-act="tab" data-v="members">部員を登録する</button></p>'}<p>まだ曲がありません。セトリを入れると、曲の数だけ座席表ができます。</p><p><button class="btn" data-act="goSetlist">セトリを入力する</button></p></div>` : '';
   return `<div class="layout ${ui.sideMin ? 'sidemin' : ''}">
-    <div class="pieces">${empty}${cards}<div class="addp"><button class="btn pri" data-act="addPiece">＋ 曲を追加</button></div></div>
+    <div class="pieces" ${size}>${empty}${cards}<div class="addp"><button class="btn pri" data-act="addPiece">＋ 曲を追加</button></div></div>
     ${sideHTML(nm)}
   </div>${inspectorHTML(nm)}${pickbarHTML(nm)}`;
 }
@@ -634,7 +650,7 @@ function flowHTML(p, ri, top, w, opt) {
   const a = f('L'), b = f('R');
   /* 印を押しても、方向と順番を変えられる */
   const box = (left, x) => x ? opt.print ? `<div class="flow" style="left:${left}px;top:${top}px">${x}</div>` : `<button class="flow" data-act="flow" data-p="${p.id}" style="left:${left}px;top:${top}px" title="入退場の方向・順番を変える" aria-label="${ri + 1}段目の入退場の方向・順番を変える">${x}</button>` : '';
-  return box(opt.print ? 4 : 27, a) + box(w - FLOW_W - 2, b);
+  return box(opt.print ? 4 : 27, a) + box(w - FLOW_W - FLOW_IN, b);
 }
 
 function openComments(pid) { return Object.values(S().comments).filter(c => c.piece === pid && !c.parent && !c.resolved); }
@@ -821,9 +837,9 @@ const planHalf = P => Math.max(PITCH, ...P.rows.flatMap(r => r.items.map(i => Ma
 const CH = { add: ['＋', '出す'], del: ['−', '片付ける'], shift: ['', 'ずらす'], stay: ['', 'そのまま'] };
 const overText = d => d > 0 ? `不足${d}` : d < 0 ? `余り${-d}` : '過不足なし';
 /* 席移動の表。左端に段ごとの過不足と担当、段ごとに椅子を 1 列。W＝座席表の盤面の幅（同じ縮め方にして、前後の曲の席と位置をそろえる） */
-function moveTableHTML(prev, p, nm, print, W) {
-  const flat = print || RO(), P = planOf(prev, p), crew = p.crew || {}, who = k => nm[crew[k]] ? crew[k] : '';
-  const need = planHalf(P); if (!W) W = 2 * need; const half = W / 2, open = ui.open['mv-' + p.id] !== false;
+function moveTableHTML(prev, p, nm, W) {
+  const flat = RO(), P = planOf(prev, p), crew = p.crew || {}, who = k => nm[crew[k]] ? crew[k] : '';
+  const half = W / 2, open = ui.open['mv-' + p.id] !== false;
   const todo = P.rows.reduce((a, r) => a + r.items.filter(i => i.kind !== 'stay' && !who(i.key)).length, 0);
   const over = d => `<span class="ov ${d > 0 ? 'lack' : d < 0 ? 'over' : ''}">${overText(d)}</span>`;
   const chair = (i, ri) => {
@@ -836,13 +852,13 @@ function moveTableHTML(prev, p, nm, print, W) {
     const names = Object.entries(cnt).map(([m, n]) => `<span class="cw">${esc(nm[m].full)}<small>${n}</small></span>`).join(''), work = r.items.some(i => i.kind !== 'stay');
     const left = `<span class="rn"><b>${r.ri + 1}段目</b>${r.before}→${r.after}</span>${over(r.diff)}<span class="cws">${names || (flat || !work ? '' : '<span class="ask">担当を決める</span>')}</span>`;
     return `<div class="mr">${flat ? `<div class="ml">${left}</div>` : `<button class="ml" data-act="crew" data-p="${p.id}" data-r="${r.ri}" ${work ? `data-ckrow="${r.ri}"` : ''}>${left}</button>`}
-      <div class="mc"><div class="ms" style="max-width:${W}px;--w:${W}">${print ? '<i class="mcl"></i>' : ''}<div class="lane">${r.items.map(i => chair(i, r.ri)).join('')}</div></div></div></div>`;
+      <div class="mc"><div class="ms" style="--w:${W}"><div class="lane">${r.items.map(i => chair(i, r.ri)).join('')}</div></div></div></div>`;
   }).join('');
   const at = i => i < 0 ? '舞台袖' : `${i + 1}段目`, moves = P.moves.map(m => `${at(m.from)}から${at(m.to)}へ<b>${m.n}脚</b>`).join('、');
   const ttl = `${esc(pieceName(prev))} → ${esc(between(prev, p))}${esc(pieceName(p))}`;
   const head = `<span class="mt"><b>席移動</b><span>${ttl}</span></span><span class="mn">${P.before}→${P.after}脚 ${over(P.diff)}${todo && !flat ? `<span class="todo">担当未定${todo}</span>` : ''}</span>`;
-  const body = P.work ? `${moves ? `<p class="how">${moves}</p>` : ''}${print ? rows : `<div class="mrows" data-need="${2 * need}"><i class="mcl"></i>${rows}</div>`}<p class="cdl">${ic('door')} ${crewDirText(p)}${flat ? '' : ` <button class="btn sm" data-act="crewDir" data-p="${p.id}">方向を変える</button>`}</p><p class="key"><span><i class="ch add">＋</i>出す</span><span><i class="ch del">−</i>片付ける</span><span><i class="ch shift">→</i>ずらす</span><span><i class="ch"></i>そのまま</span>${todo && !flat ? `<button class="btn sm" data-act="crewAuto" data-p="${p.id}">未定の${todo}脚に仮の担当を入れる</button>` : ''}</p>` : '<p class="how">椅子は動かしません。</p>';
-  return print ? `<div class="mvt mvseg"><div class="mh">${head}</div>${body}</div>` : `<details class="mvt ${ui.mv === p.id && !RO() ? 'act' : ''}" data-open="mv-${p.id}" ${open ? `open data-card="mv-${p.id}"` : ''}><summary>${head}</summary>${body}</details>`;
+  const body = P.work ? `${moves ? `<p class="how">${moves}</p>` : ''}<div class="mrows"><i class="mcl"></i>${rows}</div><p class="cdl">${ic('door')} ${crewDirText(p)}${flat ? '' : ` <button class="btn sm" data-act="crewDir" data-p="${p.id}">方向を変える</button>`}</p><p class="key"><span><i class="ch add">＋</i>出す</span><span><i class="ch del">−</i>片付ける</span><span><i class="ch shift">→</i>ずらす</span><span><i class="ch"></i>そのまま</span>${todo && !flat ? `<button class="btn sm" data-act="crewAuto" data-p="${p.id}">未定の${todo}脚に仮の担当を入れる</button>` : ''}</p>` : '<p class="how">椅子は動かしません。</p>';
+  return `<details class="mvt ${ui.mv === p.id && !RO() ? 'act' : ''}" data-open="mv-${p.id}" ${open ? `open data-card="mv-${p.id}"` : ''}><summary>${head}</summary>${body}</details>`;
 }
 /* 椅子を動かす担当を決める。key があればその椅子だけ、なければその段の動かす椅子 */
 async function crewDialog(pid, ri, key) {
@@ -2068,7 +2084,7 @@ app.addEventListener('toggle', e => {
   const k = e.target.dataset?.open; if (!k) return;
   const mv = k.startsWith('mv-') && e.target.open !== (ui.open[k] !== false); ui.open[k] = e.target.open;
   /* 席移動の表は、開いたら選び、閉じたら選ぶのをやめる（描き直しただけのときは何もしない） */
-  if (mv) { if (e.target.open) setAct(k); else if (ui.mv === k.slice(3)) { ui.mv = null; ui.pick = null; } render(); }
+  if (mv) { if (e.target.open) setAct(k); else if (ui.mv === k.slice(3)) { ui.mv = null; ui.pick = null; } fitMoves(); render(); }
 }, true);
 /* 対象の曲か、席移動の表（mv-…）を選ぶ */
 function setAct(k) { if (RO()) return; const mv = k.startsWith('mv-') ? k.slice(3) : null, act = mv || k; if (ui.act === act && ui.mv === mv) return; ui.act = act; ui.mv = mv; ui.reply = null; if (ui.sel && (mv || ui.sel.pid !== act)) dropSel(); render(); }

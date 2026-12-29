@@ -68,7 +68,7 @@ a { color: var(--accent); }
 .card.act .phead { background: #dbe8fb; border-top-color: var(--accent); }
 .phead { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: #eeeeee; border-bottom: 2px solid #222; border-top: 6px solid #222; padding: 4px 10px; gap: 8px; }
 .phead .pt { margin: 0; line-height: 1.3; font-size: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.phead .aud { font-weight: 700; text-align: center; }
+.phead .aud { font-weight: 700; text-align: center; transform: translateX(var(--shift, 0)); }
 .phead .cnt { display: flex; align-items: center; gap: 6px; justify-content: flex-end; font-size: 14px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .pmeta { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 12px 0; font-size: 13px; color: var(--mute); align-items: center; }
 .pmeta .warn { color: var(--danger); font-weight: 600; }
@@ -80,7 +80,7 @@ a { color: var(--accent); }
 
 /* 座席の盤面 */
 .bw { position: relative; margin: 4px 0 10px; }
-.bw.scroll { overflow-x: auto; }
+.bw.scroll { overflow-x: auto; } .bw.geo { overflow: hidden; } .bw.geo .board > .rline { left: var(--ll) !important; width: var(--lw) !important; }
 .board { position: relative; transform-origin: 0 0; margin: 0 auto; }
 .seat { position: absolute; width: var(--seat-w); height: var(--seat-h); border: 2px solid #222; border-radius: 7px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.1; font-size: 15px; font-weight: 700; letter-spacing: .02em; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; padding: 1px 2px; -webkit-touch-callout: none; }
 .seat .n { font-size: inherit; white-space: nowrap; }
@@ -133,16 +133,16 @@ a { color: var(--accent); }
 .todo { font-size: 12px; font-weight: 700; color: var(--danger); }
 .mvt .how { margin: 4px 0 8px; font-size: 14px; }
 /* 椅子の並びは、上下の座席表と同じ幅・同じ中央に置く（表の余白の分だけ外へ広げる） */
-.mrows { position: relative; margin: 0 -12px; isolation: isolate; } .mrows > .mcl { top: 0; bottom: 0; z-index: -1; }
-.mr { border-top: 1px solid #cdd4df; padding: 6px 0; break-inside: avoid; } .mrows .ml { margin: 0 12px 6px; max-width: calc(100% - 24px); }
-.mrows.wide .mr { display: grid; align-items: center; } .mrows.wide .mr > * { grid-area: 1 / 1; } .mrows.wide .ml { width: 132px; margin: 0 0 0 12px; z-index: 1; }
-.mrows:not(.wide) .cws { flex-basis: auto; }
-.mvseg .mr { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: center; }
+.mrows { position: relative; margin: 0 -12px; isolation: isolate; overflow: hidden; } .mrows > .mcl { top: 0; bottom: 0; z-index: -1; }
+.mr { border-top: 1px solid #cdd4df; padding: 6px 0; break-inside: avoid; }
+/* 段の欄は、いつも椅子の左に置く。中の字は「段・数」「過不足」「担当」の順に縦に積む */
+.mrows .mr { display: grid; align-items: center; } .mrows .mr > * { grid-area: 1 / 1; } .mrows .ml { width: var(--box, 132px); margin: 0 0 0 12px; z-index: 1; }
+.mrows.nar .ml { margin-left: 4px; padding: 4px 3px; font-size: 11px; gap: 1px 4px; } .mrows.nar .rn { white-space: normal; } .mrows.nar .rn b { display: block; margin: 0; } .mrows.nar .ov, .mrows.nar .ask { font-size: 10.5px; } .mrows.nar .cw { font-size: 10.5px; padding: 1px 4px; line-height: 1.25; } .mrows.nar .cw small { font-size: 10px; margin-left: 3px; }
 .ml { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 2px 8px; min-height: 34px; border: 1px solid var(--line); background: #f7f8fb; border-radius: 8px; padding: 5px 8px; text-align: left; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .ml .rn { white-space: nowrap; } .ml .rn b { margin-right: 6px; } .cws { display: flex; flex-wrap: wrap; gap: 3px; flex-basis: 100%; }
 .cw { background: var(--navy); color: #fff; border-radius: 5px; padding: 1px 6px; font-size: 12.5px; font-weight: 700; } .cw small { margin-left: 4px; font-size: 11px; font-weight: 500; }
 .ask { color: var(--accent); font-weight: 700; font-size: 12.5px; }
-.ms { position: relative; margin: 0 auto; container-type: inline-size; } .mcl { position: absolute; left: 50%; top: -6px; bottom: -6px; border-left: 2px dashed #f2a8a2; }
+.ms { position: relative; width: var(--msw); margin-left: calc(var(--cx, 50%) - var(--msw, 100%) / 2); container-type: inline-size; } .mcl { position: absolute; left: var(--cx, 50%); margin-left: -1px; top: -6px; bottom: -6px; border-left: 2px dashed #f2a8a2; }
 .lane { position: relative; height: calc(44 / var(--w) * 100cqw); }
 .ch { border: 1.5px solid #9aa1ae; background: #fff; color: var(--ink); border-radius: 5px; padding: 0; font-style: normal; }
 .lane .ch { position: absolute; top: 0; height: 100%; display: flex; align-items: center; justify-content: center; line-height: 1; overflow: hidden; }
@@ -205,7 +205,6 @@ button.flow { border: none; background: none; padding: 0; border-radius: 6px; } 
 #simB { min-width: 104px; }
 .simchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .mvseg { border-top: 1px solid #eceef2; padding: 10px 0; break-inside: avoid; }
-.mvt.mvseg { border: 1px solid var(--line); padding: 8px 12px; margin-bottom: 8px; }
 .mvseg h3 { margin: 0 0 6px; }
 .mk { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0; font-size: 14px; }
 .mk ul { margin: 0; padding: 0; list-style: none; line-height: 1.65; flex: 1; }
