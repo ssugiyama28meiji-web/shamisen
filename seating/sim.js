@@ -12,7 +12,7 @@
    clear のスライドの前では、続けて出る人も含めて全員がいったん袖へはけてから入り直す。
    そうでなければ、残る人は舞台の上で席を移る。席移動は前の段から少しずつ遅らせる。
    mode が 'people' でなければ、退場のあと・入場の前に、椅子を動かす（tasks は chairs.js の chairTasks）。
-   担当の人は袖から出てきて、1 脚ずつ運び、終わったら袖へ戻る。mode が 'chairs' のときは椅子だけで、席に着く人は動かさない。
+   担当の人は袖から出てきて、1 脚ずつ運び、終わったら袖へ戻る。出る袖・戻る袖は crewDir（上手に近い人・下手に近い人ごと）で決まる。mode が 'chairs' のときは椅子だけで、席に着く人は動かさない。
    時間は目安：席の間隔 1 つぶん（pitch）を約 0.8m、歩く速さを毎秒約 1m と見ている。 */
 
 const HOLD = 16; /* 椅子を持つ人は、椅子の少し前に立つ */
@@ -23,7 +23,19 @@ export const seatChanged = (a, b, pitch) => a.ri !== b.ri || Math.abs(a.x - b.x)
 /* 通る側。段に決めた方向がなければ、席に近い側 */
 export const sideOf = (dir, x) => dir === 'L' || dir === 'R' ? dir : x <= 0 ? 'L' : 'R';
 
-/* slides: [{ seats:[{ sid, m, x, ri, ci, in, out }], rankIn, rankOut, half, clear, sit, stand, tasks }]（m は人。空席は入れない。half＝段ごとの、中央から端の席までの長さ） */
+/* 椅子を動かす人が通る袖。L＝上手に近い人、R＝下手に近い人。はじめは、入るのは近い側から、戻るのはどちらも下手へ */
+export const CREW_DIR = { L: { in: 'L', out: 'R' }, R: { in: 'R', out: 'R' } };
+/* 仕事を人ごとに分け、動かす椅子の場所の平均で、上手・下手のどちらに近いかを決める。担当が未定の椅子は、3 脚ごとに「未定」の人が運ぶことにする */
+export function crewGroups(tasks, dir) {
+  const by = new Map(); let u = 0;
+  for (const q of tasks) { const k = q.m || '?' + (1 + Math.floor(u++ / 3)); by.has(k) ? by.get(k).push(q) : by.set(k, [q]); }
+  return [...by].map(([key, list]) => {
+    const xs = list.flatMap(q => [q.from, q.to].filter(Boolean).map(p => p.x)), side = xs.reduce((a, x) => a + x, 0) <= 0 ? 'L' : 'R';
+    return { key, list, side, ...CREW_DIR[side], ...dir?.[side] };
+  });
+}
+
+/* slides: [{ seats:[{ sid, m, x, ri, ci, in, out }], rankIn, rankOut, half, clear, sit, stand, tasks, crewDir }]（m は人。空席は入れない。half＝段ごとの、中央から端の席までの長さ） */
 export function buildSim(slides, o = {}) {
   const { pitch = 78, rowH = 74, speed = 100, gapIn = 1, gapRow = 1.2, stand = .4, hold = 2, order = 'seq', mode = 'people' } = o;
   const maxX = slides.reduce((a, s) => s.seats.reduce((b, q) => Math.max(b, Math.abs(q.x)), a), Math.max(pitch, o.maxX || 0));
@@ -64,14 +76,13 @@ export function buildSim(slides, o = {}) {
     return out.sort((a, b) => a.rank - b.rank || a.ri - b.ri || (a.side < b.side ? -1 : 1));
   };
 
-  /* 椅子を動かす。st＝始める時刻。担当が未定の椅子は、3 脚ごとに「未定」の人が運ぶことにする */
+  /* 椅子を動かす。st＝始める時刻 */
   const carry = (tasks, st, from, to) => {
-    const by = new Map(); let u = 0;
-    for (const q of tasks) { const k = q.m || '?' + (1 + Math.floor(u++ / 3)); by.has(k) ? by.get(k).push(q) : by.set(k, [q]); }
-    const work = { t0: st, t1: st, n: by.size, tasks: [] }, late = {};
-    for (const [key, list] of by) {
+    const all = crewGroups(tasks, slides[to].crewDir), work = { t0: st, t1: st, n: all.length, tasks: [] }, late = {};
+    for (const { key, list, in: dIn, out: dOut } of all) {
       list.sort((a, b) => !a.from - !b.from || Math.abs((a.to || a.from).x) - Math.abs((b.to || b.from).x));
-      const side = q => (q.from || q.to).x <= 0 ? -1 : 1, q0 = list[0]; let x = side(q0) * wing, ri = (q0.from || q0.to).ri, d = 0;
+      /* 袖にある椅子は入る側から出し、片付ける椅子は戻る側の袖へ入れる */
+      const inS = sgn(dIn), outS = sgn(dOut), q0 = list[0]; let x = inS * wing, ri = (q0.from || q0.to).ri, d = 0;
       const pts = [[x, lane(ri)]], add = (px, py, sec) => { const p = sec ? [px, py, sec] : [px, py]; d += stepLen(pts.at(-1), p); pts.push(p); };
       const row = r2 => { /* 椅子の列は通り抜けられないので、段を移るときは列の端を回る */
         if (r2 === ri) return; if (Math.abs(x) < wing) { let e = 0; for (let r = Math.min(ri, r2); r < Math.max(ri, r2); r++) e = Math.max(e, rowEnd(r, from, to)); x = (x <= 0 ? -1 : 1) * e; add(x, lane(ri)); }
@@ -81,10 +92,10 @@ export function buildSim(slides, o = {}) {
       const mine = [];
       for (const q of list) {
         const e = { ...q, who: key }; mine.push(e);
-        if (q.from) { walkTo(q.from); add(x, Y(ri) - HOLD, .4); e.pick = d; back(); } else { if (Math.abs(x) < wing) off(side(q)); add(x, lane(ri), .3); e.pick = d; }
-        if (q.to) { walkTo(q.to); e.place = d; add(x, Y(ri) - HOLD, .4); back(); } else { off(x <= 0 ? -1 : 1); e.place = d; }
+        if (q.from) { walkTo(q.from); add(x, Y(ri) - HOLD, .4); e.pick = d; back(); } else { if (Math.abs(x) < wing) off(inS); add(x, lane(ri), .3); e.pick = d; }
+        if (q.to) { walkTo(q.to); e.place = d; add(x, Y(ri) - HOLD, .4); back(); } else { off(outS); e.place = d; }
       }
-      if (Math.abs(x) < wing) off(x <= 0 ? -1 : 1);
+      if (Math.abs(x) < wing) off(outS);
       const lk = Math.sign(pts[0][0]), at = st + (late[lk] = (late[lk] ?? -1) + 1) * .6; /* 同じ袖からは少しずつ間をあけて出る */
       for (const e of mine) { e.pick = at + e.pick / speed; e.place = at + e.place / speed; work.tasks.push(e); }
       work.t1 = Math.max(work.t1, walk(key, 'crew', pts, at, null, to, undefined, crew));
