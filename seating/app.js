@@ -387,11 +387,11 @@ async function setSame(on) {
   if (!rs.every(x => x.ok)) return toast('変えられなかった曲があります。ネットの接続を確かめてください');
   toast(!on ? '「増減あり」にしました。曲ごとに席の数を変えられます' : ops.length ? `全部の曲を「${pieceName(ref)}」と同じ${chairCount(ref)}席にそろえました。前の並びは「版」に残してあります` : '「増減なし」にしました');
 }
-function sameHTML(label = true) {
+function sameHTML() {
   const on = sameOn(), l = songList(), ref = biggest(l), bad = on && !noMoves(), name = v => v ? '増減なし' : '増減あり';
   /* 作るときに決めるもの。曲ができたあとは、決めた内容だけを見せる（変えるのは、たたんだ中から確かめたうえで） */
   const fixed = l.length > 0;
-  return `<div class="fld same">${label ? '<span>曲ごとの座席の増減</span>' : ''}${fixed ? `<p class="fixd"><b>${name(on)}</b><span class="badge">作成のときに決定</span></p>` : `<div class="segm" role="group" aria-label="曲ごとの座席の増減">${[0, 1].map(v => `<button data-act="same" data-v="${v}" class="${+on === v ? 'on' : ''}" aria-pressed="${+on === v}">${name(v)}</button>`).join('')}</div>`}
+  return `<div class="fld same">${fixed ? `<p class="fixd"><b>${name(on)}</b><span class="badge">作成のときに決定</span></p>` : `<div class="segm" role="group" aria-label="曲ごとの座席の増減">${[0, 1].map(v => `<button data-act="same" data-v="${v}" class="${+on === v ? 'on' : ''}" aria-pressed="${+on === v}">${name(v)}</button>`).join('')}</div>`}
     <p class="hint">${on ? `どの曲も、席がいちばん多い曲と同じ並びにします${ref && chairCount(ref) ? `（今は${chairCount(ref)}席）` : ''}。椅子は動かさないので、席移動はありません。使わない席は空席になります。` : '曲ごとに席の数を決めます。数が変わる所には、席移動の表ができます。'}${fixed ? '' : '<b>曲を作ったあとは基本的に変えられないので、先に決めてください。</b>'}</p>
     ${fixed ? `<details data-open="same" ${ui.open.same ? 'open' : ''}><summary>どうしても変えるとき</summary><p class="hint" style="margin:4px 0 8px">${on ? '曲ごとの席の数を、また別々に決められるようにします。' : '全部の曲の席の並びが変わります。'}</p><button class="btn sm dng" data-act="same" data-v="${on ? 0 : 1}">「${name(!on)}」に変える</button></details>` : ''}
     ${bad ? `<p class="warnt">席の並びがそろっていない曲があります。 <button class="btn sm" data-act="same" data-v="1">そろえ直す</button></p>` : ''}</div>`;
@@ -943,7 +943,7 @@ const slNote = r => {
 /* 行ごとの曲順。今ある曲の続きから数え、休憩・MC は数えない。まだ書いていない行は、最後にあるものだけ、次に入る番号を薄く出す */
 function slNos() {
   let n = songList().length; const l = ui.slRows.map(slInfo), last = l.findLastIndex(x => x.title);
-  return l.map((x, i) => x.brk || (!x.title && i < last) ? { t: '' } : { t: ++n + '.', off: !x.title });
+  return l.map((x, i) => x.brk || (!x.title && i < last) ? { t: '' } : { t: ++n, off: !x.title });
 }
 const SL_EX = ['例：じょんがら節', '例：響'];
 function slRowHTML(r, i) {
@@ -965,16 +965,16 @@ function sameNote() {
 }
 const setBtnText = () => { const n = setRows().filter(x => !x.brk).length; return n ? `${n}曲の座席表を作る` : '座席表を作る'; };
 const patNote = () => { const t = ui.slPat ?? defPat(), n = normPat(t); return n && n !== t.trim() ? `席の並び <b>${n}</b>` : ''; };
-const setFormHTML = () => `<div class="slh" aria-hidden="true"><span>曲順</span><span>曲名</span><span>調弦</span><span>人数</span></div><div id="slGrid">${ui.slRows.map(slRowHTML).join('')}</div>
+const setFormHTML = () => `<section class="sec"><h3>曲名の入力</h3><div class="slh" aria-hidden="true"><span>曲順</span><span>曲名</span><span>調弦</span><span>人数</span></div><div id="slGrid">${ui.slRows.map(slRowHTML).join('')}</div>
   <div class="acts2"><button class="btn" data-act="srMore">＋ 行を増やす</button></div>
-  <p class="hint">調弦と人数は、空のままでもかまいません。「休憩」「MC」と書いた行は、席のない区切りになります。曲順の一覧をコピーして曲名の欄に貼り付けると、まとめて入ります。</p>
-  <label class="fld"><span>人数を入れない曲の席の数</span><input data-fk="slPat" data-input="slPat" value="${esc(ui.slPat ?? defPat())}" placeholder="例：35 または 10-8-8-8" inputmode="text" style="max-width:220px"></label>
+  <p class="hint">調弦と人数は、空のままでもかまいません。「休憩」「MC」と書いた行は、席のない区切りになります。曲順の一覧をコピーして曲名の欄に貼り付けると、まとめて入ります。</p></section>
+  <section class="sec"><h3 id="slPatH">人数を入れない曲の席の数</h3><div class="fld"><input aria-labelledby="slPatH" data-fk="slPat" data-input="slPat" value="${esc(ui.slPat ?? defPat())}" placeholder="例：35 または 10-8-8-8" inputmode="text" style="max-width:220px"></div>
   <p class="hint" id="slPatN" aria-live="polite">${patNote()}</p>
   <p class="hint" style="margin-top:0">「35」のように人数だけか、「10-8-8-8」のように前の段から書きます。あとから曲ごとに直せます。</p>
-  <p id="slSame" aria-live="polite">${sameNote()}</p>`;
+  <p id="slSame" aria-live="polite">${sameNote()}</p></section>`;
 function setupHTML() {
   return `<header class="top"><a class="btn sm" href="./" title="公演の一覧" aria-label="公演の一覧へ">${ic('back')}<span class="hm"> 一覧</span></a><h1 class="ttl">${esc(S().meta.title || '（名前なし）')}</h1>${statusHTML()}</header>
-  <div class="page setup"><div class="panel"><h2>セトリを入力</h2><p style="margin-top:0">入力した曲の数だけ、座席表ができます。</p>${sameHTML()}${setFormHTML()}
+  <div class="page setup"><div class="panel"><h2>セトリを入力</h2><p style="margin-top:0">入力した曲の数だけ、座席表ができます。</p><section class="sec"><h3>曲ごとの座席の増減</h3>${sameHTML()}</section>${setFormHTML()}
     <div class="acts2"><button class="btn pri" data-act="slAdd" id="slGo">${setBtnText()}</button><button class="btn" data-act="slSkip">スキップ</button></div>
     <p class="hint" style="margin:0">スキップしても、あとから「設定」の「セトリ」で入力できます。座席の増減も、曲を作るまでは「設定」で選べます。</p></div></div>`;
 }
@@ -1333,7 +1333,7 @@ function settingsHTML() {
   return `<div class="page">
   <div class="panel"><h2>公演</h2>
     <div class="row2"><label class="fld" style="flex:3"><span>公演名</span><input data-defer data-bindmeta="title" value="${esc(m.title || '')}"></label><label class="fld"><span>日付</span><input type="date" data-bindmeta="date" value="${esc(m.date || '')}"></label></div></div>
-  <div class="panel" id="same"><h2>曲ごとの座席の増減</h2>${sameHTML(false)}</div>
+  <div class="panel" id="same"><h2>曲ごとの座席の増減</h2>${sameHTML()}</div>
   ${setlistHTML()}
   <div class="panel"><h2>席の色とパート名</h2><p class="hint" style="margin-top:0">席の色は次の5つです。パート名は曲ごとに決めます。「座席表」の曲の下にある「パート名」から入れてください。</p>
     <div class="pmeta" style="padding:0">${roles().map(r => `<span class="tag"><i style="background:${r.color}"></i>${r.name}</span>`).join('')}</div></div>
