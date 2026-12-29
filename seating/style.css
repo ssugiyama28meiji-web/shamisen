@@ -428,3 +428,22 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .badge.ro { white-space: nowrap; flex: none; }
 @media screen and (max-width: 400px) { .slr .tin { padding: 6px; } .slr .tin::placeholder { font-size: 13px; } }
 @media screen and (max-width: 380px) { .slr .tin::placeholder { font-size: 12px; } }
+[data-card] { scroll-margin-top: calc(var(--topH, 50px) + 54px); }
+/* 自分の出番・点検 */
+.page.my, .page.ck { max-width: 720px; } .my .hint, .ck .hint { margin: 6px 0 0; }
+.myt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } .panel .myt h2 { margin: 0; font-size: 22px; } .myt small { font-size: 14px; font-weight: 500; margin-left: 4px; }
+.mysum { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 12px 0 0; font-size: 14px; } .mysum b { font-size: 22px; margin: 0 2px 0 6px; font-variant-numeric: tabular-nums; } .mysum .n-fix b { color: var(--danger); } .mysum .zero, .mysum .zero b { color: var(--mute); }
+.myl { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mys { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; } .mys h3 { margin: 0; font-size: 17px; line-height: 1.5; } .mys .tn { margin-left: 8px; font-size: 13.5px; font-weight: 500; color: var(--mute); }
+.mys.off { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; background: none; border-color: transparent; padding: 2px 16px; } .mys.off h3 { font-size: 14px; font-weight: 500; color: var(--mute); } .mys.off .hint { margin: 0; }
+.mys dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; margin: 12px 0 0; } .mys dt { font-size: 13px; font-weight: 700; color: var(--mute); line-height: 24px; } .mys dd { margin: 0; font-size: 16px; } .mys dd small { display: block; font-size: 13.5px; line-height: 1.6; color: var(--mute); } .mys dd .badge { margin-left: 8px; font-size: 12px; background: #fff1b8; color: #4a3a00; }
+.chw { border-color: #8fc2a6; background: #f4faf6; } .chw .lead { margin: 8px 0; } .chw ol { margin: 0; padding-left: 1.6em; line-height: 1.8; } .mfs { display: flex; flex-wrap: wrap; gap: 4px 20px; } .mfs figure { flex: 1 1 260px; min-width: 0; margin: 10px 0 0; } .mfs figcaption { font-size: 13px; font-weight: 600; }
+.mybrk { text-align: center; font-size: 14px; font-weight: 600; color: var(--mute); padding: 4px 0; }
+.mini { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; } .mini .mg { flex: 0 1 auto; min-width: 0; width: 100%; max-width: 470px; text-align: center; } .mini svg { display: block; width: 100%; margin: 0 auto; } .mini .mw { flex: none; font-size: 12px; color: var(--mute); writing-mode: vertical-rl; } .mini .ma { font-size: 12px; font-weight: 600; color: var(--mute); }
+.mini rect { fill: #fff; stroke: #9aa2b1; stroke-width: 3; } .mini .ml0 { stroke: #e79a9a; stroke-width: 3; stroke-dasharray: 12 9; } .mini text { font-size: 28px; font-weight: 700; fill: #fff; } .mini .me rect { fill: var(--navy); stroke: var(--navy); } .mini .add rect { fill: var(--in); stroke: var(--in); } .mini .del rect { fill: var(--out); stroke: var(--out); }
+.nmb { border: none; background: none; padding: 2px 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.ckg { border-top: 1px solid #e3e6ec; margin: 0; padding: 8px 0; } .ck h2 { display: flex; align-items: center; gap: 6px; } .ck h2 + .ckg { border-top: none; } .ckg summary { font-size: 15px; color: var(--ink); } .ckg summary .badge { margin-left: 8px; font-size: 12px; } .ck-fix h2 { color: var(--danger); }
+.ckg ul { list-style: none; margin: 0; padding: 0; } .ckg li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; } .ckg li + li { border-top: 1px solid #f0f2f5; } .ckg .ct { min-width: 0; font-size: 14.5px; line-height: 1.6; } .ckg .ct b { display: block; } .ckg .ct .hint { margin: 0; } .ckg li .btn { flex: none; } .ckg > p { margin: 4px 0 8px; }
+.ckok { font-size: 16px; font-weight: 600; color: var(--in); margin: 0 0 8px; } .tbn { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 12px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+@media screen and (pointer: coarse), screen and (max-width: 860px) { .nmb { min-height: 44px; min-width: 44px; text-align: left; } }
+@media screen and (max-width: 860px) { .mys { padding: 12px; } .mys.off { padding: 0 12px; } }
