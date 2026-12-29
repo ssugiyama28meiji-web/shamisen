@@ -24,7 +24,7 @@ import { buildSim, personAt, segAt, chairAt, crewGroups, CREW_DIR } from './sim.
 import { SHARED } from './config.js';
 import { makePDF } from './pdf.js';
 import { makeVideo } from './video.js';
-import { parseSetlist } from './setlist.js';
+import { parseSetlist, splitSetRows, tuneText } from './setlist.js';
 import { chairPlan, chairTasks, autoCrew, rowsFor } from './chairs.js';
 import { shapeOf, sameShape, chairCount, biggest, fitTo, follow } from './same.js';
 
@@ -280,10 +280,12 @@ function viewPanelHTML() {
 
 /* ---------- 画面の状態 ---------- */
 let store = null;
+/* セトリの入力の行。t＝曲名、u＝調弦、n＝人数、o＝調弦を手で入れる */
+const newSlRow = () => ({ t: '', u: '', n: '', o: false }), newSlRows = () => [newSlRow(), newSlRow()];
 const ui = {
   view: 'home', tab: LS.get('seat.tab', 'board'), side: 'roster', sideMin: false,
   addRows: [{ y: '', n: '', a: '' }, { y: '', n: '', a: '' }],
-  act: null, mv: null, /* act＝選んでいる曲、mv＝席移動の表を選んでいるときの、次の曲の id */ sel: null, pick: null, multi: false, fit: true, search: '', open: {}, slText: '', slNum: {}, pSort: '', draft: '', draftSeat: true, showRes: false, reply: null, replyDraft: '',
+  act: null, mv: null, /* act＝選んでいる曲、mv＝席移動の表を選んでいるときの、次の曲の id */ sel: null, pick: null, multi: false, fit: true, search: '', open: {}, slRows: newSlRows(), pSort: '', draft: '', draftSeat: true, showRes: false, reply: null, replyDraft: '',
   sim: { t: 0, playing: false, speed: 2, order: 'seq', who: '', mode: 'both' },
 };
 const ME = { get name() { return LS.get('seat.name', ''); }, set name(v) { LS.set('seat.name', v); } };
@@ -927,28 +929,40 @@ const bindCount = (n, p) => n.addEventListener('input', () => { const x = +n.val
 const defPat = () => S().meta?.defPat || '8-8';
 const setupOn = () => { try { return sessionStorage.getItem('seat.setup') === store.cid && !pieceList().length; } catch { return false; } };
 const setupEnd = () => { try { sessionStorage.removeItem('seat.setup'); } catch { } };
-/* セトリの行ごとの席の並び。人数は、右の欄 → 行に書いた「35人」→ はじめの席の数 の順に使う */
-function setRows() {
-  const seen = {}, pat = normPat(ui.slPat ?? defPat());
-  return parseSetlist(ui.slText).map(x => { if (x.brk) return x; const k = x.title + '#' + (seen[x.title] = (seen[x.title] || 0) + 1), raw = ui.slNum[k] ?? (x.n ? String(x.n) : ''), own = normPat(raw); return { ...x, k, raw, own: !!own, pat: own || pat }; });
+/* 1 行の中身。曲名に「(C#-G#-C#)」「35人」と書いてあれば、調弦・人数の欄が空のときに使う */
+function slInfo(r) {
+  const x = parseSetlist(r.t, true)[0], raw = r.n.trim() || (x?.n ? String(x.n) : ''), own = x?.brk ? '' : normPat(raw);
+  return { title: x?.title || '', brk: !!x?.brk, tuning: tuneText(r.u) || x?.tuning || '', fromT: !r.u.trim() && !!x?.tuning, bad: !x?.brk && !!raw && !own, own };
 }
-const patText = x => x.pat ? `<b>${x.pat}</b>${x.own ? '' : '<span class="hint">（はじめの席の数）</span>'}` : '';
-function setPrevHTML() {
-  const l = setRows(); if (!l.length) return '';
-  let n = songList().length; const old = new Set(songList().map(p => p.title));
-  return `<p class="hint" style="margin:0 0 6px">人数を入れると、その人数に合う並びにします（入れなくてもかまいません）。</p><ol class="slp">${l.map((x, i) => `<li><span class="no">${x.brk ? '' : ++n + '.'}</span><span class="nm">${esc(x.title)}${x.tuning ? `(${esc(x.tuning)})` : ''}${x.brk ? '<span class="hint">（席は作りません）</span>' : old.has(x.title) ? '<span class="warnt">同じ名前の曲がもうあります</span>' : ''}</span>${x.brk ? '' : `<label class="pn"><input class="tin" inputmode="numeric" data-fk="sln-${i}" data-slnum="${esc(x.k)}" value="${esc(x.raw)}" aria-label="「${esc(x.title)}」の人数">人</label><span class="pr" data-pr="${esc(x.k)}">${patText(x)}</span>`}</li>`).join('')}</ol><p id="slSame" style="margin:8px 0 0">${sameNote()}</p>`;
+/* 曲名の入っている行の、席の並び。人数を入れなかった曲は、はじめの席の数を使う */
+const setRows = () => { const pat = normPat(ui.slPat ?? defPat()); return ui.slRows.map(slInfo).filter(x => x.title).map(x => ({ ...x, pat: x.own || pat })); };
+const slNote = r => {
+  const x = slInfo(r); if (x.brk) return '席のない区切りになります';
+  return [x.bad ? '<span class="warnt">人数は「35」のように数字で入れてください</span>' : '', x.title && songList().some(p => p.title === x.title) ? '<span class="warnt">同じ名前の曲がもうあります</span>' : '', x.fromT ? `調弦 <b>${esc(x.tuning)}</b>` : '', x.own ? `席の並び <b>${x.own}</b>` : ''].filter(Boolean).join('　');
+};
+const SL_EX = ['例：じょんがら節', '例：響'];
+function slRowHTML(r, i) {
+  const u = normTuning(r.u), oth = r.o || (!!u && !TUNINGS.includes(u)), at = (k, f) => `data-defer data-sr="${i}" data-sk="${k}" data-fk="sr-${k}-${i}" aria-label="${f}（${i + 1}行目）"`;
+  return `<div class="slr" role="group" aria-label="${i + 1}行目"><input class="tin" ${at('t', '曲名')} value="${esc(r.t)}" placeholder="${SL_EX[i] || ''}" enterkeyhint="next"><select class="tin" ${at('u', '調弦')}><option value="">—</option>${TUNINGS.map(t => `<option value="${t}" ${!oth && u === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="other" ${oth ? 'selected' : ''}>それ以外</option></select><input class="tin" ${at('n', '人数')} value="${esc(r.n)}" inputmode="numeric" placeholder="—"><button class="ibtn" data-act="srDel" data-v="${i}" title="この行を消す" aria-label="${i + 1}行目を消す" tabindex="-1">${ic('x')}</button>
+    <input class="tin uo" ${at('x', '調弦を手で入れる')} value="${esc(oth ? r.u : '')}" placeholder="例：C-F-C" ${oth ? '' : 'hidden'}><p class="pr">${slNote(r)}</p></div>`;
 }
+function slRowDOM() { const i = ui.slRows.push(newSlRow()) - 1; $('#slGrid')?.insertAdjacentHTML('beforeend', slRowHTML(ui.slRows[i], i)); return i; }
+/* 打っているあいだは、欄はそのままで、下の説明とボタンの字だけを書きかえる */
+function slTouch(i) { const n = $$('#slGrid .slr')[i]; if (n) $('.pr', n).innerHTML = slNote(ui.slRows[i]); $('#slSame').innerHTML = sameNote(); $('#slGo').textContent = setBtnText(); }
 /* 増減なしのとき、全部の曲が何席になるか */
 function sameNote() {
   if (!sameOn()) return ''; const l = [...songList(), ...setRows().filter(x => !x.brk).map(x => ({ rows: makeRows(x.pat) }))], b = biggest(l);
   return b ? `「増減なし」なので、どの曲も <b>${chairCount(b)}席（${pieceStats(b).rowsN.join('-')}）</b>になります。` : '';
 }
-const setBtnText = () => { const n = parseSetlist(ui.slText).filter(x => !x.brk).length; return n ? `${n}曲の座席表を作る` : '座席表を作る'; };
-const setFormHTML = () => `<label class="fld"><span>曲名（1行に1曲）</span><textarea class="slt" data-fk="slText" data-input="slText" placeholder="1.転(C#-G#-C#)&#10;2.新宝島&#10;休憩&#10;3.ドラえもん">${esc(ui.slText)}</textarea></label>
-  <p class="hint" style="margin-top:0">曲順のとおりに書くか、貼り付けてください。頭の番号は付いていてもかまいません。曲名のあとに(C#-G#-C#)と書くと調弦に、「35人」と書くと人数になります。「休憩」「MC」の行は、席のない区切りになります。</p>
-  <label class="fld"><span>はじめの席の数（人数か、前の段から「-」で区切って）</span><input data-fk="slPat" data-input="slPat" value="${esc(ui.slPat ?? defPat())}" placeholder="例：35 または 10-8-8-8" inputmode="text" style="max-width:220px"></label>
-  <p class="hint" style="margin-top:0">人数を入れなかった曲は、この並びで作ります。「35」のように人数だけでもかまいません。あとから曲ごとに直せます。</p>
-  <div id="slPrev" aria-live="polite">${setPrevHTML()}</div>`;
+const setBtnText = () => { const n = setRows().filter(x => !x.brk).length; return n ? `${n}曲の座席表を作る` : '座席表を作る'; };
+const patNote = () => { const t = ui.slPat ?? defPat(), n = normPat(t); return n && n !== t.trim() ? `席の並び <b>${n}</b>` : ''; };
+const setFormHTML = () => `<div class="slh" aria-hidden="true"><span>曲名</span><span>調弦</span><span>人数</span></div><div id="slGrid">${ui.slRows.map(slRowHTML).join('')}</div>
+  <div class="acts2"><button class="btn" data-act="srMore">＋ 行を増やす</button></div>
+  <p class="hint">調弦と人数は、空のままでもかまいません。「休憩」「MC」と書いた行は、席のない区切りになります。曲順の一覧をコピーして曲名の欄に貼り付けると、まとめて入ります。</p>
+  <label class="fld"><span>人数を入れない曲の席の数</span><input data-fk="slPat" data-input="slPat" value="${esc(ui.slPat ?? defPat())}" placeholder="例：35 または 10-8-8-8" inputmode="text" style="max-width:220px"></label>
+  <p class="hint" id="slPatN" aria-live="polite">${patNote()}</p>
+  <p class="hint" style="margin-top:0">「35」のように人数だけか、「10-8-8-8」のように前の段から書きます。あとから曲ごとに直せます。</p>
+  <p id="slSame" aria-live="polite">${sameNote()}</p>`;
 function setupHTML() {
   return `<header class="top"><a class="btn sm" href="./" title="公演の一覧" aria-label="公演の一覧へ">${ic('back')}<span class="hm"> 一覧</span></a><h1 class="ttl">${esc(S().meta.title || '（名前なし）')}</h1>${statusHTML()}</header>
   <div class="page setup"><div class="panel"><h2>セトリを入力</h2><p style="margin-top:0">入力した曲の数だけ、座席表ができます。</p>${sameHTML()}${setFormHTML()}
@@ -968,13 +982,17 @@ function setlistHTML() {
 }
 /* 入力されたセトリから、曲の数だけ座席表を作る（まとめて1回で「戻す」ことができる） */
 async function addSetlist() {
-  const l = setRows(); if (!l.length) { toast('曲名を入れてください'); $('[data-fk="slText"]')?.focus(); return; }
-  const pat = normPat(ui.slPat ?? defPat()), first = !songList().length; if (!/[1-9]/.test(pat)) return toast('はじめの席の数を「8-8」のように入れてください');
+  const stop = (i, k, t) => { toast(t); $(`[data-fk="sr-${k}-${i}"]`)?.focus(); };
+  const noT = ui.slRows.findIndex(r => !slInfo(r).title && (r.u.trim() || r.n.trim())), badN = ui.slRows.findIndex(r => slInfo(r).title && slInfo(r).bad);
+  if (noT >= 0) return stop(noT, 't', `${noT + 1}行目の曲名を入れてください`);
+  if (badN >= 0) return stop(badN, 'n', `${badN + 1}行目の人数を「35」のように数字で入れてください`);
+  const l = setRows(); if (!l.length) return stop(0, 't', '曲名を入れてください');
+  const pat = normPat(ui.slPat ?? defPat()), first = !songList().length; if (!/[1-9]/.test(pat)) return toast('「人数を入れない曲の席の数」を「8-8」のように入れてください');
   const base = pieceList().reduce((a, p) => Math.max(a, p.order ?? 0), 0), n = l.filter(x => !x.brk).length;
   const add = l.map((x, i) => ({ order: base + i + 1, title: x.title, tuning: x.tuning, memo: '', rows: x.brk ? [] : makeRows(x.pat), groups: [], ...(x.brk ? { kind: 'break' } : {}) })), ops = sameOn() ? evenOps(add.filter(v => !isBreak(v))) : [];
   const rs = await commitMany([...add.map(v => ['pieces', rid(10), () => clone(v)]), ...ops, ...(pat !== defPat() ? [['meta', 'main', m => m && { ...m, defPat: pat }]] : [])]);
   if (!rs.every(r => r.ok)) return toast('作れなかった曲があります。ネットの接続を確かめてください');
-  ui.slText = ''; ui.slPat = undefined; ui.slNum = {}; setupEnd();
+  ui.slRows = newSlRows(); ui.slPat = undefined; setupEnd();
   if (first) { ui.tab = 'board'; LS.set('seat.tab', 'board'); ui.act = null; scrollTo(0, 0); }
   if (document.activeElement && app.contains(document.activeElement)) document.activeElement.blur();
   render(); toast(n ? `${n}曲の座席表を作りました` : '追加しました');
@@ -1400,10 +1418,10 @@ async function pieceDialog(p) {
   /* 調弦は決まったものから選ぶ。それ以外のときだけ手で入れる（新しい曲は、前の曲と同じ調弦から始める） */
   const t0 = isNew ? (songs.length ? normTuning(songs[songs.length - 1].tuning) : 'C#-G#-C#') : normTuning(p.tuning);
   const sel0 = !t0 ? 'none' : TUNINGS.includes(t0) ? t0 : 'other';
-  const body = `<label class="fld"><span>曲名</span><input id="pT" value="${esc(p?.title || '')}" placeholder="例：転"></label>
+  const body = `<label class="fld"><span>曲名</span><input id="pT" value="${esc(p?.title || '')}" placeholder="例：じょんがら節"></label>
     <label class="fld"><span>調弦</span><select id="pUs">${TUNINGS.map(t => `<option value="${t}" ${sel0 === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="other" ${sel0 === 'other' ? 'selected' : ''}>それ以外（手で入れる）</option><option value="none" ${sel0 === 'none' ? 'selected' : ''}>なし（書かない）</option></select></label>
     <label class="fld" id="pUo" ${sel0 === 'other' ? '' : 'hidden'}><span>調弦（手で入れる）</span><input id="pU" value="${esc(sel0 === 'other' ? (isNew ? '' : p.tuning) : '')}" placeholder="例：C-F-C"></label>
-    ${!isNew && p.memo ? `<label class="fld"><span>メモ</span><input id="pM" value="${esc(p.memo)}"></label>` : ''}
+    ${!isNew && p.memo ? `<label class="fld"><span>メモ</span><textarea id="pM" class="grow" rows="2">${esc(p.memo)}</textarea></label>` : ''}
     ${isNew ? `<label class="fld"><span>席の並び</span><select id="pFrom"><option value="">段ごとの人数で作る</option>${ps.map(q => `<option value="${q.id}">「${esc(pieceName(q))}」の並びを写す（人は入れない）</option><option value="${q.id}*">「${esc(pieceName(q))}」の並びと人を写す</option>`).join('')}</select></label>
       <div id="pPat"><label class="fld"><span>人数（入れると、下の並びを自動で決めます）</span><input id="pN" inputmode="numeric" placeholder="例：35"></label><label class="fld"><span>段ごとの席の数（前の段から。「-」で区切る）</span><input id="pR" value="${esc(normPat(defPat()))}" placeholder="例：10-8-8-8"></label>
       <label class="chk"><input type="checkbox" id="pS"> 各段の左半分を青、右半分を赤にする</label></div>
@@ -1412,6 +1430,8 @@ async function pieceDialog(p) {
     focus: '#pT', read: () => { const ts = $('#pUs').value; return { title: $('#pT').value.trim(), tuning: ts === 'other' ? $('#pU').value.trim() : ts === 'none' ? '' : ts, memo: $('#pM') ? $('#pM').value.trim() : (p?.memo || ''), from: $('#pFrom')?.value || '', pat: $('#pR')?.value || '', split: $('#pS')?.checked }; },
     init: bg => {
       if (isNew) bindCount($('#pN', bg), $('#pR', bg));
+      const m = $('#pM', bg), grow = () => { m.style.height = 'auto'; m.style.height = m.scrollHeight + m.offsetHeight - m.clientHeight + 'px'; };
+      if (m) { grow(); m.addEventListener('input', grow); new ResizeObserver(([x], o) => { if (!m.isConnected) o.disconnect(); else if (m.dataset.w !== String(x.contentRect.width)) { m.dataset.w = x.contentRect.width; grow(); } }).observe(m); }
       const sel = $('#pFrom', bg); sel?.addEventListener('change', () => $('#pPat', bg).hidden = !!sel.value);
       const ts = $('#pUs', bg); ts.addEventListener('change', () => { $('#pUo', bg).hidden = ts.value !== 'other'; if (ts.value === 'other') $('#pU', bg).focus(); });
     },
@@ -1896,7 +1916,7 @@ function slidesOut(ids, per, mv, ch) {
   const chairs = Math.max(PITCH, ...list.map(x => x.L ? Math.max(0, ...Object.values(x.L.pos).map(q => 2 * Math.abs(q.x) + SEAT_W)) : 2 * planHalf(x.plan)));
   const at = v => v < 0 ? '舞台袖' : `${v + 1}段目`, howOf = P => P.work ? P.moves.map(q => `${at(q.from)}から${at(q.to)}へ<b>${q.n}脚</b>`).join('、') || 'となりへずらすだけです' : '椅子は動かしません';
   /* 見出しの下の文（メモ・椅子の動き）が長い公演では、どの紙も同じだけ下げて、文が切れないようにする */
-  const lines = Math.max(1, ...list.map(x => { const len = (x.L ? (x.p.memo || '') + '　'.repeat(6 * roles().filter(r => partName(x.p, r.id)).length) : howOf(x.plan).replace(/<[^>]+>/g, '')).length; return Math.ceil(len / 66); })), SLIDE_TOP = 100 + 28 * Math.min(lines, 6);
+  const lines = Math.max(1, ...list.map(x => { const t = x.L ? '　'.repeat(6 * roles().filter(r => partName(x.p, r.id)).length) + (x.p.memo || '') : howOf(x.plan).replace(/<[^>]+>/g, ''); return t.split('\n').reduce((a, q) => a + Math.max(1, Math.ceil(q.length / 66)), 0); })), SLIDE_TOP = 100 + 28 * Math.min(lines, 6);
   const sc = Math.min(1.6, (SLIDE_BOTTOM - SLIDE_TOP) / h, (SLIDE_W - 2 * SLIDE_SIDE) / chairs, ...list.filter(x => x.L).map(x => (SLIDE_W - 40) / x.L.w)), y0 = SLIDE_TOP + Math.max(0, (SLIDE_BOTTOM - SLIDE_TOP - h * sc) / 2);
   const total = list.length, day = m.date ? '　' + esc(m.date) : '', foot = i => `<div class="sft"><span>${esc(m.title || '')}${day}</span><span>${i + 1} / ${total}</span></div>`;
   const board = (w, n, inner) => `<div class="sbd" style="left:${SLIDE_W / 2 - w * sc / 2}px;top:${y0}px;width:${w}px;height:${h}px;transform:scale(${sc})">${rowLines(n, w / 2 - (SLIDE_W / 2 - 28) / sc, (SLIDE_W - 56) / sc)}${inner}</div>`;
@@ -2001,6 +2021,8 @@ app.addEventListener('click', async e => {
     case 'cDel': delComment(v); break;
     case 'showRes': ui.showRes = !ui.showRes; render(); break;
     case 'addRows': addRows(); break;
+    case 'srMore': $(`[data-fk="sr-t-${slRowDOM()}"]`)?.focus(); break;
+    case 'srDel': { ui.slRows.splice(+v, 1); while (ui.slRows.length < 2) ui.slRows.push(newSlRow()); if (document.activeElement && app.contains(document.activeElement)) document.activeElement.blur(); render(); break; }
     case 'arMore': { const i = addRowDOM(ui.addRows[ui.addRows.length - 1]?.y || ''); $(`[data-fk="ar-y-${i}"]`)?.focus(); break; }
     case 'arDel': { ui.addRows.splice(+v, 1); if (!ui.addRows.length) ui.addRows.push({ y: '', n: '', a: '' }); if (document.activeElement && app.contains(document.activeElement)) document.activeElement.blur(); render(); break; }
     case 'gsImport': gsImport(); break;
@@ -2039,11 +2061,17 @@ app.addEventListener('input', e => {
     return;
   }
   if (t.id === 'simT') { ui.sim.t = +t.value; simPlay(false); return; }
-  if (t.dataset.slnum != null) { const k = t.dataset.slnum; ui.slNum[k] = t.value; const x = setRows().find(x => x.k === k); $(`[data-pr="${CSS.escape(k)}"]`).innerHTML = patText(x); $('#slSame').innerHTML = sameNote(); return; }
+  if (t.dataset.sr != null) {
+    const i = +t.dataset.sr, r = ui.slRows[i], k = t.dataset.sk; if (!r) return;
+    if (k === 'u') { const x = t.parentNode.querySelector('.uo'); r.o = t.value === 'other'; r.u = r.o ? '' : t.value; x.value = ''; x.hidden = !r.o; if (r.o) x.focus(); }
+    else r[k === 'x' ? 'u' : k] = t.value;
+    if (k === 't' && i === ui.slRows.length - 1 && t.value.trim()) slRowDOM();
+    slTouch(i); return;
+  }
   const k = t.dataset.input; if (!k) return;
   if (k === 'draftSeat') ui.draftSeat = t.checked; else ui[k] = t.value;
   if (k === 'search') render();
-  if (k === 'slText' || k === 'slPat') { $('#slPrev').innerHTML = setPrevHTML(); $('#slGo').textContent = setBtnText(); }
+  if (k === 'slPat') $('#slPatN').innerHTML = patNote(), $('#slSame').innerHTML = sameNote();
 });
 app.addEventListener('change', e => {
   const t = e.target;
@@ -2062,6 +2090,19 @@ app.addEventListener('keydown', e => {
   const i = +t.dataset.ar, k = t.dataset.ak;
   if (i === ui.addRows.length - 1) { if (!ui.addRows[i].n.trim()) { addRows(); return; } addRowDOM(ui.addRows[i].y); }
   $(`[data-fk="ar-${k}-${i + 1}"]`)?.focus();
+});
+/* セトリの行：Enter で下の行の同じ欄へ。曲順の一覧を曲名の欄に貼り付けたら、行に分けて入れる */
+app.addEventListener('keydown', e => {
+  const t = e.target; if (t.dataset?.sr == null || t.tagName !== 'INPUT' || e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault(); const i = +t.dataset.sr; if (i === ui.slRows.length - 1) return;
+  $(`[data-fk="sr-${t.dataset.sk === 'x' ? 't' : t.dataset.sk}-${i + 1}"]`)?.focus();
+});
+app.addEventListener('paste', e => {
+  const t = e.target, text = e.clipboardData?.getData('text/plain') || ''; if (t.dataset?.sk !== 't' || !/[\t\n]/.test(text.trim())) return;
+  e.preventDefault(); const add = splitSetRows(text).map(x => ({ ...newSlRow(), ...x })); if (!add.length) return;
+  const i = +t.dataset.sr, used = r => r.t.trim() || r.u.trim() || r.n.trim();
+  ui.slRows = [...ui.slRows.slice(0, i + 1), ...add, ...ui.slRows.slice(i + 1)].filter(used).concat(newSlRow());
+  t.blur(); render(); toast(`${add.length}行を入れました`);
 });
 app.addEventListener('paste', e => {
   const t = e.target; if (t.id !== 'pasteT' && t.dataset?.ar == null) return;
