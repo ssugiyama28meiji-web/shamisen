@@ -157,10 +157,11 @@ a { color: var(--accent); }
 .key .ch, .cwl .ch { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 18px; font-size: 13px; font-weight: 700; line-height: 1; flex: none; }
 .cwl { display: grid; gap: 8px; } .cwl label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; font-size: 14px; } .cwl select { border: 1px solid var(--field); border-radius: 8px; padding: 7px 9px; background: #fff; width: 100%; }
 /* セトリ */
-.slh, .slr { display: grid; grid-template-columns: minmax(0, 1fr) 124px 72px 30px; gap: 0 6px; align-items: center; }
+.slh, .slr { display: grid; grid-template-columns: 28px minmax(0, 1fr) 124px 72px 30px; gap: 0 6px; align-items: center; }
 .slh { font-size: 12px; font-weight: 600; color: var(--mute); margin-bottom: 4px; } .slr { margin-bottom: 8px; } .slr .tin { padding: 6px 8px; min-height: 36px; min-width: 0; }
 .slr select.tin { appearance: none; padding-right: 18px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%2359616f' stroke-width='1.6'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 6px center; }
-.slr .uo { grid-column: 2 / 4; margin-top: 6px; } .slr .pr { grid-column: 1 / -1; margin: 4px 2px 0; font-size: 13px; line-height: 1.5; color: var(--mute); font-variant-numeric: tabular-nums; } .slr .pr:empty { display: none; } .slr .pr b { color: var(--ink); } .slr .warnt { margin-left: 0; }
+.slr .no { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; } .slr .no.off { font-weight: 400; color: var(--mute); }
+.slr .uo { grid-column: 3 / 5; margin-top: 6px; } .slr .pr { grid-column: 2 / -1; margin: 4px 2px 0; font-size: 13px; line-height: 1.5; color: var(--mute); font-variant-numeric: tabular-nums; } .slr .pr:empty { display: none; } .slr .pr b { color: var(--ink); } .slr .warnt { margin-left: 0; }
 #slSame { margin: 0 0 12px; } #slSame:empty, #slPatN:empty { display: none; } #slPatN { margin: 0 0 4px; } #slPatN b { color: var(--ink); }
 .warnt { color: var(--danger); font-size: 12.5px; font-weight: 700; margin-left: 8px; }
 .sll { list-style: none; margin: 0; padding: 0; } .sll li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto auto; align-items: center; gap: 0 4px; padding: 8px 0; border-top: 1px solid #eceef2; } .sll li.b { background: #f3f4f7; }
@@ -340,7 +341,7 @@ ol.steps li { margin-bottom: 8px; line-height: 1.6; }
   .chk { min-height: 44px; font-size: 16px; }
   #simT { height: 44px; }
   .addgrid { grid-template-columns: 58px minmax(0, 1fr) 72px 44px; }
-  .slh, .slr { grid-template-columns: minmax(0, 1fr) 94px 46px 34px; gap: 0 5px; } .slr .ibtn { position: relative; min-width: 34px; padding: 0; } .slr .ibtn::after { content: ''; position: absolute; inset: 0 -8px 0 -2px; } .slr .tin { min-height: 44px; } .slr select.tin { padding-left: 7px; padding-right: 16px; background-position: right 4px center; }
+  .slh, .slr { grid-template-columns: 24px minmax(0, 1fr) 94px 42px 30px; gap: 0 4px; } .slr .no { font-size: 14px; } .slr .ibtn { position: relative; min-width: 30px; padding: 0; } .slr .ibtn::after { content: ''; position: absolute; inset: 0 -12px 0 -2px; } .slr .tin { min-height: 44px; } .slr select.tin { padding-left: 7px; padding-right: 16px; background-position: right 4px center; }
   .cmt .ref { min-height: 44px; font-size: 13px; }
   .lk { min-height: 44px; } .cwl select { font-size: 16px; min-height: 44px; }
   .cmt .acts { justify-content: flex-start; }
@@ -423,4 +424,5 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .layout.view { display: block; max-width: 1100px; margin: 0 auto; }
 .layout.view .phead { min-height: 50px; box-sizing: border-box; }
 .badge.ro { white-space: nowrap; flex: none; }
-@media screen and (max-width: 400px) { .slr .tin::placeholder { font-size: 13.5px; } }
+@media screen and (max-width: 400px) { .slr .tin { padding: 6px; } .slr .tin::placeholder { font-size: 13px; } }
+@media screen and (max-width: 380px) { .slr .tin::placeholder { font-size: 12px; } }

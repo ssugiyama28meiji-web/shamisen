@@ -940,15 +940,24 @@ const slNote = r => {
   const x = slInfo(r); if (x.brk) return '席のない区切りになります';
   return [x.bad ? '<span class="warnt">人数は「35」のように数字で入れてください</span>' : '', x.title && songList().some(p => p.title === x.title) ? '<span class="warnt">同じ名前の曲がもうあります</span>' : '', x.fromT ? `調弦 <b>${esc(x.tuning)}</b>` : '', x.own ? `席の並び <b>${x.own}</b>` : ''].filter(Boolean).join('　');
 };
+/* 行ごとの曲順。今ある曲の続きから数え、休憩・MC は数えない。まだ書いていない行は、最後にあるものだけ、次に入る番号を薄く出す */
+function slNos() {
+  let n = songList().length; const l = ui.slRows.map(slInfo), last = l.findLastIndex(x => x.title);
+  return l.map((x, i) => x.brk || (!x.title && i < last) ? { t: '' } : { t: ++n + '.', off: !x.title });
+}
 const SL_EX = ['例：じょんがら節', '例：響'];
 function slRowHTML(r, i) {
+  const no = slNos()[i];
   const u = normTuning(r.u), oth = r.o || (!!u && !TUNINGS.includes(u)), at = (k, f) => `data-defer data-sr="${i}" data-sk="${k}" data-fk="sr-${k}-${i}" aria-label="${f}（${i + 1}行目）"`;
-  return `<div class="slr" role="group" aria-label="${i + 1}行目"><input class="tin" ${at('t', '曲名')} value="${esc(r.t)}" placeholder="${SL_EX[i] || ''}" enterkeyhint="next"><select class="tin" ${at('u', '調弦')}><option value="">—</option>${TUNINGS.map(t => `<option value="${t}" ${!oth && u === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="other" ${oth ? 'selected' : ''}>それ以外</option></select><input class="tin" ${at('n', '人数')} value="${esc(r.n)}" inputmode="numeric" placeholder="—"><button class="ibtn" data-act="srDel" data-v="${i}" title="この行を消す" aria-label="${i + 1}行目を消す" tabindex="-1">${ic('x')}</button>
+  return `<div class="slr" role="group" aria-label="${i + 1}行目"><span class="no ${no.off ? 'off' : ''}">${no.t}</span><input class="tin" ${at('t', '曲名')} value="${esc(r.t)}" placeholder="${SL_EX[i] || ''}" enterkeyhint="next"><select class="tin" ${at('u', '調弦')}><option value="">—</option>${TUNINGS.map(t => `<option value="${t}" ${!oth && u === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="other" ${oth ? 'selected' : ''}>それ以外</option></select><input class="tin" ${at('n', '人数')} value="${esc(r.n)}" inputmode="numeric" placeholder="—"><button class="ibtn" data-act="srDel" data-v="${i}" title="この行を消す" aria-label="${i + 1}行目を消す" tabindex="-1">${ic('x')}</button>
     <input class="tin uo" ${at('x', '調弦を手で入れる')} value="${esc(oth ? r.u : '')}" placeholder="例：C-F-C" ${oth ? '' : 'hidden'}><p class="pr">${slNote(r)}</p></div>`;
 }
 function slRowDOM() { const i = ui.slRows.push(newSlRow()) - 1; $('#slGrid')?.insertAdjacentHTML('beforeend', slRowHTML(ui.slRows[i], i)); return i; }
 /* 打っているあいだは、欄はそのままで、下の説明とボタンの字だけを書きかえる */
-function slTouch(i) { const n = $$('#slGrid .slr')[i]; if (n) $('.pr', n).innerHTML = slNote(ui.slRows[i]); $('#slSame').innerHTML = sameNote(); $('#slGo').textContent = setBtnText(); }
+function slTouch(i) {
+  const l = $$('#slGrid .slr'), nos = slNos(); if (l[i]) $('.pr', l[i]).innerHTML = slNote(ui.slRows[i]);
+  l.forEach((e, j) => { const o = $('.no', e); o.textContent = nos[j].t; o.classList.toggle('off', !!nos[j].off); });
+  $('#slSame').innerHTML = sameNote(); $('#slGo').textContent = setBtnText(); }
 /* 増減なしのとき、全部の曲が何席になるか */
 function sameNote() {
   if (!sameOn()) return ''; const l = [...songList(), ...setRows().filter(x => !x.brk).map(x => ({ rows: makeRows(x.pat) }))], b = biggest(l);
@@ -956,7 +965,7 @@ function sameNote() {
 }
 const setBtnText = () => { const n = setRows().filter(x => !x.brk).length; return n ? `${n}曲の座席表を作る` : '座席表を作る'; };
 const patNote = () => { const t = ui.slPat ?? defPat(), n = normPat(t); return n && n !== t.trim() ? `席の並び <b>${n}</b>` : ''; };
-const setFormHTML = () => `<div class="slh" aria-hidden="true"><span>曲名</span><span>調弦</span><span>人数</span></div><div id="slGrid">${ui.slRows.map(slRowHTML).join('')}</div>
+const setFormHTML = () => `<div class="slh" aria-hidden="true"><span>曲順</span><span>曲名</span><span>調弦</span><span>人数</span></div><div id="slGrid">${ui.slRows.map(slRowHTML).join('')}</div>
   <div class="acts2"><button class="btn" data-act="srMore">＋ 行を増やす</button></div>
   <p class="hint">調弦と人数は、空のままでもかまいません。「休憩」「MC」と書いた行は、席のない区切りになります。曲順の一覧をコピーして曲名の欄に貼り付けると、まとめて入ります。</p>
   <label class="fld"><span>人数を入れない曲の席の数</span><input data-fk="slPat" data-input="slPat" value="${esc(ui.slPat ?? defPat())}" placeholder="例：35 または 10-8-8-8" inputmode="text" style="max-width:220px"></label>
@@ -984,8 +993,8 @@ function setlistHTML() {
 async function addSetlist() {
   const stop = (i, k, t) => { toast(t); $(`[data-fk="sr-${k}-${i}"]`)?.focus(); };
   const noT = ui.slRows.findIndex(r => !slInfo(r).title && (r.u.trim() || r.n.trim())), badN = ui.slRows.findIndex(r => slInfo(r).title && slInfo(r).bad);
-  if (noT >= 0) return stop(noT, 't', `${noT + 1}行目の曲名を入れてください`);
-  if (badN >= 0) return stop(badN, 'n', `${badN + 1}行目の人数を「35」のように数字で入れてください`);
+  if (noT >= 0) return stop(noT, 't', '調弦や人数だけの行があります。曲名を入れてください');
+  if (badN >= 0) return stop(badN, 'n', `「${slInfo(ui.slRows[badN]).title}」の人数を「35」のように数字で入れてください`);
   const l = setRows(); if (!l.length) return stop(0, 't', '曲名を入れてください');
   const pat = normPat(ui.slPat ?? defPat()), first = !songList().length; if (!/[1-9]/.test(pat)) return toast('「人数を入れない曲の席の数」を「8-8」のように入れてください');
   const base = pieceList().reduce((a, p) => Math.max(a, p.order ?? 0), 0), n = l.filter(x => !x.brk).length;
