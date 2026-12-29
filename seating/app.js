@@ -378,6 +378,7 @@ function evenOps(add = []) {
 }
 async function setSame(on) {
   if (on === sameOn() && (!on || noMoves())) return;
+  if (on !== sameOn() && songList().length && !await confirmBox('座席の増減を変える', on ? '「増減なし」にすると、全部の曲が、席のいちばん多い曲と同じ並びに変わり、席移動の表がなくなります。今の並びは「版」に残します。' : '「増減あり」にすると、曲ごとに席の数を変えられるようになります。今の並びはそのまま残ります。', '変える', true)) return;
   const l = songList(), ref = biggest(l), ops = on ? evenOps() : [];
   if (ops.length) saveSnap('「増減なし」にする前', true).catch(() => { }); /* 曲ごとの並びに、あとからでも戻せるように */
   const rs = await commitMany([...ops, ['meta', 'main', m => m && { ...m, same: on }]]); ui.mv = null; ui.sel = null; render();
@@ -385,9 +386,12 @@ async function setSame(on) {
   toast(!on ? '「増減あり」にしました。曲ごとに席の数を変えられます' : ops.length ? `全部の曲を「${pieceName(ref)}」と同じ${chairCount(ref)}席にそろえました。前の並びは「版」に残してあります` : '「増減なし」にしました');
 }
 function sameHTML(label = true) {
-  const on = sameOn(), l = songList(), ref = biggest(l), bad = on && !noMoves();
-  return `<div class="fld same">${label ? '<span>曲ごとの座席の増減</span>' : ''}<div class="segm" role="group" aria-label="曲ごとの座席の増減">${[[0, '増減あり'], [1, '増減なし']].map(([v, t]) => `<button data-act="same" data-v="${v}" class="${+on === v ? 'on' : ''}" aria-pressed="${+on === v}">${t}</button>`).join('')}</div>
-    <p class="hint">${on ? `どの曲も、席がいちばん多い曲と同じ並びにします${ref && chairCount(ref) ? `（今は${chairCount(ref)}席）` : ''}。椅子は動かさないので、席移動はありません。使わない席は空席になります。` : '曲ごとに席の数を決めます。数が変わる所には、席移動の表ができます。'}</p>
+  const on = sameOn(), l = songList(), ref = biggest(l), bad = on && !noMoves(), name = v => v ? '増減なし' : '増減あり';
+  /* 作るときに決めるもの。曲ができたあとは、決めた内容だけを見せる（変えるのは、たたんだ中から確かめたうえで） */
+  const fixed = l.length > 0;
+  return `<div class="fld same">${label ? '<span>曲ごとの座席の増減</span>' : ''}${fixed ? `<p class="fixd"><b>${name(on)}</b><span class="badge">作成のときに決定</span></p>` : `<div class="segm" role="group" aria-label="曲ごとの座席の増減">${[0, 1].map(v => `<button data-act="same" data-v="${v}" class="${+on === v ? 'on' : ''}" aria-pressed="${+on === v}">${name(v)}</button>`).join('')}</div>`}
+    <p class="hint">${on ? `どの曲も、席がいちばん多い曲と同じ並びにします${ref && chairCount(ref) ? `（今は${chairCount(ref)}席）` : ''}。椅子は動かさないので、席移動はありません。使わない席は空席になります。` : '曲ごとに席の数を決めます。数が変わる所には、席移動の表ができます。'}${fixed ? '' : '<b>曲を作ったあとは基本的に変えられないので、先に決めてください。</b>'}</p>
+    ${fixed ? `<details data-open="same" ${ui.open.same ? 'open' : ''}><summary>どうしても変えるとき</summary><p class="hint" style="margin:4px 0 8px">${on ? '曲ごとの席の数を、また別々に決められるようにします。' : '全部の曲の席の並びが変わります。'}</p><button class="btn sm dng" data-act="same" data-v="${on ? 0 : 1}">「${name(!on)}」に変える</button></details>` : ''}
     ${bad ? `<p class="warnt">席の並びがそろっていない曲があります。 <button class="btn sm" data-act="same" data-v="1">そろえ直す</button></p>` : ''}</div>`;
 }
 
@@ -949,7 +953,7 @@ function setupHTML() {
   return `<header class="top"><a class="btn sm" href="./" title="公演の一覧" aria-label="公演の一覧へ">${ic('back')}<span class="hm"> 一覧</span></a><h1 class="ttl">${esc(S().meta.title || '（名前なし）')}</h1>${statusHTML()}</header>
   <div class="page setup"><div class="panel"><h2>セトリを入力</h2><p style="margin-top:0">入力した曲の数だけ、座席表ができます。</p>${sameHTML()}${setFormHTML()}
     <div class="acts2"><button class="btn pri" data-act="slAdd" id="slGo">${setBtnText()}</button><button class="btn" data-act="slSkip">スキップ</button></div>
-    <p class="hint" style="margin:0">スキップしても、あとから「設定」の「セトリ」で入力できます。座席の増減も「設定」で変えられます。</p></div></div>`;
+    <p class="hint" style="margin:0">スキップしても、あとから「設定」の「セトリ」で入力できます。座席の増減も、曲を作るまでは「設定」で選べます。</p></div></div>`;
 }
 function setlistHTML() {
   const ps = pieceList(), fix = setFixed();
