@@ -216,7 +216,7 @@ body.tdrag .it.sel rect{fill:var(--red)!important;stroke:var(--red)}
 .keys{margin:0;padding-left:1.2em;font-size:14px}
 .keys li{margin:3px 0}
 kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radius:4px;padding:2px 5px;background:var(--panel)}
-@media(max-width:600px){.lenbad{margin-top:1px;padding:0 5px;font-size:12px;line-height:1.3}:root{--lw:118px}.ls,.lp{font-size:12.5px}#metaTxt,.ib.wide,.pn b{display:none}.part{padding:6px;gap:5px}.part .play{height:34px;border-radius:999px}.part .play svg{width:20px;height:20px}.pb{font-size:12px;height:30px}#tunTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root{--top:220px}}
+@media(max-width:600px){.pi.ex{font-size:0;gap:0}.pi.ex select{letter-spacing:-.05em}.lenbad{margin-top:1px;padding:0 5px;font-size:12px;line-height:1.3}:root{--lw:118px}.ls,.lp{font-size:12.5px}#metaTxt,.ib.wide,.pn b{display:none}.part{padding:6px;gap:5px}.part .play{height:34px;border-radius:999px}.part .play svg{width:20px;height:20px}.pb{font-size:12px;height:30px}#tunTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root{--top:220px}}
 @media(max-width:600px){.ib{width:36px;height:44px}.ib.pt{width:28px}.bar{gap:1px}.bsp{display:none}#title{padding:7px 6px}.pb{padding:0;letter-spacing:-.03em}}
 /* 押した手ごたえと、ときどき開く画面の動き。何度も開く右クリックのメニューと音符の設定は動かさない */
 .ib,.btn,.sm,.pb,.rnd,.chips button,.selbar button,.tkpop button{transition:background-color .15s ease-out,scale .15s ease-out}
@@ -993,9 +993,14 @@ function move(dx,dy,fine){
   edit(()=>shiftItems(list,dx*step,dy));
   scrollToSel(); /* 動かしている間は音を出さない（ドラッグも同じ） */
 }
+/* 次に置く音の長さ（入力）。前に置いた音の長さを引き継ぐ：ドラッグで置いた長さと、置いたあとに変えた長さ。前からある音を直しても変えない */
+let lastPut=null;
+function setIns(d){ins={d,tu:0};const s=$('#insDur');s.querySelectorAll('[data-x]').forEach(o=>o.remove());
+  if(![...s.options].some(o=>+o.value===d)){const o=new Option(DNAME[d]||`${+(d/TQ).toFixed(2)}拍`,d);o.dataset.x='1';s.insertBefore(o,[...s.options].find(x=>+x.value>d)||null);} /* 附点など、欄にない長さは足して見せる */
+  s.value=String(d);s.parentNode.classList.toggle('ex',!!s.querySelector('[data-x]'));} /* ex: 名前が長いので、スマホでは「入力」の見出しを隠して欄を広げる */
 /* タイでつながった音の長さを変えたら、後ろの音とタイを合わせて動かす */
-function tieEdit(it,fn){const ms=chordOf(it)||[it]; /* 和音は3音とも同じように変える */
-  edit(()=>{for(const x of ms){const g=tieGroup(x),k=g.notes.indexOf(x),e0=x.t+x.d;fn(x);if(k>=0){relayTie(g,k);if(x.t+x.d!==e0)mergeTail(g,k);}}});}
+function tieEdit(it,fn){const ms=chordOf(it)||[it];let nd=0; /* 和音は3音とも同じように変える */
+  edit(()=>{for(const x of ms){const g=tieGroup(x),k=g.notes.indexOf(x),e0=x.t+x.d;fn(x);if(x.id===lastPut&&!x.tu)nd=x.d;if(k>=0){relayTie(g,k);if(x.t+x.d!==e0)mergeTail(g,k);}}});if(nd)setIns(nd);}
 function setDur(it,d){if(it.k==='cmt')return;d=Math.round(d);if(d!==it.d&&d>0)tieEdit(it,x=>x.d=d);}
 function setNom(it,v){if(it.k==='cmt')return;if(isTup(it)){toast('連符の長さは変えられません（入れ直す場合は削除して連符の挿入から）');return;}tieEdit(it,x=>{if(isTup(x)){const gr=tupGroup(x);setTupGroup(gr,v,gr[0].t);}else if(x.tu)x.d=tupD(v,x.tu);else x.d=isDot(x.d)&&v>=30&&v<480?v*1.5:isDD(x.d)&&v>=60&&v<480?v*1.75:v;});}
 function toggleDot(it){if(it.tu)return;if(isDot(it.d)||isDD(it.d))setDur(it,nominal(it));else if(it.d>=30&&it.d<480&&BN[it.d])setDur(it,it.d*1.5);}
@@ -1277,7 +1282,7 @@ function openManual(){
 function help(){
   modal('使い方',`<ul class="keys">
   <li>くわしい説明は、メニューの<b>「説明書（PDF）を開く」</b>で見られます。</li>
-  <li>グリッドの空いたマスをタップ／クリックすると、左上の「入力」の長さで音符を置きます。</li>
+  <li>グリッドの空いたマスをタップ／クリックすると、左上の「入力」の長さで音符を置きます。次の音は、前に置いた音と同じ長さになります（ドラッグで置いた長さや、置いたあとに変えた長さも引き継ぎます）。</li>
   <li>置いた音符をタップすると設定が開き、長さ・位置・演奏手法・撥（前撥は赤）・指記号を変えられます。パソコンでは設定が音符の左（入らないときは右）に4分音符1つ分あけて出て、スマホでは画面の左半分に出ます。</li>
   <li><b>パソコン</b>：音符をドラッグすると位置と音程、両端をドラッグすると長さが変わります。空いた所を横にドラッグすると、その長さで置けます。空いた所を左クリックで長押ししてからドラッグ（または<kbd>Shift</kbd>を押しながらドラッグ）すると範囲選択、<kbd>Ctrl</kbd>+クリックで追加選択。</li>
   <li><b>スマホ</b>：音符を長押しすると赤くなり、そのまま指を動かすと上下（音程）・左右（位置）に移動します。音符の左右の端を長押しして動かすと長さが変わります。何もない所を長押ししてから指を動かすと、緑の四角で範囲選択します。</li>
@@ -2412,7 +2417,7 @@ function tapAt(p){
   const hit=hitAt(p);
   if(hit){select(hit.id,true);audition(hit);return;}
   if(selBox||selUnits()>1||(sel&&!freshSel)||(sel&&sheetOpen&&narrow())){select(null);return;} /* 選択中に空いた所を押したら解除 */
-  const d=ins.tu?tupD(ins.d,ins.tu):ins.d,sn=ins.tu?d:isDot(d)?COL:Math.min(d,TQ),t=Math.floor(tk/sn)*sn;
+  const d=ins.tu?tupD(ins.d,ins.tu):ins.d,sn=ins.tu?d:isDot(d)||!BN[d]?COL:Math.min(d,TQ),t=Math.floor(tk/sn)*sn;
   if(row.k==='mark'){newMark(t);return;}
   if(row.k==='dyn'){newDyn(t);return;}
   if(row.k==='sec'){const m=measAt(tk);ask('セクション名を入力（例：前弾き、A）','').then(v=>{if(v==null||!v.trim())return;const it={id:uid(),k:'mark',type:'sec',t:m.t,d:m.beat,text:v.trim().slice(0,20)};edit(()=>{S.items.push(it);setSel([it.id]);sheetOpen=!narrow();});});return;}
@@ -2423,7 +2428,7 @@ function tapAt(p){
   if(row.k==='cmt')it.d=COL;
   if(row.k==='cmt'||row.k==='lyr'){ask(row.k==='lyr'?`歌詞${row.ln+1}を入力`:'コメントを入力','').then(v=>{if(v==null||!v.trim())return;it.text=v.trim().slice(0,200);edit(()=>{S.items.push(it);setSel([it.id]);sheetOpen=!narrow();});});return;}
   edit(()=>{S.items.push(it);setSel([it.id]);sheetOpen=!narrow();});freshSel=true;
-  audition(it);
+  if(it.k==='note')lastPut=it.id;audition(it);
 }
 let drag=null,skipClick=false,tch=null,lastTouch=0,freshSel=false; /* freshSel: いま置いたばかりの音符（続けて置けるように） */
 /* ---------- 範囲選択: 四角（グリッドをShift+ドラッグ／スマホは何もない所を長押ししてドラッグ）・縦列（上の小節番号の帯をドラッグ） ---------- */
@@ -2525,7 +2530,8 @@ function endDrag(){
   if(d.snapS)pushUndo(d.snapS);
   if(d.mode==='move'&&selBox){selBox.a+=d.dt;selBox.b+=d.dt;if(!selBox.col){selBox.r0+=d.dr;selBox.r1+=d.dr;}}
   if(d.mode==='marq'&&!SEL.size)selBox=null;
-  if(d.mode==='create')freshSel=true;
+  if(d.mode==='create'){freshSel=true;if(d.it&&d.it.k==='note'){lastPut=d.it.id;setIns(d.it.d);}}
+  if((d.mode==='resize'||d.mode==='resizeL')&&!d.hit.tu&&[d.hit,...(d.cm||[]).map(c=>c.m)].some(x=>x.id===lastPut))setIns(d.hit.d);
   if(d.tg&&d.tg.notes.length&&d.mode!=='move'){const o=d.orig.get(d.hit.id);if(o&&o.t+o.d!==d.hit.t+d.hit.d)mergeTail(d.tg,d.tg.notes.indexOf(d.hit));}
   if(d.mode!=='move')for(const {m,tg} of d.cm||[])if(tg.notes.length){const o=d.orig.get(m.id);if(o&&o.t+o.d!==m.t+m.d)mergeTail(tg,tg.notes.indexOf(m));}
   if(d.mode!=='marq'){sheetOpen=!narrow()&&selUnits()===1;changed();}else render();
@@ -2742,7 +2748,7 @@ $('#bPrev').onclick=openPreview;
 /* テンポ：数字を入れても、バーを動かしても変えられる（両方をそろえる） */
 document.addEventListener('input',e=>{const id=e.target.id;if(id==='fTempoR')$('#fTempo').value=e.target.value;else if(id==='fTempo'){const v=+e.target.value;if(v>=20&&v<=300)$('#fTempoR').value=v;}});
 $('#insDur').innerHTML=[['30','16分'],['60','8分'],['120','4分'],['240','2分'],['480','全音符']].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
-$('#insDur').onchange=e=>{const[d,tu]=e.target.value.split(':').map(Number);ins={d,tu:tu||0};};
+$('#insDur').onchange=e=>setIns(+e.target.value);
 const menu=$('#menu');
 $('#bMenu').onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;if(!menu.hidden)menu.querySelector('button').focus();};
 document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target))menu.hidden=true;});
@@ -3496,7 +3502,7 @@ document.addEventListener('keydown',e=>{
   if(mod)return;
   if(e.key===' '){e.preventDefault();pb?stopPlay():startPlay();return;}
   const dk={'1':480,'2':240,'3':120,'4':60,'5':30},it=cur();
-  if(!it){if(dk[e.key]){ins={d:dk[e.key],tu:0};$('#insDur').value=String(dk[e.key]);}return;}
+  if(!it){if(dk[e.key])setIns(dk[e.key]);return;}
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();doDelete();}
   else if(e.key.startsWith('Arrow')){e.preventDefault();const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];move(m[0],m[1],e.shiftKey);}
   else if(dk[e.key])setNom(it,dk[e.key]);
