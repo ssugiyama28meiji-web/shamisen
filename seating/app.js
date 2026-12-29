@@ -1914,7 +1914,7 @@ function slidesOut(ids, per, mv, ch) {
     const side = r => { const cnt = {}; for (const q of r.items) if (who(q.key)) cnt[who(q.key)] = (cnt[who(q.key)] || 0) + 1; const e = Object.entries(cnt); return `<div class="srw" style="top:${y0 + (TOP + r.ri * ROW_H + LABEL_H + SEAT_H / 2 - ROW_H / 2) * sc}px;height:${ROW_H * sc}px;width:${wide(r)}px"><div class="srh"><span><b>${r.ri + 1}段目</b> ${r.before}→${r.after}</span>${over(r.diff)}</div>${e.length ? `<div class="scw ${e.length > 4 ? 'many' : ''}">${e.map(([k, n]) => `<span>${esc(nm[k].full)} ${n}</span>`).join('')}</div>` : ''}</div>`; };
     return `<div class="pp slide mvs"><div class="shd"><h2><small>席移動</small>${esc(pieceName(x.prev))} → ${esc(between(x.prev, x.p))}${esc(pieceName(x.p))}</h2>${aud}<span class="snt">${P.before}→${P.after}脚 ${over(P.diff)}</span></div>
       <div class="ssb">${howOf(P)}</div>${board(w, rowsOf(x), `<div class="cline" style="left:${w / 2}px"></div>${P.rows.flatMap(r => r.items.map(q => chair(q, r.ri))).join('')}`)}${P.rows.map(side).join('')}
-      <div class="skey"><span><i class="ch add">＋</i>出す</span><span><i class="ch del">−</i>片付ける</span><span><i class="ch shift">→</i>ずらす</span><span><i class="ch"></i>そのまま</span>${P.work ? `<span>${crewDirText(x.p)}</span>` : ''}</div>${foot(i)}</div>`;
+      <div class="skey"><span><i class="ch add">＋</i>出す</span><span><i class="ch del">−</i>片付ける</span><span><i class="ch shift">→</i>ずらす</span><span><i class="ch"></i>そのまま</span></div>${foot(i)}</div>`;
   };
   let html = list.map((x, i) => (x.L ? song : move)(x, i)).join('');
   const sheet = (t, body) => `<div class="pp sheet"><h2>${t}</h2>${body}</div>`;
