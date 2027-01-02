@@ -4418,9 +4418,9 @@ function fingers(notes, w=FW) {
   let L = []; gs.forEach((g, i) => { const p = g.filter(n => n.f).sort((a, b) => a.f-b.f || a.s-b.s);
     if (p.length > 1 && p.every(n => n.f === p[0].f && !n.fin)) p.splice(1).forEach(n => { n.fin = -1; }); /* 2〜3本の糸の同じツボは、1本の指でまとめて押さえる（指先はいちばん遠い糸） */
     if (p.length > 1) { if (!p.some(n => n.fin)) { p[0].fin = 1; p[1].fin = 3; } p.slice(2).forEach(n => { n.fin = -1; }); return; } /* 和音：低い方を人差し指、高い方を薬指。3つ目は同じ指でまとめて押さえているものとする */
-    const n = p[0]; if (!n || n.fin || ['haji', 'suri', 'koki'].includes(n.tech)) return; const nx = gs.slice(i+1, i+3).map(g => g.find(q => q.s === n.s)).find(Boolean); L.push({ n, x: pos(n.f), h: nx && nx.tech === 'haji' && nx.f && nx.f < n.f && pos(n.f)-pos(nx.f) < 9 }); });
-  const own = (e, f) => { const n = e.n, M = f === 1 ? e.x-io(e.x) : e.x-ro(e.x, n.s); let c = 0;
-    if (f === 3 && M < -0.5) c += 2+(-0.5-M); if (f === 1) { if (n.s === 0) c += n.f > 3 ? w.i1*2 : 0; if (e.h) c += 3; if (n.f >= 5 && n.f < 9) c += w.f5; if (n.f >= 20) c += w.hi; } else { if (n.f < 4) c += 1; if (n.s > 0 && n.f >= 9 && n.f < 20) c += w.hi; } return { c, M }; };
+    const n = p[0]; if (!n || n.fin || ['haji', 'suri', 'koki'].includes(n.tech)) return; const nx = gs.slice(i+1, i+3).map(g => g.find(q => q.s === n.s)).find(Boolean); L.push({ n, x: pos(n.f), again: !!nx && nx.tech === 'haji' && nx.f === n.f, h: nx && nx.tech === 'haji' && nx.f && nx.f < n.f && pos(n.f)-pos(nx.f) < 9 }); });
+  const own = (e, f) => { const n = e.n, M = f === 1 ? e.x-io(e.x) : e.x-ro(e.x, n.s); let c = e.again && f === 3 ? 50 : 0;
+    if (f === 3 && M < -0.5) c += 2+(-0.5-M); if (f === 1) { if (n.s === 0) c += n.f > 3 ? w.i1*2 : 0; if (e.h) c += 3; /* 次が同じツボのハジキ（again）なら、人差し指で押さえたまま薬指ではじく */ if (n.f >= 5 && n.f < 9) c += w.f5; if (n.f >= 20) c += w.hi; } else { if (n.f < 4) c += 1; if (n.s > 0 && n.f >= 9 && n.f < 20) c += w.hi; } return { c, M }; };
   const C = []; L.forEach((e, i) => { const o = [own(e, 1), own(e, 3)]; C.push(o.map((q, k) => { let best = { c: q.c, M: q.M, p: -1 }; if (i) { const d = e.n.on-L[i-1].n.on; if (d < 2) { best = { c: 1e9 }; C[i-1].forEach((a, j) => { const m = Math.abs(a.M-q.M), same = L[i-1].n.s === e.n.s && L[i-1].n.f === e.n.f, c = a.c+q.c+(m > 1.25 ? w.st+w.mv*m*clamp(0.3/d, 0.3, 1.5) : 0)+(same && j !== k ? w.sw*2 : 0); if (c < best.c) best = { c, M: m > 1.25 ? q.M : a.M, p: j }; }); } else { const j = +(C[i-1][1].c < C[i-1][0].c); best = { c: C[i-1][j].c+q.c, M: q.M, p: j }; } } return best; })); });
   let k = L.length ? +(C[L.length-1][1].c < C[L.length-1][0].c) : 0; for (let i = L.length-1; i >= 0; i--) { L[i].n.fin = k ? 3 : 1; k = Math.max(0, C[i][k].p); } top(gs); return notes;
 }
@@ -4432,6 +4432,7 @@ function top(gs) {
   const held = r => { for (let i = r.n.length-1; i >= 0; i--) { const n = r.n[i]; if (n.tech === 'haji') return 1; if (n.fin) return n.fin; } return 0; };
   R.forEach((r, i) => { const a = R[i-1], c = R[i+1], n0 = r.n[0]; if (!a || a.ch || r.ch || a.s !== r.s || a.f >= r.f || ['haji', 'suri', 'koki'].includes(n0.tech)) return;
     if (n0.tech !== 'uchi' && c && !c.ch && c.s === r.s && c.f > r.f) return; if (held(a) !== 1 || n0.fin !== 1 || n0.own || n0.on-a.n[a.n.length-1].on > 1.5) return;
+    if (r.n.some(n => n.tech === 'haji')) return; /* 同じツボをハジキで続けるときは、薬指ではじくので、人差し指で押さえておく */
     const x = pos(r.f), d = x-pos(a.f); if (d > REACH) return; const M = pos(a.f)-io(pos(a.f)), f = Math.abs(M+mo(x)-x) < Math.abs(M+ro(x, r.s)-x) ? 2 : 3;
     for (const n of r.n) if (n.fin === 1 && !n.own) n.fin = f; });
 }
@@ -4442,6 +4443,8 @@ function build(song, bpm, yu) {
   const spt = 60/bpm/120, K = clamp(Math.sqrt(108/bpm), 1, 1.6), N = song.notes.map((n, i) => ({ ...n, i, on: n.on ?? n.t*spt, end: n.end ?? (n.t+n.d)*spt })).sort((a, b) => a.on-b.on || a.s-b.s);
   const gs = []; for (const n of N) { const g = gs[gs.length-1]; if (g && Math.abs(g.t-n.on) < 1e-6) g.n.push(n); else gs.push({ t: n.on, n: [n] }); }
   const hpAt = t => { for (const h of song.hp) { const a = h.t*spt, b = h.e*spt; if (t >= a-1e-6 && t < b) { const k = (t-a)/(b-a); return h.type === 'cresc' ? k : 1-k; } } return null; }, kgAt = t => song.kg.some(k => t >= k.t*spt-1e-6 && t < k.e*spt-1e-6);
+  /* 休符（どの糸も鳴らさない間）。REST 秒以上なら、左手の指を糸から離す。最後の音のあとも同じ */
+  const R = []; { let end = -1; gs.forEach((g, i) => { end = Math.max(end, ...g.n.map(n => n.end)); const b = gs[i+1] ? gs[i+1].t : 1e9; if (b-end >= REST) R.push({ a: end, b }); }); }
   /* --- 左手 --- */
   const P = { 1: [], 3: [] }, Q = [], A = []; let cur = { 1: null, 3: null }, M = null;
   const rel = (f, t) => { const e = cur[f]; if (e) { e.off = Math.max(e.on+0.02, Math.min(e.off, t)); cur[f] = null; } };
@@ -4467,19 +4470,26 @@ function build(song, bpm, yu) {
     }
     /* 高いツボへ行ったあと開放弦になり、次に押さえるのが低いツボ（または、もう押さえない）なら、開放弦が鳴り始めるときに、手を基本の位置（3・4 のあたり）へ戻す */
     if (M > BASE+12 && g.n.every(n => !n.f && n.tech !== 'haji')) { const q = gs.slice(i+1).find(h => h.n.some(n => n.f)), d = q ? q.t-t : 2; if (d >= 0.3 && (!q || pos(Math.min(...q.n.filter(n => n.f).map(n => n.f))) < pos(5)+0.1)) { M = BASE; A.push({ t, M, back: Math.min(0.32, d*0.5) }); for (const f of [1, 3]) rel(f, t-0.02); } }
-    const nx = gs[i+1]; for (const f of [1, 3]) { const e = cur[f]; if (e && nx && nx.t-Math.max(...g.n.map(n => n.end)) > 0.3) rel(f, Math.max(...g.n.map(n => n.end))); }
+    const nx = gs[i+1], rs = nx && R.find(r => r.a >= t && Math.abs(r.b-nx.t) < 1e-6); if (rs) for (const f of [1, 3]) rel(f, rs.a);
   });
   /* 次も同じ指で同じ糸を押さえるなら、指を糸から離さずに次のツボへすべらせる（stay）。離すのは、間に開放弦や今より低いツボを鳴らすとき、その指ではじくとき、次がウチのときだけ */
-  for (const f of [1, 3]) P[f].forEach((e, i) => { const p = P[f][i-1]; e.stay = !!(p && p.s === e.s && p.mid === e.mid && !e.hit && !e.slide && !N.some(n => n.s === e.s && n.on > p.on+1e-6 && n.on < e.on-1e-6 && (!n.f || pos(n.f) < p.x-0.3)) && !Q.some(q => q.fg === f && q.t > p.on+1e-6 && q.t < e.on+1e-6)); });
+  for (const f of [1, 3]) P[f].forEach((e, i) => { const p = P[f][i-1]; e.stay = !!(p && p.s === e.s && p.mid === e.mid && !e.hit && !e.slide && !R.some(r => r.a >= p.on-1e-6 && r.b <= e.on+1e-6) && !N.some(n => n.s === e.s && n.on > p.on+1e-6 && n.on < e.on-1e-6 && (!n.f || pos(n.f) < p.x-0.3)) && !Q.some(q => q.fg === f && q.t > p.on+1e-6 && q.t < e.on+1e-6)); });
   for (const f of [1, 3]) P[f].forEach((e, i) => { const nx = P[f][i+1]; e.in = e.on-0.018; if (e.off > 1e8) e.off = N[N.length-1].end+0.6; if (nx && nx.stay) e.off = nx.on; else if (nx && !nx.slide) e.off = Math.min(e.off, Math.max(e.on+(e.slide ? 0.052 : 0.35*(nx.on-e.on)), nx.on-0.018-0.1*K)); });
+  for (const f of [1, 3]) P[f].forEach(e => { const r = R.find(r => r.a > e.on+1e-6); if (r) e.off = Math.min(e.off, r.a); });
   for (const f of [1, 3]) P[f].forEach((e, i) => { const p = P[f][i-1]; e.r = Math.max(0.03, Math.min(MV.press*K, p ? e.in-p.off : 9)); });
-  A.forEach((a, i) => { const p = A[i-1], q = gs.filter(g => g.t < a.t-1e-6).pop(), g = q ? a.t-q.t : 1; if (a.slide) { a.s = a.t-0.05; a.e = a.t+0.035; } else if (a.back) { a.s = Math.max(p ? p.e : -9, a.t-0.03); a.e = a.t+a.back; } else { a.e = a.t-Math.min(MV.shift[1]*K, g*0.2); a.s = Math.max(p ? p.e : -9, a.t-Math.min(MV.shift[0]*K, g*0.62)); } });
+  /* 次に押さえる所へ手を動かすとき、その前が開放弦（や休符）なら、開放弦が鳴っている間に先に移っておく。op0=動き始めてよい時刻（前のツボの音が終わり、開放弦を鳴らした直後）。
+     開放弦になって基本の位置へ戻すのと重なるときは、戻さずに次の所へ直接行く */
+  for (let i = A.length-2; i >= 0; i--) if (Math.abs(A[i].t-A[i+1].t) < 1e-6 || (A[i].back && !A[i+1].slide && !gs.some(g => g.t > A[i].t-1e-6 && g.t < A[i+1].t-1e-6 && g.n.some(n => n.f)))) A.splice(i, 1);
+  A.forEach(a => { if (a.slide || a.back) return; let j = gs.findIndex(g => Math.abs(g.t-a.t) < 1e-6)-1, fr = -1; while (j >= 0 && !gs[j].n.some(n => n.f)) { fr = gs[j].t+(gs[j].n.some(n => n.tech === 'haji') ? 0.07 : 0.01); j--; } const end = Math.max(-9, ...N.filter(n => n.f && n.on < a.t-1e-6 && n.on > a.t-8).map(n => Math.min(n.end, a.t))); if (fr < 0 && a.t-end > REST) fr = end; if (fr >= 0) a.op0 = Math.max(fr, end); });
+  A.forEach((a, i) => { const p = A[i-1], q = gs.filter(g => g.t < a.t-1e-6).pop(), g = q ? a.t-q.t : 1; if (a.slide) { a.s = a.t-0.05; a.e = a.t+0.035; } else if (a.back) { a.s = Math.max(p ? p.e : -9, a.t); a.e = a.t+a.back; } else { a.e = a.t-Math.min(MV.shift[1]*K, g*0.2); a.s = Math.max(p ? p.e : -9, a.t-Math.min(MV.shift[0]*K, g*0.62)); if (a.op0 != null) { const s = Math.max(p ? p.e : -9, a.op0), v = a.t-s; if (s < a.s && v > 0) { a.s = s; a.e = s+Math.min(v*0.75, clamp(0.14+0.012*Math.abs(a.M-(p ? p.M : a.M)), 0, 0.45)); } } } });
   Q.forEach((q, i) => { const p = Q.slice(0, i).reverse().find(x => x.fg === q.fg), n = Q.slice(i+1).find(x => x.fg === q.fg); q.kin = clamp((p ? q.t-p.t : 1)/0.26, 0.3, 1); q.kout = clamp(Math.min((n ? n.t-q.t : 1)/0.26, ((P[q.fg].find(e => e.on > q.t+1e-6) || { on: 1e9 }).on-0.02-q.t)/0.21), 0.3, 1); });
   /* すべらせる時間は手の移動とそろえる。da・db は、手の自然な指の位置から見たツボのずれ（すべる前・後） */
-  for (const f of [1, 3]) P[f].forEach((e, i) => { if (!e.stay) return; const p = P[f][i-1], q = gs.filter(g => g.t < e.on-1e-6).pop(), g = e.on-q.t; e.we = e.on-Math.min(MV.shift[1]*K, g*0.2); e.ws = e.on-Math.min(MV.shift[0]*K, g*0.62); e.da = p.x-nat(e.mid ? 2 : f, handM(A, p.on+(p.slide ? 0.035 : 0))); e.db = e.x-nat(e.mid ? 2 : f, handM(A, e.on)); });
+  for (const f of [1, 3]) P[f].forEach((e, i) => { if (!e.stay) return; const p = P[f][i-1], q = gs.filter(g => g.t < e.on-1e-6).pop(), g = e.on-q.t; const ha = A.find(a => Math.abs(a.t-e.on) < 1e-6 && a.op0 != null); e.we = ha ? ha.e : e.on-Math.min(MV.shift[1]*K, g*0.2); e.ws = ha ? ha.s : e.on-Math.min(MV.shift[0]*K, g*0.62); e.da = p.x-nat(e.mid ? 2 : f, handM(A, p.on+(p.slide ? 0.035 : 0))); e.db = e.x-nat(e.mid ? 2 : f, handM(A, e.on)); });
   /* 手が離れていくときは、指も一緒に離す（前のツボに残したままだと、指だけが長く伸びてしまう）。lo・hi は、力を抜いた所から指先がずれてよい幅。和音で広げて押さえるときだけは、その広さまで */
   for (const f of [1, 3]) P[f].forEach((e, i) => { const g = e.mid ? 2 : f, nx = P[f][i+1], d = e.x-nat(g, A[Math.max(0, last(A, e.on+0.005, 's'))].M); e.lo = Math.min(-GIVE, d); e.hi = Math.max(GIVE, d); if (nx && (nx.stay || nx.slide)) return;
     const a = A.find(a => a.t > e.on+1e-6 && a.s < e.off && Math.abs(e.x-nat(g, a.M)) > 1.6); if (a) e.off = Math.max(e.on+0.02, Math.min(e.off, a.s-0.01)); });
+  /* 指の力を抜いて棹から浮かせる（op）のは、開放弦が続いて、しばらく何も押さえないときだけ。ツボとツボの間に入る短い開放弦のたびに浮かせると、遊んでいる指がピクピク動いて見える */
+  gs.forEach((g, i) => { const nx = gs.slice(i+1).find(h => h.n.some(n => n.f)); g.op = +(g.n.every(n => !n.f) && (!nx || nx.t-g.t > 0.5) && ![1, 3].some(f => P[f].some(e => e.on <= g.t+0.01 && e.off > g.t+0.05))); });
   const gz = gaze(A, song.total*spt), { Y, YR } = yuriPlan(gs, spt);
   /* --- 撥。ハジキ・ウチ・スリは左手だけで鳴らすので撥は当てない --- */
   const B = []; for (const g of gs) {
@@ -4491,7 +4501,7 @@ function build(song, bpm, yu) {
   B.forEach((b, i) => { const n = B[i+1], g = n ? n.t-b.t : 2; b.g = g; b.rest = rest(b); b.floor = b.kg ? 0.45 : 0;
     const am = (c, g) => (c.kg ? MV.amp.kg : lerp(MV.amp.mae, MV.amp.ushiro, c.red ? 0 : c.f))*clamp(g/0.26, 0.3, 1);
     b.amp = n ? Math.max(am(n, g), b.up ? 0.22 : 0) : 0.3; if (n && n.osh) b.amp = 0; });
-  return { spt, K, bpm, N, gs, P, Q, A, B, gz, Y, YR, yuri: !!yu, total: song.total*spt };
+  return { spt, K, bpm, N, R, gs, P, Q, A, B, gz, Y, YR, yuri: !!yu, total: song.total*spt };
 }
 
 /* 時刻 t 以前の最後の要素の番号 */
@@ -4510,12 +4520,12 @@ const yuriIn = (T, a, b) => { const r = T.YR[last(T.YR, b-1e-4, 'on')]; return !
 function yuri(T, t) { if (!T.yuri || !T.Y.length) return { y: 0, cm: 0 }; const i = last(T.Y, t), a = T.Y[i] || { t: -9, y: 0, cm: 0 }, b = T.Y[i+1]; if (!b) return a; const d = Math.min(b.t-a.t, Y16*T.spt)/2, k = ss((t-(b.t-d))/d); return { y: lerp(a.y, b.y, k), cm: lerp(a.cm, b.cm, k) }; }
 
 /* ---------- 左手の指先と手の位置 ---------- */
-const JN = [-1.3, 0.05, 0.12], GIVE = 1.9, BASE = pos(3)-0.5; /* BASE=人差し指が 3 のツボに来る、左手の基本の位置 */
+const REST = 0.2, JN = [-1.3, 0.05, 0.12], GIVE = 1.9, BASE = pos(3)-0.5; /* BASE=人差し指が 3 のツボに来る、左手の基本の位置 */
 function handM(A, t) { const i = last(A, t, 's'); let M = A.length ? A[Math.max(0, i)].M : 12; if (i > 0 && t < A[i].e) M = lerp(A[i-1].M, A[i].M, ss((t-A[i].s)/(A[i].e-A[i].s))); return M; }
 const nat = (f, M) => M+(f === 1 ? lerp(0.5, 3.0, hiK(M)) : f === 2 ? lerp(3.9, 5.3, hiK(M)) : lerp(6.6, 6.9, hiK(M))); /* 手が M にあるとき、力を抜いた指が来る所 */
 function hand(T, t) {
-  const M = handM(T.A, t), k = hiK(M), gi = last(T.gs, t+0.05), op = j => j < 0 || T.gs[j].n.every(n => !n.f) ? 1 : 0, o = gi < 0 ? 0.6 : lerp(op(gi-1), op(gi), ss((t+0.05-T.gs[gi].t)/0.1))*0.8;
-  const hov = { 1: [M+lerp(0.5, 3.0, k), 0.2-0.5*o, 0.95+0.9*o], 2: [M+lerp(3.9, 5.3, k), -0.5-0.6*o, 1.9+0.8*o], 3: [M+lerp(6.6, 6.9, k), 0.1-0.7*o, 1.7+0.9*o], 4: [M+lerp(7.3, 7.0, k), 3.6, 0.2] };
+  const M = handM(T.A, t), k = hiK(M), gi = last(T.gs, t+0.05), op = j => j < 0 ? 1 : T.gs[j].op, rs = T.R[last(T.R, t, 'a')], o = Math.max(gi < 0 ? 0.6 : lerp(op(gi-1), op(gi), ss((t+0.05-T.gs[gi].t)/0.18))*0.8, rs && t > rs.a && rs.b-rs.a > 0.4 ? 0.8*ss((t-rs.a)/0.18)*ss((rs.b-0.1-t)/0.18) : 0); /* 休符では指の力を抜く */
+  const hov = { 1: [M+lerp(0.5, 3.0, k), 0.2-0.5*o, 0.95+0.9*o], 2: [M+lerp(3.9, 5.3, k), -0.5-0.6*o, 1.9+0.8*o], 3: [M+lerp(6.6, 6.9, k), 0.1-0.7*o, 1.7+0.9*o], 4: [M+lerp(7.3, 7.0, k), 2.5, 1.7] };
   const st = { 1: 0, 2: 0, 3: 0 }, tip = { 2: hov[2], 4: hov[4] }, at = (s, x) => [x-0.25, sv(s, x), 0.16], on = (e, f) => { const c = nat(e.mid ? 2 : f, M), x = clamp(e.x, c+e.lo, c+e.hi), q = at(e.s, x); q[2] += Math.min(1.1, Math.abs(e.x-x)*0.5); return q; } /* 押さえる所。手がまだ（もう）遠いときは、手の届く所で少し浮かせて、手と一緒に運ぶ */, pl = {}; let join = 0;
   for (const f of [1, 3]) {
     const E = T.P[f], j = last(E, t+MV.press*T.K+0.02, 'on'), e = E[j], p = E[j-1]; let q = hov[f], w = 0, sl = false, w1 = 0, c2 = e && e.mid ? 1 : 0; /* c2=中指で押さえる度合い（薬指の列だけ） */ /* w1=一の糸を押さえている度合い */
@@ -4575,11 +4585,16 @@ function bachi(T, t) {
   const kw = !b ? +!!(n && n.kg) : !n ? +b.kg : b.kg === n.kg ? +b.kg : lerp(+b.kg, +n.kg, ss((t-b.t-Math.min(0.12, b.g*0.3))/Math.max(0.05, Math.min(0.45, b.g*0.6))));
   return { a, u, v, w: G.skin+w+3.2*kw*(1-kw), hit, kg: kw > 0.5, kw, t0: b ? t-b.t : 9 };
 }
+const WREF = 0.35; /* 撥が糸と平行になるときの撥先の位置（三の糸から、床の側へ） */
 /* 撥の向きと右手首。振り上げは手首を軸に回す（動画：手首は 3cm ほど動き、撥先は皮から 10cm ほど上がる） */
 function bachiPose(b) {
   /* 駒がけでは柄が糸とほぼ平行になるまで寝かせ、親指の側の角を少し下げる */
-  const tl = lerp(TILT, KGP.tilt, b.kw || 0), rl = KGP.roll*(b.kw || 0), c = Math.cos(tl), s = Math.sin(tl), X0 = [c, 0, s], Y1 = [0, 1, 0], Z1 = [-s, 0, c], Y0 = add(mul(Y1, Math.cos(rl)), mul(Z1, Math.sin(rl))), Z0 = sub(mul(Z1, Math.cos(rl)), mul(Y1, Math.sin(rl))), a = b.a, yw = 0.2*a, pt = 0.85*a, R = p => rotZ(rotY(p, pt), yw);
-  const C0 = [b.u, b.v, b.w], w0 = add(C0, comb([X0, Y0, Z0], BW)), w1 = add(w0, [2.5*a, -1.5*a, 1.5*a]), B = [R(X0), R(Y0), R(Z0)];
+  const tl = lerp(TILT, KGP.tilt, b.kw || 0), rl = KGP.roll*(b.kw || 0), c = Math.cos(tl), s = Math.sin(tl), XP = [c, 0, s], Y1 = [0, 1, 0], Z1 = [-s, 0, c], YP = add(mul(Y1, Math.cos(rl)), mul(Z1, Math.sin(rl))), ZP = sub(mul(Z1, Math.cos(rl)), mul(Y1, Math.sin(rl))), a = b.a, yw = 0.2*a, pt = 0.85*a, R = p => rotZ(rotY(p, pt), yw);
+  /* 糸の打ち分け：手首は三の糸を弾く所に留め、手首から先だけを回して撥先を糸へ向ける（腕ごとずらさない）。三の糸では撥と糸がほぼ平行、二・一の糸では撥先だけが一の糸の側へ入り、小指の側は三の糸の外に残る。
+     前撥・後撥で場所が変わっても、この角度は変えない（そのぶん手首が小指側・親指側へ倒れる） */
+  /* WO=回す軸（ふだんは手首。駒がけでは、駒に立てた小指のつけ根） */
+  const WO = comb([XP, YP, ZP], mix(BW, RG.m[4], b.kw || 0)), L0 = Math.hypot(WO[0], WO[1]), al = Math.atan2(-WO[1], -WO[0]), ps = Math.PI-Math.asin(clamp((b.v-sv(2, b.u)-WREF-WO[1])/L0, -0.9, 0.9))-al, X0 = rotZ(XP, ps), Y0 = rotZ(YP, ps), Z0 = rotZ(ZP, ps);
+  const C0 = sub([b.u+WO[0], sv(2, b.u)+WREF+WO[1], b.w+WO[2]], rotZ(WO, ps)), w0 = add(C0, comb([X0, Y0, Z0], BW)), w1 = add(w0, [2.5*a, -1.5*a, 1.5*a]), B = [R(X0), R(Y0), R(Z0)];
   return { o: add(w1, R(sub(C0, w0))), B, wrist: w1 };
 }
 
@@ -4600,15 +4615,25 @@ const LN = { 1: [4.4, 2.6, 2.0], 2: [4.9, 3.0, 2.1], 3: [4.6, 2.8, 2.1], 4: [3.3
 /* 手の形（手首が原点。r=人差し指の側、f=指のほう、d=手の甲のほう） */
 const MC = { 1: [2.45, 9.0, 0.2], 2: [0.45, 9.3, 0.45], 3: [-1.5, 8.8, 0.25], 4: [-3.25, 7.8, -0.25], 0: [2.0, 2.2, -0.9] };
 
+/* 棹の太さ：[上駒からの位置, 横幅の半分, 裏への深さ]。断面は表が平らで裏が丸い。inNeck=棹（m cm だけ太らせたもの）の中にあるか */
+const NK = [[-0.95, 2.05, 3.0], [-0.2, 2.55, 3.45], [0.6, 2.82, 3.65], [1.4, 2.88, 3.65], [2.0, 2.74, 3.5], [2.45, 2.4, 3.2], [2.62, 2.1, 2.95], [2.66, 1.54, 2.5], [2.7, 1.54, 2.5], [5.6, 1.54, 2.5], [8, 1.53, 2.5], [30, 1.58, 2.6], [52, 1.66, 2.8], [58.5, 1.72, 3.2], [60.8, 1.78, 4.6], [62.4, 1.82, 6.4]];
+const neck = u => { const e = NK.length-1, x = clamp(u, NK[0][0], NK[e][0]); let i = 0; while (i < e-1 && NK[i+1][0] < x) i++; const k = (x-NK[i][0])/(NK[i+1][0]-NK[i][0]); return [lerp(NK[i][1], NK[i+1][1], k), lerp(NK[i][2], NK[i+1][2], k)]; };
+const inNeck = (q, m=0) => { if (q[2] >= m) return false; const [h, d] = neck(q[0]); return Math.abs(q[1]/(h+m))**2.78+(Math.min(0, q[2])/(d+m))**2 < 1; };
+/* 点 q が棹の中なら、向き n へ、表面から m cm の所まで押し出す */
+const offNeck = (q, n, m) => { if (!inNeck(q, m)) return q; let lo = 0, hi = 9; for (let i = 0; i < 14; i++) { const c = (lo+hi)/2; if (inNeck(add(q, mul(n, c)), m)) lo = c; else hi = c; } return add(q, mul(n, hi)); };
+/* 左手の構え。親指と人差し指の間に棹をはさみ、人差し指のつけ根・親指・その間の股が棹に触れる（持ち主の写真）。数字は、棹にめり込まず、指が届き、すき間が最小になるように計算で求めた。[棹の先のほう, 胴の近く]：p=人差し指のつけ根（v,w）、f=手首から指への向き、pk=人差し指から小指への向き、th=親指の先（手の位置 M からの u と、v,w）、tp=親指の背の向き */
+const LH = [{ p: [3.27, -0.51], f: [-0.58, -0.41, 0.7], pk: [2.58, 3.85, 2.49], th: [-0.1, -3.31, -2.4], tp: [-0.02, -1.38, 0.14] }, { p: [3.04, -1], f: [0.14, -0.05, 0.99], pk: [3.14, 4.34, -2.31], th: [2.21, -4.42, -1.28], tp: [1.22, -0.45, 1.34] }];
 /* 左手全体（楽器の座標） */
 function left(T, t) {
-  const h = hand(T, t), k = h.k, P5 = [h.M+h.Y.cm, 4.9, -1.7];
-  const wr = mix([3.9, 4.3, -6.8], [1.8, 1.7, -8.6], k), md = mix([1.1, 0.95, 1.05], [1.7, 0.95, -0.1], k), pk = mix([4.5, 2.5, 1.1], [5.0, 2.4, -1.8], k), f = norm(sub(md, wr)), r0 = mul(pk, -1), r = norm(sub(r0, mul(f, dot(r0, f)))), d = cross(r, f), R = [r, f, d];
+  const h = hand(T, t), k = h.k, [L0, L1] = LH, nb = 1-ss((h.M-2.6)/2.4) /* 上駒のすぐ下は棹がふくらんでいる（乳袋）ので、そのぶん手を浮かせる */, hb = ss((h.M-50)/6) /* 胴のきわでは棹の裏が厚くなる */, P5 = [h.M+h.Y.cm, lerp(L0.p[0], L1.p[0], k)+1.7*nb, lerp(L0.p[1], L1.p[1], k)-0.5*nb-0.5*hb];
+  const pk = mix(L0.pk, L1.pk, k), f = norm(mix(L0.f, L1.f, k)), r0 = mul(pk, -1), r = norm(sub(r0, mul(f, dot(r0, f)))), d = cross(r, f), R = [r, f, d];
   const wrist = sub(P5, comb(R, MC[1])), F = {}, mcp = {}; let worst = 0;
   for (const i of [1, 2, 3, 4]) { mcp[i] = add(wrist, comb(R, MC[i])); const sgn = norm(mix({ 1: [-0.88, 0, 0.5], 2: [-0.6, 0.1, 0.8], 3: [-0.1, 0.15, 1], 4: [0.1, 0.3, 0.9] }[i], { 1: [-0.25, 0, 1], 2: [-0.1, 0.1, 1], 3: [0.05, 0.15, 1], 4: [0.1, 0.3, 0.9] }[i], k));
     let g = h.tip[i], q = finger(mcp[i], g, LN[i], sgn); for (let z = 0; z < 3; z++) { g = sub(h.tip[i], mul(q.dir[2], RT)); q = finger(mcp[i], g, LN[i], sgn); } q.tip = add(q.j[3], mul(q.dir[2], RT)); F[i] = q; worst = Math.max(worst, q.miss); }
-  /* 親指は棹の裏へ回して、軽く添える */
-  mcp[0] = add(wrist, comb(R, MC[0])); F[0] = finger(mcp[0], [h.M+lerp(3.2, 2.0, k), 0.3, -3.5], LN[0], norm([-0.2, -0.5, -0.8]), 0.5);
+  /* 親指は棹の裏から一の糸の側へ回して、はさむ */
+  mcp[0] = add(wrist, comb(R, MC[0]));
+  /* 先の場所は、ユリで揺れる前の手で決める（親指は棹に止まったまま）。伸ばしきらない */
+  const y0 = [h.Y.cm, 0, 0], m0 = sub(mcp[0], y0), td = sub(add([h.M, 0, 0], mix(L0.th, L1.th, k)), m0), tl = 0.955*(LN[0][0]+LN[0][1]+LN[0][2]); F[0] = finger(mcp[0], add(m0, mul(td, Math.min(1, tl/len(td)))), LN[0], norm(mix(L0.tp, L1.tp, k)), 0.5);
   return { ...h, wrist, R, F, worst };
 }
 /* 右手全体（楽器の座標）。小指はふだん柄の裏、駒がけのときだけ駒に立てる */
@@ -4639,7 +4664,7 @@ function pose(T, t) {
   const l = left(T, t), r = right(T, t), WL = toW(l.wrist), WR = toW(r.wrist), al = arm(BD.SL, WL, BD.up, BD.fo, [15, -19.5, 13]), ar = arm(BD.SR, WR, BD.up, BD.fo, [-17, -23, -5]);
   return { t, l, r, hd: head(T, t), WL, WR, EL: al.elbow, ER: ar.elbow, miss: [l.worst, al.miss, ar.miss] };
 }
-root.Motion = { fingers, FW, arm, head, yuri, yuriIn, G, MV, build, pose, hand, bachi, left, right, finger, toW, toL, dirW, pos, sv, sw, last, U, V, W, O, BD, LN, MC, RT, vec: { add, sub, mul, dot, cross, len, norm, mix, lerp, clamp, ss, comb } };
+root.Motion = { fingers, FW, arm, head, yuri, yuriIn, G, MV, build, pose, hand, bachi, left, right, finger, toW, toL, dirW, pos, sv, sw, last, U, V, W, O, BD, LN, MC, RT, LH, NK, neck, inNeck, offNeck, vec: { add, sub, mul, dot, cross, len, norm, mix, lerp, clamp, ss, comb } };
 })(typeof window === 'undefined' ? globalThis : window);
 
 /* 立体の奏者：形を作る部分（three.js）。だれの姿もまねていない、木の人形の形。単位は cm。 */
@@ -4683,7 +4708,7 @@ function shamisen(mat) {
   const g = new T3.Group(), m = (geo, mt, sh = true) => { const o = new T3.Mesh(geo, mt); o.castShadow = sh; o.receiveShadow = true; g.add(o); return o; }, X = [0, 1, 0];
   /* 棹：表は平ら、裏は丸い。上駒のすぐ下に乳袋（両側の丸いふくらみ）、胴の所まで同じ細さで続く */
   const sec = []; for (let i = 0; i <= 32; i++) { const a = -Math.PI/2+i/32*2*Math.PI, c = Math.cos(a), s = Math.sin(a); sec.push([Math.sign(c)*Math.abs(c)**0.72, s > 0 ? -0.06*(1-Math.abs(c)**0.3) : s]); }
-  const S = [[-0.95, 0.03, 0.03], [-0.95, 2.05, 3.0], [-0.95, 2.05, 3.0], [-0.2, 2.55, 3.45], [0.6, 2.82, 3.65], [1.4, 2.88, 3.65], [2.0, 2.74, 3.5], [2.45, 2.4, 3.2], [2.62, 2.1, 2.95], [2.66, 1.54, 2.5], [2.7, 1.54, 2.5], [5.6, 1.54, 2.5], [8, 1.53, 2.5], [30, 1.58, 2.6], [52, 1.66, 2.8], [58.5, 1.72, 3.2], [60.8, 1.78, 4.6], [62.4, 1.82, 6.4]], pos = [], uv = [], id = [], w = sec.length;
+  const S = [[-0.95, 0.03, 0.03], M.NK[0], ...M.NK], pos = [], uv = [], id = [], w = sec.length;
   /* 乳袋のふくらみは横だけ。表の平らな面は棹の幅のまま */
   S.forEach(([u, hw, dp], i) => sec.forEach(([a, b], k) => { const nar = Math.min(hw, 1.62), t = clamp(-b*3.2), x = a*lerp(nar, hw, ss(t)); pos.push(u, x, b*dp); uv.push(k/w*0.6, u/24); if (i && k) { const q = i*w+k; id.push(q-w-1, q-w, q-1, q-w, q, q-1); } })); const ng = new T3.BufferGeometry(); ng.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); ng.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); ng.setIndex(id); ng.computeVertexNormals(); m(ng, mat.sao);
   const top = new T3.Shape(); top.moveTo(0.3, -1.36); top.lineTo(G.neck, -1.52); top.lineTo(G.neck, 1.52); top.lineTo(0.3, 1.36); top.closePath(); m(new T3.ShapeGeometry(top), mat.omote).position.z = 0.03;
@@ -4761,13 +4786,19 @@ class Hand { constructor(par, mat, right) { this.g = new T3.Group(); par.add(thi
     this.palm = mk(skin(fine(S.map(([f, x, y, dx, dy]) => ({ p: [0, f, 0], x, y, dx: right ? -dx : dx, dy, n: 2.7 }))), 36, [1, 0, 0], [0, 0, -1]), mat.wood2); this.wr = mk(new T3.SphereGeometry(2.25, 22, 16), mat.joint);
     if (!right) { /* 指すり：親指と人差し指のつけ根にはめる編み地の輪と、その間に渡した帯（この帯の上を棹がすべる） */
       const tube = (r0, r1, h) => skin([[0, r0+0.05], [0.06, r0+0.2], [0.18, r0+0.22], [h*0.5, (r0+r1)/2+0.17], [h-0.18, r1+0.21], [h-0.06, r1+0.19], [h, r1+0.04]].map(([z, q]) => ({ p: [0, 0, z], x: q, y: q })), 24); this.suri = { 1: mk(tube(0.9, 0.84, 2.3), mat.suri), 0: mk(tube(0.95, 0.9, 1.9), mat.suri) };
-      const n = this.bn = 12, id = []; for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const a = i*5+k; id.push(a, a+5, a+1, a+1, a+5, a+6); } const g = this.bg = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array((n+1)*15), 3)); const uv = []; for (let i = 0; i <= n; i++) for (let k = 0; k < 5; k++) uv.push(i/n*1.2, k/4*0.16); g.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); g.setIndex(id); this.band = mk(g, mat.suri2); this.band.frustumCulled = false; } }
+      const n = this.bn = 12, id = []; for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const a = i*5+k; id.push(a, a+5, a+1, a+1, a+5, a+6); } const g = this.bg = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array((n+1)*15), 3)); const uv = []; for (let i = 0; i <= n; i++) for (let k = 0; k < 5; k++) uv.push(i/n*1.2, k/4*0.16); g.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); g.setIndex(id); this.band = mk(g, mat.suri2); this.band.frustumCulled = false;
+      /* 親指と人差し指の間の股の皮。ふちが棹の裏に触れる */
+      const wn = this.wn = 14, wk = this.wk = 12, wi = []; for (let i = 0; i < wn; i++) for (let k = 0; k < wk; k++) { const a = i*(wk+1)+k, b = a+wk+1; wi.push(a, b, a+1, a+1, b, b+1); } const wg = this.wg = new T3.BufferGeometry(); wg.setAttribute('position', new T3.BufferAttribute(new Float32Array((wn+1)*(wk+1)*3), 3)); const wu = []; for (let i = 0; i <= wn; i++) for (let k = 0; k <= wk; k++) wu.push(k/wk*0.3, i/wn*0.3); wg.setAttribute('uv', new T3.Float32BufferAttribute(wu, 2)); wg.setIndex(wi); const wm = mat.wood2.clone(); wm.side = T3.DoubleSide; this.web = mk(wg, wm); this.web.frustumCulled = false; } }
   /* H={wrist,R:[r,f,d],F}（楽器の座標）。on=色を付ける強さ {指:[強さ, 色]} */
   set(H, on) { place(this.palm, H.wrist, this.right ? mul(H.R[0], -1) : H.R[0], H.R[1], H.R[2]); this.wr.position.set(...H.wrist);
     for (const i of [0, 1, 2, 3, 4]) { const f = this.f[i], q = H.F[i]; for (let k = 0; k < 3; k++) { aim(f.b[k], q.j[k], q.j[k+1], q.y); f.k[k].position.set(...q.j[k]); } const c = on && on[i]; f.m.color.copy(Hand.base); if (c) f.m.color.lerp(c[1], c[0]); f.m.emissive.copy(c ? c[1] : Hand.base).multiplyScalar(c ? 0.22*c[0] : 0); }
     if (this.suri) { const at = {}; for (const [i, k, q0, h] of [[1, 0, 0.5, 2.3], [0, 1, 0.1, 1.9]]) { const j = H.F[i].j, e = norm(sub(j[k+1], j[k])); at[i] = [add(j[k], mul(e, q0)), e, h]; aim(this.suri[i], at[i][0], j[k+1], H.F[i].y); }
-      /* 帯：2つの輪の向かい合う側どうしを、手のひらの側へ少したるませてつなぐ */
-      const P = this.bg.attributes.position, n = this.bn, [a, ea, ha] = at[1], [b, eb, hb] = at[0], sag = mul(H.R[1], -0.9); for (let k = 0; k < 5; k++) { const t = 0.06+0.88*k/4, A = add(a, mul(ea, ha*t)), B = add(b, mul(eb, hb*t)), d = norm(sub(B, A)), A1 = add(A, mul(d, 0.95)), B1 = sub(B, mul(d, 1.0)), C = add(mul(add(A1, B1), 0.5), sag); for (let i = 0; i <= n; i++) { const q = i/n, w = [(1-q)**2, 2*q*(1-q), q*q]; P.setXYZ(i*5+k, w[0]*A1[0]+w[1]*C[0]+w[2]*B1[0], w[0]*A1[1]+w[1]*C[1]+w[2]*B1[1], w[0]*A1[2]+w[1]*C[2]+w[2]*B1[2]); } } P.needsUpdate = true; this.bg.computeVertexNormals(); } } }
+      /* 股：人差し指のつけ根から親指へ渡るふち（棹の裏に沿わせる）と、手のひらの側の根もとの間を、丸みのある厚みで埋める。bk=棹の中心から手のひらへ向かう向き */
+      const J1 = H.F[1].j, J0 = H.F[0].j, pm = mul(add(J1[0], J0[0]), 0.5), bk = norm([0, pm[1]-0.3, pm[2]+1.2]), off = (q, m) => M.offNeck(q, bk, m);
+      { const P = this.wg.attributes.position, n = this.wn, kk = this.wk, E0 = add(J1[0], mul(sub(J1[1], J1[0]), 0.3)), E1 = add(J0[1], mul(sub(J0[2], J0[1]), 0.3)), B0 = add(H.wrist, add(mul(H.R[0], 1.6), mul(H.R[1], 5.6))), B1 = add(J0[0], mul(sub(J0[1], J0[0]), 0.35)), Ec = add(mul(add(E0, E1), 0.5), mul(bk, -1)), q2 = (a, b, c, t) => add(add(mul(a, (1-t)**2), mul(b, 2*t*(1-t))), mul(c, t*t)), L = []; for (let i = 0; i <= n; i++) { const t = i/n, th = 0.62-0.12*Math.sin(Math.PI*t); L.push({ e: off(q2(E0, Ec, E1, t), 0.1), b: add(B0, mul(sub(B1, B0), t)), th }); }
+        for (let i = 0; i <= n; i++) { const { e, b, th } = L[i], tn = sub(L[Math.min(n, i+1)].e, L[Math.max(0, i-1)].e), x = norm(sub(e, b)), nn = norm(cross(tn, x)), hl = len(sub(e, b))/2, c = mul(add(e, b), 0.5); for (let k = 0; k <= kk; k++) { const a = k/kk*2*Math.PI, cs = Math.cos(a), sn = Math.sin(a); P.setXYZ(i*(kk+1)+k, ...add(c, add(mul(x, hl*Math.sign(cs)*Math.abs(cs)**0.6), mul(nn, th*Math.sign(sn)*Math.abs(sn)**0.8)))); } } P.needsUpdate = true; this.wg.computeVertexNormals(); }
+      /* 帯：2つの輪の向かい合う側どうしをつなぐ。棹の裏に当たる所は、棹に沿わせる */
+      const P = this.bg.attributes.position, n = this.bn, [a, ea, ha] = at[1], [b, eb, hb] = at[0], sag = mul(bk, -1.8); for (let k = 0; k < 5; k++) { const t = 0.06+0.88*k/4, A = add(a, mul(ea, ha*t)), B = add(b, mul(eb, hb*t)), d = norm(sub(B, A)), A1 = add(A, mul(d, 0.95)), B1 = sub(B, mul(d, 1.0)), C = add(mul(add(A1, B1), 0.5), sag); for (let i = 0; i <= n; i++) { const q = i/n, w = [(1-q)**2, 2*q*(1-q), q*q]; P.setXYZ(i*5+k, ...off(add(add(mul(A1, w[0]), mul(C, w[1])), mul(B1, w[2])), 0.05)); } } P.needsUpdate = true; this.bg.computeVertexNormals(); } } }
 
 /* ---------- 体 ---------- */
 function body(par, mat) { const g = new T3.Group(); par.add(g); const m = (q, t, p) => { const o = new T3.Mesh(q, t); o.castShadow = true; o.receiveShadow = true; if (p) o.position.set(...p); g.add(o); return o; }, sec = (a, n = 2.3) => skin(fine(a.map(([y, z, x, d, q]) => ({ p: [0, y, z], x, y: d, n: q || n }))), 48, [1, 0, 0], [0, 0, -1]);
@@ -4835,7 +4866,7 @@ class View {
   fix(w, h, pr) { this.w = w; this.h = h; this.pr = pr; this.still = true; this.S.size(w, h, pr); this.redraw = 1; }
   /* 別の画面でなぞって変えた向きと大きさを写す。絵のたてよこの割合が違っても、いつもの角度からのずらし方が同じになるようにする */
   copy(o, T, t) { this.set(o.view, T, t); if (o.view === 'eye') { this.look = { ...o.look }; this.eyeCam(this.p.hd); return; }
-    const A = this.at(o.view, this.p), B = o.at(o.view, o.p), len = c => Math.hypot(...sub(c.p, c.t)), k = Math.max(len(A)/len(B), A.fol || o.view !== 'all' ? 0 : 0.8*Math.min(1.25, o.asp())/this.asp()), ot = o.ctl.target.toArray(), op = o.S.cam.position.toArray(), tg = add(A.t, sub(ot, B.t).map(x => x*k));
+    const A = this.at(o.view, this.p), B = o.at(o.view, o.p), len = c => Math.hypot(...sub(c.p, c.t)), k = len(A)/len(B), ot = o.ctl.target.toArray(), op = o.S.cam.position.toArray(), tg = add(A.t, sub(ot, B.t).map(x => x*k));
     this.ctl.target.set(...tg); this.S.cam.position.set(...add(tg, sub(op, ot).map(x => x*k))); this.ctl.update(); this.redraw = 1; }
   end() { this.ctl.dispose(); this.S.r.dispose(); this.S.r.forceContextLoss(); }
   eyeF() { return clamp(2*Math.atan(Math.tan(36*DEG)/this.asp())/DEG, 46, 82); }
@@ -4843,8 +4874,8 @@ class View {
     if (v === 'eye') return { p: p.hd.eye, t: p.hd.at, f: this.eyeF() };
     if (v === 'lh') { const h = handAt(p); return { p: add(h, [-8, 1, 54]), t: add(h, [0, -2, 0]), f: 34, fol: 1 }; }
     if (v === 'rh') return { p: M.toW([73, -14, 62]), t: M.toW([74, -2, 2]), f: 34 };
-    /* せまい絵では、頭の上から胴の下まで（高さ 138〜48）が、上と下のボタン（top・bottom）の間に入るようにする */
-    const a = this.asp(), K = 205*Math.tan(17*DEG), nr = this.w < 700, d = Math.max(clamp(53/(Math.tan(17*DEG)*a), 190, 330)/205, nr ? 45*this.h/Math.max(40, this.h-this.top-this.bottom)/K : 0), h = K*d, y = nr ? Math.max(70, 138-h*(1-2*this.top/this.h)) : 83; return { p: [-64*d+4, y+1+24*d, 8+190*d], t: [4, y, 8], f: 34 };
+    /* 全体：手元が大きく見えるように、上駒から右手までを横いっぱいに入れる（持ち主が選んだ大きさ。半分の幅 39cm・半分の高さ 37.2cm、まん中は胸の前）。上と下のボタン（top・bottom）の分だけ、まん中をずらして引く */
+    const a = this.asp(), fr = clamp(1-(this.top+this.bottom)/this.h, 0.5, 1), h = Math.max(39/a, 37.2/fr), d = h/Math.tan(17*DEG), y = 88.6+h*(this.top-this.bottom)/this.h; return { p: [2.9-0.317*d, y+0.119*d, 8+0.941*d], t: [2.9, y, 8], f: 34 };
   }
   set(v, T, t) { const S = this.S; this.view = v = NAMES.includes(v) ? v : 'all'; this.moved = 0; const p = this.p = M.pose(T, t), c = this.at(v, p); S.cam.fov = c.f; S.cam.position.set(...c.p); this.ctl.target.set(...c.t); S.cam.updateProjectionMatrix(); this.ctl.enabled = v !== 'eye'; this.look = { y: 0, x: 0, f: 0 }; if (v === 'eye') this.eyeCam(p.hd); else { S.cam.up.set(0, 1, 0); this.ctl.update(); } this.fol = c.fol ? handAt(p) : null; this.redraw = 1; }
   /* 弾く人の目線：人形の両目の間に立ち、人形が見ている所を見る（顔の向きと同じ計算＝Motion.head）。画面をなぞると顔の向き、つまむと見る広さが変わる */
@@ -4865,4 +4896,4 @@ class View {
 Sim3D.View = View;
 }
 
-Motion.VER = '615ea407';
+Motion.VER = '697d1923';
