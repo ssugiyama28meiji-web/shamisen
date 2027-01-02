@@ -225,6 +225,7 @@ body.prac-on #sv{bottom:var(--prh)}body.prac-on .selbar{bottom:calc(8px + var(--
 .kvh{display:flex;align-items:center;gap:12px;min-height:44px}.kvi{flex:1;min-width:0;display:flex;align-items:baseline;gap:4px 16px;font-size:14px;line-height:1.5;color:var(--mut)}.kvi>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kvPn{max-width:30%;flex:none}#kvTx{font-size:16px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}#kvTx:empty{display:none}#kvNt{min-width:0}#kvNt[hidden],#kvHint[hidden]{display:none}
 #kvX{flex:none;width:44px;height:44px;border:0;border-radius:var(--r1);background:none;color:var(--ink);display:flex;align-items:center;justify-content:center}#kvN{max-width:1400px;margin:0 auto}#kvN svg{display:block}.kvlb{fill:var(--ink);text-anchor:middle;font-weight:600}
 @media(max-width:600px){.kvi{flex-wrap:wrap;gap:0 12px}#kvTx{font-size:15px}#kvNt,#kvHint{font-size:13px}#kvNt{flex:1 1 100%;min-height:20px}#kvHint{flex:1 1 100%}#kvPn{max-width:45%;font-size:13px}}
+.kv.ov{padding-top:6px}.kv.ov .kvh{position:absolute;z-index:1;top:2px;left:calc(max(10px,env(safe-area-inset-left)) + var(--kx));width:var(--kw)}
 @media(max-height:500px){.kvh{min-height:32px}#kvX{margin:-4px 0 -8px}.kv{padding-bottom:4px}}
 .recset{display:flex;flex-direction:column;gap:12px}.recset .fld{margin:0}.rsrow{display:flex;align-items:flex-end;gap:8px}.rsrow .fld{flex:1}.rsto{padding-bottom:12px}#recView{display:flex;flex-direction:column;gap:10px}
 .recpg{height:6px;border-radius:3px;background:var(--edge);overflow:hidden}.recpg i{display:block;height:100%;width:0;background:var(--acc)}
@@ -1342,7 +1343,7 @@ function help(){
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。コメントは小さな丸で表し、長さはありません。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
   <li><b>歌詞</b>：メニューの「歌詞の行を追加」で、グリッドのいちばん下に歌詞の行が出ます（3行まで）。</li>
   <li><b>練習モード</b>：メニューの「練習モード」で、下にバーが出ます。速さ（50〜120%。音の高さは変わりません）、練習する範囲、くり返し、始まる前のカウント、メトロノームを選んで、再生ボタンで始めます。小節を選んで「練習」を押すと、そこだけを練習できます。</li>
-  <li><b>棹の動き</b>：メニューの「棹の動きを見る」で、下に三味線の棹が出ます。再生すると、編集中のパートを実際に弾くときの動き（押さえるツボ、鳴る糸、撥の向き、スリのすべり）を見せます。丸は白が後撥、赤が前撥、点線は次の音です。スクイは撥が下からすくい上げ、ハジキとウチは左手で鳴らすので撥は出ません。「消音」のパートも動きだけ見られます。止めているときに音符を押すと、その場所が出ます。</li>
+  <li><b>棹の動き</b>：メニューの「棹の動きを見る」で、下に三味線の棹が出ます。再生すると、編集中のパートを実際に弾くときの動き（押さえるツボ、鳴る糸、撥の向き、スリのすべり）を見せます。丸は白が後撥、赤が前撥、点線は次の音です。撥は一の糸の側から三の糸の側へ振り下ろし、スクイは逆向きにすくいます。前撥は棹に近い所、後撥は胴の中ほどを打ちます。ハジキとウチは左手の指で鳴らすので、撥は当たりません（黄色い丸がハジキの指）。「消音」のパートも動きだけ見られます。止めているときに音符を押すと、その場所が出ます。</li>
   <li><b>移調</b>：メニューの「移調（キーを変える）」で、曲全体の高さを半音ずつ変えられます。糸とツボを選び直すか、本数だけを変えるか、調子も選び直すかを選べます。</li>
   <li><b>リンクで渡す</b>：メニューの「リンクで渡す」で、譜面の入ったリンクと QR コードを作れます。受け取った人が開くと、その人の曲の一覧に入ります。長い曲はファイルで渡します。</li>
   <li>選択中に、設定やボタン以外の場所を押すと選択が解除されます。</li>
@@ -3915,59 +3916,99 @@ async function linkTake(){
     ${had?'<div class="imode"><label><input type="radio" name="lkM" value="old" checked><span><b>前に受け取った譜面を開く</b><small>自分で直した所も残っています</small></span></label><label><input type="radio" name="lkM" value="new"><span><b>もう1つ新しく入れる</b><small>送られてきたままの譜面を、別の曲として足します</small></span></label></div>':'<p class="note">「開く」を押すと、曲の一覧に足して開きます。今までの曲はそのまま残ります。</p>'}`,{ok:'開く',noFocus:true});
   if(!ok)return;const old=had&&$('#mB').querySelector('[name=lkM]:checked').value==='old';if(TKE)await tkFinish(false);saveNow();if(old&&lib[id].data)loadSong(lib[id].data,id);else loadSong(d,had?uid():id);toast(`「${S.title}」を開きました`);}
 addEventListener('hashchange',linkTake);
-/* ---------- 棹の動き：再生に合わせて、今のパートを実際の三味線ならどう弾くか（押さえるツボ・鳴る糸・撥）を棹の絵で見せる ---------- */
+/* ---------- 棹の動き：再生に合わせて、今のパートを実際の津軽三味線ならどう弾くか（押さえるツボ・鳴る糸・撥）を見せる ---------- */
 /* see: 再生で鳴らす（鳴らした）音 {w:始まり,e:終わり,x}。止まっているときは、選んでいる音を見せる */
 const KV={on:false,see:[],key:'',raf:0,G:null};
+/* 実物の寸法（cm。上駒を 0 として胴のほうへ測る）。正寸・五分大胴：上駒から駒まで 2尺6寸、胴は 7寸×6寸4分、駒は胴の端から指3本、撥は開き 9.5・全長 17（絵では、持ち主の希望で持ち手を 1/5 短くしてある）。
+   mae / ushiro は撥先の当たる所（前撥＝胴の棹側のふちの近く、後撥＝胴のまん中） */
+const SHM={L:78.8,neck:62.2,bl:21.2,bw:19.5,tj:15.5,mae:66.8,ushiro:73,bo:9.5};
+/* 棹に番号を書くツボ（大事な順）。三味線ではあまり使わない 1・5・7・8・11・15・17・18・20 は書かない（持ち主の希望） */
+const KVT=['0','3','4','6','10','19','9','2','14','16','12','13'];
 const dockH=()=>{const h=(PR.on?$('#prac').offsetHeight:0)+(KV.on?$('#kv').offsetHeight:0);document.body.classList.toggle('prac-on',PR.on||KV.on);document.documentElement.style.setProperty('--prh',h+'px');};
-/* 棹の絵。ツボの位置は本物と同じ割合（1オクターブ＝糸の半分）。三の糸が上、一の糸が下（譜面と同じ向き） */
+/* 絵。横の長さはすべて実物と同じ割合（ツボは弦長の 2^(-半音/12)）。縦は、数字が読めるように糸の間だけ広げてある。
+   棹を左、胴を右に置き、三の糸が上、一の糸が下（譜面と同じ向き） */
 function kvNeck(){
-  KV.w=$('#kvN').clientWidth+'x'+innerHeight;const box=$('#kvN'),W=Math.max(300,Math.round(box.clientWidth)),lowH=innerHeight<500,sm=W<700||lowH,hw=sm?44:Math.min(150,W*0.13),pad=sm?20:30,L=(W-hw-pad)/1.16,gap=lowH?16:sm?20:26,nh=gap*2+(lowH?14:sm?20:26),bh=sm?nh*1.4:Math.min(150,Math.max(nh*1.5,L*0.15)),top=Math.max(4,20-(bh-nh)/2),H=Math.round(bh+top+6),cy=top+bh/2;
-  const x0=hw,y=s=>cy+(1-s)*gap,fx=f=>x0+L*(1-2**(-f/12)),xk=x0+L,bx=x0+L*0.775,bw=W-pad-bx,nt=cy-nh/2,nb=cy+nh/2,R=Math.min(22,bw*0.16),e=sm?4:8;
-  KV.G={y,fx,xk,gap,bx,bw,r:lowH?8:sm?10:13,bs:lowH?0.7:sm?0.85:1.25};
-  const peg=(x,up)=>{const a=up?nt-2:nb+2,d=up?-1:1,l=sm?10:20,w=sm?3.5:6;return`<path d="M${x-w*0.6} ${a-d*8}L${x-w} ${a+d*l}Q${x} ${a+d*(l+5)} ${x+w} ${a+d*l}L${x+w*0.6} ${a-d*8}Z" fill="url(#kvPg)" stroke="#0006"/>`;};
-  let lab='',last=-99;FRET.forEach((n,f)=>{const x=fx(f);if(/[#♭]/.test(n))return;if(x-last>=(sm?13:20)){lab+=`<text x="${x}" y="${nt-7}">${n}</text>`;last=x;}});
-  const line=FRET.map((n,f)=>f?`<path d="M${fx(f)} ${nt+3}V${nb-3}"${/[#♭]/.test(n)?' opacity=".45"':''}/>`:'').join(''),h0=sm?3:8,hm=(nt+nb)/2,sw=[3.2,2.4,1.7];
-  box.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-<defs><linearGradient id="kvWd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a3b28"/><stop offset=".25" stop-color="#5c2619"/><stop offset=".8" stop-color="#43190f"/><stop offset="1" stop-color="#2c0f09"/></linearGradient>
-<linearGradient id="kvPg"><stop offset="0" stop-color="#2a2320"/><stop offset=".45" stop-color="#6b5d55"/><stop offset="1" stop-color="#1d1815"/></linearGradient>
-<radialGradient id="kvSk" cx=".45" cy=".4" r=".8"><stop offset="0" stop-color="#fbf6ea"/><stop offset="1" stop-color="#e2d6bd"/></radialGradient></defs>
-${peg(x0*0.34,true)}${peg(x0*0.56,false)}${peg(x0*0.78,true)}
-<path d="M${x0} ${nt+4}C${x0*0.7} ${nt+4} ${x0*0.45} ${nt+2} ${x0*0.22} ${nt-2}Q${h0} ${nt-6} ${h0} ${hm-6}Q${h0+2} ${hm+6} ${x0*0.16} ${hm+10}C${x0*0.4} ${nb-4} ${x0*0.7} ${nb-4} ${x0} ${nb-4}Z" fill="url(#kvWd)" stroke="#1d0a06"/>
-<rect x="${bx}" y="${cy-bh/2}" width="${bw}" height="${bh}" rx="${R}" fill="url(#kvWd)" stroke="#1d0a06"/><rect x="${bx+e}" y="${cy-bh/2+e}" width="${bw-e*2}" height="${bh-e*2}" rx="${R*0.7}" fill="url(#kvSk)"/>
-<rect x="${x0}" y="${nt}" width="${bx-x0+e}" height="${nh}" fill="url(#kvWd)" stroke="#1d0a06"/>
-<g stroke="#e9d9c0" stroke-opacity=".3">${line}</g><g class="kvlb" font-size="${sm?11:13}">${lab}</g>
-<rect x="${x0-4}" y="${nt}" width="5" height="${nh}" rx="1.5" fill="#d8b25a"/>
-<g stroke="#8b8069">${[0,1,2].map(s=>`<path d="M${bx+e+2} ${y(s)+2}H${xk}"/>`).join('')}</g>
-<g stroke="#f4ead2" stroke-linecap="round">${[0,1,2].map(s=>`<path d="M${x0*[0.56,0.78,0.34][s]} ${hm+(1-s)*7}L${x0} ${y(s)}" stroke-width="${sw[s]*0.8}" opacity=".8"/><path d="M${x0} ${y(s)}H${xk}" stroke-width="${sw[s]}"/><path d="M${xk} ${y(s)}L${W-pad-4} ${cy+(1-s)*6}" stroke-width="${sw[s]}" stroke="#a8986f"/>`).join('')}</g>
-<rect x="${xk-3}" y="${y(2)-7}" width="6" height="${gap*2+14}" rx="2" fill="#caa45a" stroke="#6b4d1c"/><rect x="${W-pad-7}" y="${cy-13}" width="9" height="26" rx="4" fill="#d9772e"/>
-<g class="kvlb" font-size="${sm?13:15}">${[0,1,2].map(s=>`<text x="${W-pad/2+3}" y="${y(s)+5}">${'一二三'[s]}</text>`).join('')}</g>
-<g id="kvVb" fill="#ffd166" fill-opacity=".75" stroke="#b07a10" stroke-opacity=".5" stroke-width=".5">${[0,1,2].map(()=>'<path/>').join('')}</g>
-<g id="kvBc" stroke="#3d2f1c" stroke-width="1" stroke-linejoin="round" opacity="0"><path d="M-9 13L9 13L5 24L5 48L-5 48L-5 24Z" fill="#fffaf0"/><path d="M-16 0L16 0L9 13L-9 13Z" fill="#b8651b"/></g>
-<g id="kvNx"></g><g id="kvDt"></g></svg>`;KV.key='';}
-/* 今の音と、次に弾く音（同時に弾く音はまとめて） */
+  const el=$('#kvN');KV.w=el.clientWidth+'x'+innerHeight;const M=SHM,W=Math.max(300,Math.round(el.clientWidth)),low=innerHeight<500,sm=W<700,kt=sm?0.8:1,bk=sm?0.62:low?0.8:1,S=(W-4)/(M.tj*kt+Math.max(M.ushiro+14.7*bk+0.3,M.neck+M.bl+1.5)),x0=M.tj*kt*S+1,X=c=>x0+c*S,T=c=>x0-c*S*kt;
+  const g1=low?16:sm?17:22,g0=g1*0.94,bh=low?104:sm?Math.max(M.bw*S,96):Math.min(M.bw*S,innerHeight*0.24,206),sy=bh/M.bw,top=5,bot=sm||low?7:9,cy=top+bh/2,H=Math.round(top+bh+bot);
+  const gap=x=>g0+(g1-g0)*Math.min(1,Math.max(0,(x-x0)/(M.L*S))),y=(s,x)=>cy+(1-s)*gap(x),fx=f=>X(M.L*(1-2**(-f/12))),xk=X(M.L),mg=g1*0.62,h0=g0+mg,bx=X(M.neck),h1=gap(bx)+mg*1.12,be=bx+M.bl*S,r=low?7.5:sm?8.5:10.5;
+  KV.G={X,y,fx,xk,x0,g:g1,r,cy,bx:S*bk,by:sy*0.86};
+  const ov=!sm&&!low&&bh/2-h1>=62,box=$('#kv');box.classList.toggle('ov',ov);box.style.setProperty('--kx',Math.round(x0+8)+'px');box.style.setProperty('--kw',Math.round(bx-x0-16)+'px');
+  /* 糸巻き：一の糸（いちばん先）と三の糸が同じ側、二の糸だけ反対側 */
+  const pg=[7.9,5.5,3.1],q0=h0*0.74,pl=Math.min(bh/2-q0-5,7.5*S),pw=sm?3.4:Math.min(9,1.15*S);
+  const peg=(s,up)=>{const x=T(pg[s]),d=up?-1:1,a=cy+d*(q0-2),b=a+d*pl,w=pw;return`<path d="M${x-w*0.45} ${a}L${x-w} ${b-d*w}Q${x-w} ${b} ${x-w*0.4} ${b+d*1.5}H${x+w*0.4}Q${x+w} ${b} ${x+w} ${b-d*w}L${x+w*0.45} ${a}Z" fill="url(#kvPg)" stroke="#0a0807" stroke-width=".8"/><path d="M${x-w*0.15} ${a+d*3}L${x-w*0.33} ${b-d*2}M${x+w*0.15} ${a+d*3}L${x+w*0.33} ${b-d*2}" stroke="#0009" stroke-width=".8"/>`;};
+  let lab='',tick='';const seen=[];FRET.forEach((n,f)=>{const x=fx(f),h=gap(x)+mg-1;if(f)tick+=`<path d="M${x} ${cy-h}V${cy+h}"/>`;}); /* 薄い線は、すべてのツボに引く */
+  for(const n of KVT){const x=fx(FRET.indexOf(n));if(seen.some(v=>Math.abs(v-x)<(sm?14:17)))continue;seen.push(x);lab+=`<text x="${x}" y="${cy-h0*1.2-5}">${n}</text>`;} /* せまい画面では、先に書いたものを優先して間引く */
+  const sw=sm?[2.6,1.9,1.3]:[3.4,2.5,1.7],b2=bh/2,c=Math.min(14,bh*0.1),bu=0.5*S,kh=Math.max(7.4*sy,g1*2+10)/2,ro=sm?3:5,dou=(i,bg)=>{const l=bx+i,r=be-i,t=cy-b2+i,b=cy+b2-i,k=Math.max(2,c-i);return`M${l+k} ${t}Q${(l+r)/2} ${t-bg} ${r-k} ${t}Q${r} ${t} ${r} ${t+k}Q${r+bg} ${cy} ${r} ${b-k}Q${r} ${b} ${r-k} ${b}Q${(l+r)/2} ${b+bg} ${l+k} ${b}Q${l} ${b} ${l} ${b-k}Q${l-bg} ${cy} ${l} ${t+k}Q${l} ${t} ${l+k} ${t}Z`;};
+  el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+<defs><linearGradient id="kvWd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#35130c"/><stop offset=".14" stop-color="#7d3a26"/><stop offset=".5" stop-color="#652a1b"/><stop offset=".86" stop-color="#4b1c11"/><stop offset="1" stop-color="#230b06"/></linearGradient>
+<linearGradient id="kvPg"><stop offset="0" stop-color="#171210"/><stop offset=".4" stop-color="#6d5f56"/><stop offset="1" stop-color="#14100e"/></linearGradient>
+<linearGradient id="kvDo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4a2b"/><stop offset="1" stop-color="#4c2211"/></linearGradient>
+<radialGradient id="kvSk" cx=".48" cy=".42" r=".75"><stop offset="0" stop-color="#fdf9ef"/><stop offset=".7" stop-color="#f1e8d4"/><stop offset="1" stop-color="#d9ccae"/></radialGradient>
+<linearGradient id="kvBk"><stop offset="0" stop-color="#e9a83c"/><stop offset=".55" stop-color="#c47618"/><stop offset="1" stop-color="#8a4708"/></linearGradient><linearGradient id="kvBh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#d8ccb2"/></linearGradient></defs>
+${peg(0,true)}${peg(1,false)}${peg(2,true)}
+<path d="M${X(2.6)} ${cy-h0}C${X(1)} ${cy-h0-1} ${X(0.9)} ${cy-h0*1.2} ${x0} ${cy-h0*1.2}C${T(1)} ${cy-h0*1.2} ${T(1.1)} ${cy-q0} ${T(2)} ${cy-q0}L${T(9)} ${cy-q0*0.9}C${T(11)} ${cy-q0*0.9} ${T(12.5)} ${cy-h0*1.3} ${T(15)} ${cy-h0*1.28}Q${T(15.6)} ${cy} ${T(15)} ${cy+h0*1.28}C${T(12.5)} ${cy+h0*1.3} ${T(11)} ${cy+q0*0.9} ${T(9)} ${cy+q0*0.9}L${T(2)} ${cy+q0}C${T(1.1)} ${cy+q0} ${T(1)} ${cy+h0*1.2} ${x0} ${cy+h0*1.2}C${X(0.9)} ${cy+h0*1.2} ${X(1)} ${cy+h0+1} ${X(2.6)} ${cy+h0}" fill="url(#kvWd)" stroke="#1d0a06"/>
+<rect x="${T(9)}" y="${cy-q0*0.45}" width="${T(1.5)-T(9)}" height="${q0*0.9}" rx="${q0*0.3}" fill="#160805"/>
+${pg.map((p,s)=>`<path d="M${T(p)} ${cy-q0*0.46}V${cy+q0*0.46}" stroke="#4a4039" stroke-width="${pw*0.8}"/>`).join('')}
+<path d="${dou(0,bu)}" fill="url(#kvDo)" stroke="#1d0a06"/><path d="${dou(sm?2.5:5,bu)}" fill="url(#kvSk)" stroke="#8d7c58" stroke-width=".8"/>
+<rect x="${bx+(sm?3:6)}" y="${cy-4.1*sy}" width="${12.6*S}" height="${6.8*sy}" rx="2" fill="#cdbd97" fill-opacity=".55"/>
+<path d="M${bx+1.6*S} ${cy+b2-1}Q${(bx+be)/2} ${cy+b2+bu-1} ${be-1.6*S} ${cy+b2-1}l-2 ${sm?-4:-8}Q${(bx+be)/2} ${cy+b2+bu-(sm?5:9)} ${bx+1.6*S+2} ${cy+b2-(sm?5:9)}Z" fill="#26365f" stroke="#c9a35a" stroke-width="1"/>
+<path d="M${X(2.5)} ${cy-h0}L${bx+1} ${cy-h1}V${cy+h1}L${X(2.5)} ${cy+h0}Z" fill="url(#kvWd)"/><path d="M${X(2.5)} ${cy-h0}L${bx+1} ${cy-h1}V${cy+h1}L${X(2.5)} ${cy+h0}" fill="none" stroke="#1d0a06"/><path d="M${X(3)} ${cy-h0*0.5}L${bx} ${cy-h1*0.44}M${X(3)} ${cy+h0*0.62}L${bx} ${cy+h1*0.58}" stroke="#2c0f08" stroke-opacity=".35"/>
+<g id="kvTk" stroke="#f0dfc2" stroke-opacity=".3">${tick}</g><g class="kvlb" font-size="${sm?11:13}">${lab}</g>
+<path d="M${x0} ${y(2,x0)-mg*0.55}V${y(1,x0)+mg*0.4}" stroke="#e0b95c" stroke-width="${sm?3:5}" stroke-linecap="round"/><rect x="${x0-(sm?2:4)}" y="${y(0,x0)-3}" width="${sm?4:8}" height="6" rx="1.5" fill="#c9ced6" stroke="#5c6068" stroke-width=".7"/>
+<g stroke="#6f6246" stroke-opacity=".5">${[0,1,2].map(s=>`<path d="M${bx+6} ${y(s,bx)+2.5}L${xk} ${y(s,xk)+2.5}"/>`).join('')}</g>
+<g stroke="#f7eed8" stroke-linecap="round">${[0,1,2].map(s=>`<path d="M${T(pg[s])} ${cy+(1-s)*3}L${x0} ${y(s,x0)}" stroke-width="${sw[s]*0.85}"/><path d="M${x0} ${y(s,x0)}L${xk} ${y(s,xk)}" stroke="#4a3a20" stroke-width="${sw[s]+1}"/><path d="M${x0} ${y(s,x0)}L${xk} ${y(s,xk)}" stroke-width="${sw[s]}"/><path d="M${xk} ${y(s,xk)}L${be-0.9*S} ${cy+(1-s)*g1*0.45}" stroke="#5d5034" stroke-width="${sw[s]+0.8}"/><path d="M${xk} ${y(s,xk)}L${be-0.9*S} ${cy+(1-s)*g1*0.45}" stroke-width="${sw[s]}"/>`).join('')}</g>
+<g stroke="#b4471d" stroke-width="${ro}" stroke-linecap="round" fill="none">${[0,1,2].map(s=>`<path d="M${be-0.9*S} ${cy+(1-s)*g1*0.45}L${be+0.5*S} ${cy+(1-s)*g1*0.2}"/>`).join('')}</g><rect x="${be}" y="${cy-g1*0.42}" width="${Math.max(4,0.9*S)}" height="${g1*0.84}" rx="2.5" fill="#d9772e" stroke="#7a3410" stroke-width=".8"/>
+<rect x="${xk-0.4*S}" y="${cy-kh}" width="${0.8*S}" height="${kh*2}" rx="1.5" fill="#d9b56c" stroke="#6b4d1c"/>${[-1,1].map(d=>`<path d="M${xk} ${cy+d*kh*0.62}v${d*kh*0.2}" stroke="#6b4d1c" stroke-width="${0.28*S}" stroke-linecap="round"/>`).join('')}
+<g fill="#f7eed8" text-anchor="middle" font-weight="700" font-size="${sm?11:13}">${[0,1,2].map(s=>`<text x="${T(13.4)}" y="${cy+(1-s)*h0*0.82+4.5}">${'一二三'[s]}</text>`).join('')}</g>
+<g id="kvVb" fill="#ffd166" fill-opacity=".8" stroke="#a06a08" stroke-opacity=".6" stroke-width=".6">${[0,1,2].map(()=>'<path/>').join('')}</g>
+<g id="kvBc"><path d="${KVB[0]}" fill="#1a1005" fill-opacity=".28" id="kvBs"/><g id="kvBb"><path d="${KVB[1]}" fill="url(#kvBk)" fill-opacity=".9" stroke="#5f3206" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="${KVB[2]}" fill="url(#kvBh)" stroke="#6d6350" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M0.35 0.9V8.6" stroke="#ffe3a3" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g></g>
+<g id="kvNx"></g><g id="kvFl"></g><g id="kvDt"></g></svg>`;KV.key='';}
+/* 撥の形（cm）。原点は糸に当たる撥先の角、左の辺が開き、右へ伸びる持ち手の先が才尻。影・べっ甲・持ち手 */
+const KVB=['M0 0C2.3 1.5 3.4 3 5.2 3.45C6 3.62 7 3.72 8.5 3.72L14.5 3.56Q14.7 4.75 14.5 5.94L8.5 5.78C7 5.78 6 5.88 5.2 6.05C3.4 6.5 2.3 8 0 9.5Z','M0 0C2.3 1.5 3.4 3 5.2 3.45Q4.5 4.75 5.2 6.05C3.4 6.5 2.3 8 0 9.5Z','M5.2 3.45C6 3.62 7 3.72 8.5 3.72L14.5 3.56Q14.7 4.75 14.5 5.94L8.5 5.78C7 5.78 6 5.88 5.2 6.05Q4.5 4.75 5.2 3.45Z'];
+/* 今の音 A、次に弾く音 N、弾いた音 L とこれから弾く音 F（同じパートだけ） */
 function kvNow(now){
-  if(!pb)return{A:selItems().filter(i=>i.k==='note').sort((a,b)=>a.t-b.t).filter((i,_,L)=>i.t===L[0].t).map(n=>({n,t:-9})),N:[]};
-  KV.see=KV.see.filter(x=>x.e>now-1);const mine=e=>e.x&&e.x.pi===S.pi,L=KV.see.filter(mine),F=[...L,...pb.q.slice(pb.qi,pb.qi+200).filter(mine)].filter(e=>e.w>now).sort((a,b)=>a.w-b.w);
-  return{A:L.filter(e=>e.w<=now&&e.e>now).map(e=>({n:e.x.n,t:e.w,e:e.e})),N:F.filter(e=>e.w-F[0].w<0.02).map(e=>e.x.n),L};}
+  if(!pb)return{A:selItems().filter(i=>i.k==='note').sort((a,b)=>a.t-b.t).filter((i,_,L)=>i.t===L[0].t).map(n=>({n,t:-9})),N:[],L:[],F:[]};
+  KV.see=KV.see.filter(x=>x.e>now-2);const mine=e=>e.x&&e.x.pi===S.pi,L=KV.see.filter(mine),F=[...L,...pb.q.slice(pb.qi,pb.qi+200).filter(mine)].filter(e=>e.w>now).sort((a,b)=>a.w-b.w);
+  return{A:L.filter(e=>e.w<=now&&e.e>now).map(e=>({n:e.x.n,t:e.w,e:e.e})),N:F.filter(e=>e.w-F[0].w<0.02).map(e=>e.x.n),L:L.filter(e=>e.w<=now),F};}
 const kvName=n=>`${STR[n.s]} ${FRET[n.f]}`+(n.tech?' '+TECH.find(t=>t[0]===n.tech)[1].split('（')[0]:'')+(n.fin?` 指${FING[n.fin]}`:'');
+const kvPick=n=>n.tech!=='haji'&&n.tech!=='uchi'; /* ハジキとウチは左手の指で鳴らすので、撥は当てない */
+/* 撥の1打。打ち下ろしは一の糸の側から三の糸の側へ（絵では下から上へ）振り、皮に当てて止める。スクイは逆向きにすくう。a=構え、b=打ち終わり（撥先の位置） */
+function kvStroke(E){const G=KV.G,n=E[0],x=G.X(n.red?SHM.mae:SHM.ushiro),s=E.map(n=>n.s),lo=G.y(Math.min(...s),x),hi=G.y(Math.max(...s),x),up=n.tech==='sukui';return{x,a:up?hi-G.g*0.5:lo+G.g*0.6,b:up?lo+G.g*0.55:hi-G.g*0.45,red:!!n.red};}
+/* いまの撥の位置 {x,y,z:皮からの浮き 0〜1,hit:当たっている} */
+function kvBachi(now,A,L,F,mv){
+  const G=KV.G,rest={x:G.X(70.5),y:G.y(0,G.X(70.5))+G.g*0.3,z:1,hit:false},grp=(Q,w)=>Q.filter(e=>Math.abs(e.w-w)<0.02&&kvPick(e.x.n)).map(e=>e.x.n);
+  if(!pb){const P=A.map(a=>a.n).filter(kvPick);if(!P.length)return rest;const k=kvStroke(P);return{x:k.x,y:k.b,z:0,hit:true};}
+  const lp=L.filter(e=>kvPick(e.x.n)),pw=lp.length?Math.max(...lp.map(e=>e.w)):null,nx=F.find(e=>kvPick(e.x.n)),P=pw==null?null:kvStroke(grp(lp,pw)),N=nx?kvStroke(grp(F,nx.w)):null,nw=nx?nx.w:1e9,pt=pw==null?-1e9:pw,span=nw-pt;
+  if(!mv)return P&&now-pt<0.4?{x:P.x,y:P.b,z:0,hit:true}:rest;
+  const D=Math.min(0.06,span*0.35),U=Math.min(0.03,span*0.15),hold=Math.min(P&&P.red?0.17:0.1,span*0.35),ez=k=>k*k*(3-2*k),mix=(p,q,k,z0=0,z1=0)=>{k=ez(Math.min(1,Math.max(0,k)));return{x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k,z:z0+(z1-z0)*k+Math.sin(Math.PI*k)*0.7*(1-Math.max(z0,z1)),hit:false};},at=(k,y)=>({x:k.x,y});
+  if(N&&now>=nw-D){const k=(now-nw+D)/D;return{x:N.x,y:N.a+(N.b-N.a)*0.55*k*k,z:0.3*(1-k),hit:false};}
+  if(P&&now<pt+U)return{x:P.x,y:P.a+(P.b-P.a)*(0.55+0.45*(now-pt)/U),z:0,hit:true};
+  if(P&&now<pt+hold)return{x:P.x,y:P.b,z:0,hit:true};
+  const t0=pt+hold,t1=nw-D;
+  if(P&&N&&span<1.4)return mix(at(P,P.b),at(N,N.a),(now-t0)/(t1-t0),0,0.3);
+  if(N&&now>t1-0.35)return mix(rest,at(N,N.a),(now-t1+0.35)/0.35,1,0.3);
+  return P?mix(at(P,P.b),rest,(now-t0)/0.35,0,1):rest;}
 function kvFrame(){
-  if(!KV.on)return;const G=KV.G,now=ac?ac.currentTime:0,{A,N,L}=kvNow(now),mv=!matchMedia('(prefers-reduced-motion:reduce)').matches,r=G.r,nx=N.filter(n=>!A.some(a=>a.n.s===n.s&&a.n.f===n.f));
+  if(!KV.on)return;const G=KV.G,now=ac?ac.currentTime:0,{A,N,L,F}=kvNow(now),mv=!matchMedia('(prefers-reduced-motion:reduce)').matches,r=G.r,Y=(s,f)=>G.y(s,G.fx(f)),nx=N.filter(n=>!A.some(a=>a.n.s===n.s&&a.n.f===n.f));
   const key=JSON.stringify([A.map(a=>[a.n.id,a.t]),N.map(n=>n.id),!!pb,S.pi]);
   if(key!==KV.key){KV.key=key;
-    $('#kvNx').innerHTML=nx.map(n=>`<circle cx="${G.fx(n.f)}" cy="${G.y(n.s)}" r="${r-3}" fill="#0005" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/>`).join('');
-    $('#kvDt').innerHTML=A.map(({n})=>`<g data-dot="${n.s}_${n.f}" transform="translate(${G.fx(n.f)} ${G.y(n.s)})"><circle r="${r}" fill="${n.red?'#c0392b':'#fff'}" stroke="${n.red?'#fff':'#1b1c20'}" stroke-width="1.5"/><text y="${r*0.36}" text-anchor="middle" font-size="${r+2}" font-weight="700" fill="${n.red?'#fff':'#1b1c20'}">${FRET[n.f]}</text></g>`).join('');
+    $('#kvNx').innerHTML=nx.map(n=>`<circle cx="${G.fx(n.f)}" cy="${Y(n.s,n.f)}" r="${r-2}" fill="#0005" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/>`).join('');
+    $('#kvDt').innerHTML=A.map(({n})=>`<g data-dot="${n.s}_${n.f}"><circle r="${r}" fill="${n.red?'#c0392b':'#fff'}" stroke="${n.red?'#fff':'#1b1c20'}" stroke-width="1.5"/><text y="${r*0.38}" text-anchor="middle" font-size="${r+2}" font-weight="700" fill="${n.red?'#fff':'#1b1c20'}">${FRET[n.f]}</text></g>`).join('');
     const tx=a=>a.slice().sort((a,b)=>a.s-b.s).map(kvName).join(' ＋ ');
     $('#kvTx').textContent=A.length?tx(A.map(a=>a.n)):pb?'（休み）':'';$('#kvNt').textContent=N.length?'次：'+tx(N):'';$('#kvHint').hidden=!!pb||!!A.length;$('#kvNt').hidden=!pb&&!A.length;$('#kvPn').textContent=curPart().name;}
-  /* スリ・コキ：前に押さえていた所（同じ糸）から、目の所まですべらせる */
-  A.forEach((a,i)=>{const n=a.n;if(n.tech!=='suri'&&n.tech!=='koki'||!n.f||!L)return;const p=L.filter(e=>e.x.n.s===n.s&&e.w<a.t&&e.e>a.t-0.06).pop(),d=n.tech==='suri'?-2:2,f0=p&&p.x.n.f&&p.x.n.f!==n.f&&Math.sign(p.x.n.f-n.f)===Math.sign(d)?p.x.n.f:Math.max(0,n.f+d),k=mv?Math.min(1,(now-a.t)/Math.min(0.14,(a.e-a.t)*0.6)):1,el=$('#kvDt').children[i];
-    if(el)el.setAttribute('transform',`translate(${G.fx(f0)+(G.fx(n.f)-G.fx(f0))*k} ${G.y(n.s)})`);});
+  /* 左手。スリ・コキ：前に押さえていた所から目の所まですべらせる。ウチ：指を打ち付ける。ハジキ：押さえている指より胴側の指で、糸を三の糸の側へはじく */
+  let fl='';A.forEach((a,i)=>{const n=a.n,t=now-a.t,prev=L.filter(e=>e.x.n.s===n.s&&e.w<a.t&&e.e>a.t-0.06).pop(),pf=prev?prev.x.n.f:0;let x=G.fx(n.f),z=1;
+    if(mv&&pb&&n.f&&(n.tech==='suri'||n.tech==='koki')){const d=n.tech==='suri'?-2:2,f0=pf&&pf!==n.f&&Math.sign(pf-n.f)===Math.sign(d)?pf:Math.max(0,n.f+d);x=G.fx(f0)+(x-G.fx(f0))*Math.min(1,t/Math.min(0.14,(a.e-a.t)*0.6));}
+    if(mv&&pb&&n.tech==='uchi')z=1+0.4*Math.max(0,1-t/0.1);
+    if(n.tech==='haji'){const k=pb?mv?t/0.25:t<0.25?0.4:1:0.4,hx=G.fx(Math.min(24,pf>n.f?pf:n.f+(n.f?2:3)));if(k<1)fl+=`<circle cx="${hx}" cy="${G.y(n.s,hx)-k*G.g*0.8}" r="${r*0.55}" fill="#ffd166" stroke="#1b1c20" stroke-width="1.5" opacity="${Math.min(1,(1-k)*2).toFixed(2)}"/>`;}
+    const el=$('#kvDt').children[i];if(el)el.setAttribute('transform',`translate(${x} ${G.y(n.s,x)}) scale(${z})`);});
+  if(KV.fl!==fl){KV.fl=fl;$('#kvFl').innerHTML=fl;}
   /* 鳴っている糸：押さえた所から駒までがふるえる */
   const V=$('#kvVb').children;for(let s=0;s<3;s++){const a=A.find(x=>x.n.s===s),el=V[s];if(!a){if(el.hasAttribute('d'))el.removeAttribute('d');continue;}
-    const x=G.fx(a.n.f),y=G.y(s),h=mv&&pb?G.gap*0.32*Math.exp(-(now-a.t)/0.45)+1.6:2,m=(x+G.xk)/2;el.setAttribute('d',`M${x} ${y}Q${m} ${y-h*2} ${G.xk} ${y}Q${m} ${y+h*2} ${x} ${y}Z`);}
-  /* 撥：一の糸の側から三の糸の側へ打ち下ろす。スクイは逆向きにすくい上げる。ハジキ・ウチは左手の指で鳴らすので撥は出さない。前撥（赤）は棹に近い所を打つ */
-  {const B=$('#kvBc'),H=(L||[]).filter(e=>e.w<=now&&e.w>now-0.32&&!['haji','uchi'].includes(e.x.n.tech)),w=Math.max(...H.map(e=>e.w),0),g=H.filter(e=>w-e.w<0.02),lim=A.some(a=>a.t>w+0.02)?0.1:0.32;
-    if(!g.length)B.setAttribute('opacity',0);else{const ys=g.map(e=>G.y(e.x.n.s)),a=Math.max(...ys)+G.gap*0.55,b=Math.min(...ys)-G.gap*0.35,up=g[0].x.n.tech==='sukui',k=mv?Math.min(1,(now-w)/0.09):1,q=up?1-k:k;
-      B.setAttribute('transform',`translate(${G.bx+G.bw*(g[0].x.n.red?0.2:0.46)} ${a+(b-a)*q}) scale(${G.bs})`);B.setAttribute('opacity',Math.max(0,Math.min(1,(lim-(now-w))/0.14)).toFixed(2));}}
+    const x=G.fx(a.n.f),y0=G.y(s,x),y1=G.y(s,G.xk),h=mv&&pb?G.g*0.1*Math.exp(-(now-a.t)/0.45)+0.9:1.1,m=(x+G.xk)/2,ym=(y0+y1)/2;el.setAttribute('d',`M${x} ${y0}Q${m} ${ym-h*2} ${G.xk} ${y1}Q${m} ${ym+h*2} ${x} ${y0}Z`);}
+  /* 撥：持ち手は棹と平行。手首の回しで撥先を振るので、構えているときは少しだけ傾く。影の離れ方で、皮から浮いている・当たっているを見せる */
+  {const b=kvBachi(now,A,L,F,mv),ro=-Math.max(-4,Math.min(13,(b.y-G.cy+G.g*1.4)/G.g*4)),tf=`rotate(${ro.toFixed(2)}) scale(${G.bx} ${G.by})`,B=$('#kvBc'),o=1+b.z*G.bx*0.6;
+    B.setAttribute('transform',`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`);$('#kvBb').setAttribute('transform',tf);$('#kvBs').setAttribute('transform',`translate(${o.toFixed(1)} ${(o*1.2).toFixed(1)}) ${tf}`);B.dataset.hit=b.hit?1:'';}
   KV.raf=requestAnimationFrame(kvFrame);}
 function kvToggle(on=!KV.on){if(on===KV.on)return;KV.on=on;KV.see=[];$('#kv').hidden=!on;cancelAnimationFrame(KV.raf);if(on){kvNeck();kvFrame();}dockH();placeSelbar();placeSheet();if(pb)restartPlay();}
 $('#kvX').onclick=()=>kvToggle(false);
