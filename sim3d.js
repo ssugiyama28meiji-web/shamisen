@@ -4416,6 +4416,7 @@ function fingers(notes, w=FW) {
   for (const n of notes) if (n.fin) n.own = true; /* 譜面に書いてある指 */
   const gs = []; for (const n of notes) { const g = gs[gs.length-1]; if (g && Math.abs(g[0].on-n.on) < 1e-6) g.push(n); else gs.push([n]); }
   let L = []; gs.forEach((g, i) => { const p = g.filter(n => n.f).sort((a, b) => a.f-b.f || a.s-b.s);
+    if (p.length > 1 && p.every(n => n.f === p[0].f && !n.fin)) p.splice(1).forEach(n => { n.fin = -1; }); /* 2〜3本の糸の同じツボは、1本の指でまとめて押さえる（指先はいちばん遠い糸） */
     if (p.length > 1) { if (!p.some(n => n.fin)) { p[0].fin = 1; p[1].fin = 3; } p.slice(2).forEach(n => { n.fin = -1; }); return; } /* 和音：低い方を人差し指、高い方を薬指。3つ目は同じ指でまとめて押さえているものとする */
     const n = p[0]; if (!n || n.fin || ['haji', 'suri', 'koki'].includes(n.tech)) return; const nx = gs.slice(i+1, i+3).map(g => g.find(q => q.s === n.s)).find(Boolean); L.push({ n, x: pos(n.f), h: nx && nx.tech === 'haji' && nx.f && nx.f < n.f && pos(n.f)-pos(nx.f) < 9 }); });
   const own = (e, f) => { const n = e.n, M = f === 1 ? e.x-io(e.x) : e.x-ro(e.x, n.s); let c = 0;
@@ -4464,16 +4465,21 @@ function build(song, bpm, yu) {
       const of = at({ x, s: n.s, mid }, f), need = x-of, both = cur[1] && cur[3] && cur[1].on === t && cur[3].on === t ? (need+cur[1].x-io(cur[1].x))/2 : need;
       if (M == null || Math.abs(M+of-x) > 1.25) { M = both; A.push({ t, M, slide: sl }); const r = cur[o]; if (r && r.on < t && Math.abs(M+at(r, o)-r.x) > 1.6) rel(o, t-0.1*K); }
     }
+    /* 高いツボへ行ったあと開放弦になり、次に押さえるのが低いツボ（または、もう押さえない）なら、開放弦が鳴り始めるときに、手を基本の位置（3・4 のあたり）へ戻す */
+    if (M > BASE+12 && g.n.every(n => !n.f && n.tech !== 'haji')) { const q = gs.slice(i+1).find(h => h.n.some(n => n.f)), d = q ? q.t-t : 2; if (d >= 0.3 && (!q || pos(Math.min(...q.n.filter(n => n.f).map(n => n.f))) < pos(5)+0.1)) { M = BASE; A.push({ t, M, back: Math.min(0.32, d*0.5) }); for (const f of [1, 3]) rel(f, t-0.02); } }
     const nx = gs[i+1]; for (const f of [1, 3]) { const e = cur[f]; if (e && nx && nx.t-Math.max(...g.n.map(n => n.end)) > 0.3) rel(f, Math.max(...g.n.map(n => n.end))); }
   });
   /* 次も同じ指で同じ糸を押さえるなら、指を糸から離さずに次のツボへすべらせる（stay）。離すのは、間に開放弦や今より低いツボを鳴らすとき、その指ではじくとき、次がウチのときだけ */
   for (const f of [1, 3]) P[f].forEach((e, i) => { const p = P[f][i-1]; e.stay = !!(p && p.s === e.s && p.mid === e.mid && !e.hit && !e.slide && !N.some(n => n.s === e.s && n.on > p.on+1e-6 && n.on < e.on-1e-6 && (!n.f || pos(n.f) < p.x-0.3)) && !Q.some(q => q.fg === f && q.t > p.on+1e-6 && q.t < e.on+1e-6)); });
   for (const f of [1, 3]) P[f].forEach((e, i) => { const nx = P[f][i+1]; e.in = e.on-0.018; if (e.off > 1e8) e.off = N[N.length-1].end+0.6; if (nx && nx.stay) e.off = nx.on; else if (nx && !nx.slide) e.off = Math.min(e.off, Math.max(e.on+(e.slide ? 0.052 : 0.35*(nx.on-e.on)), nx.on-0.018-0.1*K)); });
   for (const f of [1, 3]) P[f].forEach((e, i) => { const p = P[f][i-1]; e.r = Math.max(0.03, Math.min(MV.press*K, p ? e.in-p.off : 9)); });
-  A.forEach((a, i) => { const p = A[i-1], q = gs.filter(g => g.t < a.t-1e-6).pop(), g = q ? a.t-q.t : 1; if (a.slide) { a.s = a.t-0.05; a.e = a.t+0.035; } else { a.e = a.t-Math.min(MV.shift[1]*K, g*0.2); a.s = Math.max(p ? p.e : -9, a.t-Math.min(MV.shift[0]*K, g*0.62)); } });
+  A.forEach((a, i) => { const p = A[i-1], q = gs.filter(g => g.t < a.t-1e-6).pop(), g = q ? a.t-q.t : 1; if (a.slide) { a.s = a.t-0.05; a.e = a.t+0.035; } else if (a.back) { a.s = Math.max(p ? p.e : -9, a.t-0.03); a.e = a.t+a.back; } else { a.e = a.t-Math.min(MV.shift[1]*K, g*0.2); a.s = Math.max(p ? p.e : -9, a.t-Math.min(MV.shift[0]*K, g*0.62)); } });
   Q.forEach((q, i) => { const p = Q.slice(0, i).reverse().find(x => x.fg === q.fg), n = Q.slice(i+1).find(x => x.fg === q.fg); q.kin = clamp((p ? q.t-p.t : 1)/0.26, 0.3, 1); q.kout = clamp(Math.min((n ? n.t-q.t : 1)/0.26, ((P[q.fg].find(e => e.on > q.t+1e-6) || { on: 1e9 }).on-0.02-q.t)/0.21), 0.3, 1); });
   /* すべらせる時間は手の移動とそろえる。da・db は、手の自然な指の位置から見たツボのずれ（すべる前・後） */
   for (const f of [1, 3]) P[f].forEach((e, i) => { if (!e.stay) return; const p = P[f][i-1], q = gs.filter(g => g.t < e.on-1e-6).pop(), g = e.on-q.t; e.we = e.on-Math.min(MV.shift[1]*K, g*0.2); e.ws = e.on-Math.min(MV.shift[0]*K, g*0.62); e.da = p.x-nat(e.mid ? 2 : f, handM(A, p.on+(p.slide ? 0.035 : 0))); e.db = e.x-nat(e.mid ? 2 : f, handM(A, e.on)); });
+  /* 手が離れていくときは、指も一緒に離す（前のツボに残したままだと、指だけが長く伸びてしまう）。lo・hi は、力を抜いた所から指先がずれてよい幅。和音で広げて押さえるときだけは、その広さまで */
+  for (const f of [1, 3]) P[f].forEach((e, i) => { const g = e.mid ? 2 : f, nx = P[f][i+1], d = e.x-nat(g, A[Math.max(0, last(A, e.on+0.005, 's'))].M); e.lo = Math.min(-GIVE, d); e.hi = Math.max(GIVE, d); if (nx && (nx.stay || nx.slide)) return;
+    const a = A.find(a => a.t > e.on+1e-6 && a.s < e.off && Math.abs(e.x-nat(g, a.M)) > 1.6); if (a) e.off = Math.max(e.on+0.02, Math.min(e.off, a.s-0.01)); });
   const gz = gaze(A, song.total*spt), { Y, YR } = yuriPlan(gs, spt);
   /* --- 撥。ハジキ・ウチ・スリは左手だけで鳴らすので撥は当てない --- */
   const B = []; for (const g of gs) {
@@ -4504,13 +4510,13 @@ const yuriIn = (T, a, b) => { const r = T.YR[last(T.YR, b-1e-4, 'on')]; return !
 function yuri(T, t) { if (!T.yuri || !T.Y.length) return { y: 0, cm: 0 }; const i = last(T.Y, t), a = T.Y[i] || { t: -9, y: 0, cm: 0 }, b = T.Y[i+1]; if (!b) return a; const d = Math.min(b.t-a.t, Y16*T.spt)/2, k = ss((t-(b.t-d))/d); return { y: lerp(a.y, b.y, k), cm: lerp(a.cm, b.cm, k) }; }
 
 /* ---------- 左手の指先と手の位置 ---------- */
-const JN = [-1.3, 0.05, 0.12];
+const JN = [-1.3, 0.05, 0.12], GIVE = 1.9, BASE = pos(3)-0.5; /* BASE=人差し指が 3 のツボに来る、左手の基本の位置 */
 function handM(A, t) { const i = last(A, t, 's'); let M = A.length ? A[Math.max(0, i)].M : 12; if (i > 0 && t < A[i].e) M = lerp(A[i-1].M, A[i].M, ss((t-A[i].s)/(A[i].e-A[i].s))); return M; }
 const nat = (f, M) => M+(f === 1 ? lerp(0.5, 3.0, hiK(M)) : f === 2 ? lerp(3.9, 5.3, hiK(M)) : lerp(6.6, 6.9, hiK(M))); /* 手が M にあるとき、力を抜いた指が来る所 */
 function hand(T, t) {
   const M = handM(T.A, t), k = hiK(M), gi = last(T.gs, t+0.05), op = j => j < 0 || T.gs[j].n.every(n => !n.f) ? 1 : 0, o = gi < 0 ? 0.6 : lerp(op(gi-1), op(gi), ss((t+0.05-T.gs[gi].t)/0.1))*0.8;
   const hov = { 1: [M+lerp(0.5, 3.0, k), 0.2-0.5*o, 0.95+0.9*o], 2: [M+lerp(3.9, 5.3, k), -0.5-0.6*o, 1.9+0.8*o], 3: [M+lerp(6.6, 6.9, k), 0.1-0.7*o, 1.7+0.9*o], 4: [M+lerp(7.3, 7.0, k), 3.6, 0.2] };
-  const st = { 1: 0, 2: 0, 3: 0 }, tip = { 2: hov[2], 4: hov[4] }, at = (s, x) => [x-0.25, sv(s, x), 0.16], pl = {}; let join = 0;
+  const st = { 1: 0, 2: 0, 3: 0 }, tip = { 2: hov[2], 4: hov[4] }, at = (s, x) => [x-0.25, sv(s, x), 0.16], on = (e, f) => { const c = nat(e.mid ? 2 : f, M), x = clamp(e.x, c+e.lo, c+e.hi), q = at(e.s, x); q[2] += Math.min(1.1, Math.abs(e.x-x)*0.5); return q; } /* 押さえる所。手がまだ（もう）遠いときは、手の届く所で少し浮かせて、手と一緒に運ぶ */, pl = {}; let join = 0;
   for (const f of [1, 3]) {
     const E = T.P[f], j = last(E, t+MV.press*T.K+0.02, 'on'), e = E[j], p = E[j-1]; let q = hov[f], w = 0, sl = false, w1 = 0, c2 = e && e.mid ? 1 : 0; /* c2=中指で押さえる度合い（薬指の列だけ） */ /* w1=一の糸を押さえている度合い */
     if (e && e.slide && p && t < e.on+0.035) { const c = ss((t-e.on+0.05)/0.085); q = at(e.s, lerp(p.x, e.x, c)); w = 1; w1 = +(e.s === 0); sl = true; }
@@ -4518,7 +4524,7 @@ function hand(T, t) {
     if (!sl && a && b && b.stay) { c2 = +b.mid; q = at(b.s, nat(b.mid ? 2 : f, M)+lerp(b.da, b.db, ss((t-b.ws)/(b.we-b.ws)))); w = 1; w1 = +(b.s === 0); sl = true; } /* 糸に触れたまま、手と一緒に次のツボへ */
     if (!sl) {
       const win = (e, n) => { if (!e) return 0; const r = e.r, a = e.slide || (e.stay && t >= e.on) ? 1 : ss((t-(e.in-r))/r), b = n && (n.slide || n.stay) ? 0 : ss((t-e.off)/0.06); return a*(1-b); };
-      const we = win(e, E[j+1]), wp = e && (e.slide || e.stay) ? 0 : win(p, e), wn = clamp(we+wp), z = we+wp || 1, pt = e ? p ? mix(at(p.s, p.x), at(e.s, e.x), we/z) : at(e.s, e.x) : q; c2 = we+wp > 0 ? ((e && e.mid ? we : 0)+(p && p.mid ? wp : 0))/(we+wp) : 0; q = mix(c2 ? mix(q, hov[2], c2) : q, pt, wn); w = Math.max(we, wp); w1 = (e && e.s === 0 ? we : 0)+(p && p.s === 0 ? wp : 0);
+      const we = win(e, E[j+1]), wp = e && (e.slide || e.stay) ? 0 : win(p, e), wn = clamp(we+wp), z = we+wp || 1, pt = e ? p ? mix(on(p, f), on(e, f), we/z) : on(e, f) : q; c2 = we+wp > 0 ? ((e && e.mid ? we : 0)+(p && p.mid ? wp : 0))/(we+wp) : 0; q = mix(c2 ? mix(q, hov[2], c2) : q, pt, wn); w = Math.max(we, wp); w1 = (e && e.s === 0 ? we : 0)+(p && p.s === 0 ? wp : 0);
       if (e && p && we > 0 && wp > 0) q = [q[0], q[1], q[2]+Math.min(we, wp)*1.4]; /* 押さえかえるときは指を少し浮かせて運ぶ */
       if (e && e.hit && t < e.on) q = [q[0], q[1], q[2]+1.6*Math.sin(Math.PI*clamp((t-e.on+0.09)/0.09))]; /* ウチ：上から打ち付ける */
     }
@@ -4859,4 +4865,4 @@ class View {
 Sim3D.View = View;
 }
 
-Motion.VER = 'ab74a916';
+Motion.VER = '615ea407';
