@@ -220,6 +220,12 @@ body.prac-on #sv{bottom:var(--prh)}body.prac-on .selbar{bottom:calc(8px + var(--
 .recbox{background:var(--pop);color:var(--ink);border-radius:var(--r2);padding:14px;width:min(900px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px}
 .recbox b{font-size:16px}.recnote{margin:0;font-size:13px;color:var(--mut)}
 #recCv{width:100%;height:auto;border-radius:6px;background:#fff;border:1px solid var(--edge)}
+/* 棹の動き */
+.kv{flex:none;position:relative;z-index:31;background:var(--panel);border-top:1px solid var(--edge);box-shadow:0 -4px 16px #0000001a;padding:4px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}.kv[hidden],body:has(#pv:not([hidden])) .kv{display:none}body:not(:has(#prac:not([hidden]))) .kv{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+.kvh{display:flex;align-items:center;gap:12px;min-height:44px}.kvi{flex:1;min-width:0;display:flex;align-items:baseline;gap:4px 16px;font-size:14px;line-height:1.5;color:var(--mut)}.kvi>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kvPn{max-width:30%;flex:none}#kvTx{font-size:16px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}#kvTx:empty{display:none}#kvNt{min-width:0}#kvNt[hidden],#kvHint[hidden]{display:none}
+#kvX{flex:none;width:44px;height:44px;border:0;border-radius:var(--r1);background:none;color:var(--ink);display:flex;align-items:center;justify-content:center}#kvN{max-width:1400px;margin:0 auto}#kvN svg{display:block}.kvlb{fill:var(--ink);text-anchor:middle;font-weight:600}
+@media(max-width:600px){.kvi{flex-wrap:wrap;gap:0 12px}#kvTx{font-size:15px}#kvNt,#kvHint{font-size:13px}#kvNt{flex:1 1 100%;min-height:20px}#kvHint{flex:1 1 100%}#kvPn{max-width:45%;font-size:13px}}
+@media(max-height:500px){.kvh{min-height:32px}#kvX{margin:-4px 0 -8px}.kv{padding-bottom:4px}}
 .recset{display:flex;flex-direction:column;gap:12px}.recset .fld{margin:0}.rsrow{display:flex;align-items:flex-end;gap:8px}.rsrow .fld{flex:1}.rsto{padding-bottom:12px}#recView{display:flex;flex-direction:column;gap:10px}
 .recpg{height:6px;border-radius:3px;background:var(--edge);overflow:hidden}.recpg i{display:block;height:100%;width:0;background:var(--acc)}
 .recbar{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:14px;flex-wrap:wrap}.recbtns{display:flex;gap:8px}
@@ -286,6 +292,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <div class="lab" id="lab"><div class="inner" id="lIn"><svg id="lSvg"></svg></div></div>
   <div class="grid" id="grid"><div id="gIn"><svg id="gSvg"></svg><div class="ph" id="phG"></div></div></div>
 </main>
+<section class="kv" id="kv" hidden aria-label="棹の動き"><div class="kvh"><div class="kvi"><span id="kvPn"></span><span id="kvTx"></span><span id="kvNt"></span><span id="kvHint">再生すると動きます。音符を押すと場所が出ます。</span></div><button id="kvX" aria-label="棹の動きを閉じる"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="kvN"></div></section>
 <div class="prac" id="prac" hidden role="group" aria-label="練習モード">
   <div class="prow"><div class="prsp" role="group" aria-label="速さ"><button id="prM" aria-label="遅くする">−</button><button id="prV" title="押すと100%に戻します"></button><button id="prP" aria-label="速くする">＋</button></div><button class="prr" id="prR"><small>範囲</small><span></span></button><button id="prX" aria-label="練習モードを終わる" title="練習モードを終わる">×</button></div>
   <div class="prow"><button data-pr="loop">くり返し</button><button data-pr="count" title="始まる前に1小節ぶん数えます">カウント</button><button data-pr="metro" title="再生に拍の音を重ねます">メトロノーム</button></div>
@@ -348,6 +355,7 @@ kbd{font:13px/1 ui-monospace,monospace;border:1px solid var(--edge);border-radiu
   <button data-m="trans"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h4M10 13h4M16 9h4"/><path d="M18 20v-7M15.5 15.5 18 13l2.5 2.5M6 4v7M3.5 8.5 6 11l2.5-2.5"/></svg><span>移調（キーを変える）</span></button>
   <div class="mh">練習</div>
   <button data-m="prac"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.5-5.8L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.5 5.8L4 15.5M4 20v-4.5h4.5"/></svg><span>練習モード（速さ・くり返し）</span></button>
+  <button data-m="kv"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="7" width="7" height="10" rx="2"/><path d="M2 10.5h13M2 13.5h13M5 8v8M9.5 10.5v3"/></svg><span>棹の動きを見る</span></button>
   <div class="mh">パート</div>
   <button data-m="padd"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>パート追加</span></button>
   <button data-m="pdel"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>パート削除</span></button>
@@ -1177,7 +1185,7 @@ function startPlay(fromM,toM,quick){
   const pump=()=>{if(!pb)return;const lim=ac.currentTime+0.8;
     while(pb.loop&&pb.end<lim+0.7){const[a,b]=prRange(),n=playSched(a,b,pb.end,PR.metro,o);if(n.end-pb.end<0.05){pb.loop=false;break;} /* くり返し：終わる前に、次の1回分をすき間なく足す */
       pb.q=pb.q.slice(pb.qi).concat(n.q);pb.qi=0;pb.map=pb.map.slice(pb.mi).concat(n.map);pb.mi=0;pb.end=n.end;}
-    while(pb.qi<pb.q.length&&pb.q[pb.qi].w<lim){const e=pb.q[pb.qi++];if(e.x)pb.srcs.push(...playNote(e.x.m,e.w,e.d,e.x.n,e.x.dy).map(s=>({s,e:e.w+e.d+0.4})));else pb.srcs.push({s:click(e.w,e.c),e:e.w+0.1});}
+    while(pb.qi<pb.q.length&&pb.q[pb.qi].w<lim){const e=pb.q[pb.qi++];if(e.x&&KV.on)KV.see.push({w:e.w,e:e.w+e.d,x:e.x});if(e.x&&e.x.off)continue;if(e.x)pb.srcs.push(...playNote(e.x.m,e.w,e.d,e.x.n,e.x.dy).map(s=>({s,e:e.w+e.d+0.4})));else pb.srcs.push({s:click(e.w,e.c),e:e.w+0.1});}
     if(pb.srcs.length>400){const now=ac.currentTime;pb.srcs=pb.srcs.filter(o=>o.e>now);}};
   pump();pb.timer=setInterval(pump,120);document.body.classList.add('playing');$('#playIc').setAttribute('d','M6 6h12v12H6z');$('#bPlay').setAttribute('aria-label','停止');svBtn(true);loop();
 }
@@ -1186,16 +1194,16 @@ function startPlay(fromM,toM,quick){
 function playSched(stM,endM,at0,clicks,o){
   const sec0=timeMap(),sp=o&&o.spd||SPD,sec=t=>sec0(t)/sp;
   const all=[];
-  S.parts.forEach((pt,pi)=>{if(pt.mute)return;withPart(pi,()=>{
+  S.parts.forEach((pt,pi)=>{const off=pt.mute&&KV.on&&!REC; /* 棹の動きを見ているときは、消音のパートも鳴らさずに一覧に入れる */if(pt.mute&&!off)return;withPart(pi,()=>{
     const notes=S.items.filter(n=>n.k==='note').map(n=>({...n})),skip=new Set(),byT=new Map(),E=[];
     for(const n of notes){let a=byT.get(n.t);if(!a)byT.set(n.t,a=[]);a.push(n);}
     for(const tie of S.items.filter(i=>i.k==='mark'&&i.type==='tie').sort((x,y)=>y.t-x.t)) /* 後ろのタイから: 3つ以上つながるタイも1つの音にまとめる */for(const a of (byT.get(tie.t)||E).filter(a=>!tie.ts||tie.ts.includes(a.s)))for(const c of (byT.get(tie.t+tie.d)||E).filter(n=>n.s===a.s&&n.f===a.f&&!skip.has(n))){skip.add(c);a.d+=c.d;}
     const dyf=mkDyn(S.items);
     const kgb=S.items.filter(m=>m.k==='mark'&&m.type==='box'&&m.kg),inKg=t=>kgb.some(b=>t>=b.t&&t<b.t+b.d);
-    for(const n of notes)if(!skip.has(n)){const g=dyf.gov(n.t);if(g||!DYN)n.dynFix=true;all.push({n,m:midiOf(n.s,n.f,n.t),dy:DYN?dyf(n.t)*(!g&&inKg(n.t)?KG_V/(n.red?RED_V:1):1):1});}
+    for(const n of notes)if(!skip.has(n)){const g=dyf.gov(n.t);if(g||!DYN)n.dynFix=true;all.push({n,pi,off,m:midiOf(n.s,n.f,n.t),dy:DYN?dyf(n.t)*(!g&&inKg(n.t)?KG_V/(n.red?RED_V:1):1):1});}
   });});
   /* 同時に弾く音（和音・ほかのパート）が多いほど1音ずつを小さくして、重なった音が急に大きくなって割れないようにする */
-  {const cnt=new Map();for(const x of all)cnt.set(x.n.t,(cnt.get(x.n.t)||0)+1);for(const x of all)x.dy/=Math.sqrt(cnt.get(x.n.t));}
+  {const cnt=new Map();for(const x of all)if(!x.off)cnt.set(x.n.t,(cnt.get(x.n.t)||0)+1);for(const x of all)x.dy/=Math.sqrt(cnt.get(x.n.t)||1);}
   /* 先に「いつ何を鳴らすか」の一覧だけ作り、実際の音は少し先の分ずつ用意する（長い曲でも重くならないように） */
   const map=[],q=[];let at=at0;all.sort((x,y)=>x.n.t-y.n.t);
   for(const i of o&&o.flat?Array.from({length:endM-stM},(_,i)=>stM+i):playOrder(stM,endM)){
@@ -1221,7 +1229,7 @@ function loop(){
   pb.raf=requestAnimationFrame(loop);
 }
 function svBtn(on){const b=$('#svPlay');b.querySelector('path').setAttribute('d',on?'M6 6h12v12H6z':'M8 5v14l11-7z');b.querySelector('span').textContent=on?'停止':'再生';}
-function stopPlay(){if(!pb)return;$('#prCnt').hidden=true;clearInterval(pb.timer);for(const o of pb.srcs){try{o.s.stop()}catch(e){}}cancelAnimationFrame(pb.raf);pb=null;document.body.classList.remove('playing');$('#playIc').setAttribute('d','M8 5v14l11-7z');svBtn(false);$('#svPh').style.display='none';scLastG=null;$('#bPlay').setAttribute('aria-label','再生');}
+function stopPlay(){if(!pb)return;$('#prCnt').hidden=true;clearInterval(pb.timer);for(const o of pb.srcs){try{o.s.stop()}catch(e){}}cancelAnimationFrame(pb.raf);pb=null;KV.see=[];document.body.classList.remove('playing');$('#playIc').setAttribute('d','M8 5v14l11-7z');svBtn(false);$('#svPh').style.display='none';scLastG=null;$('#bPlay').setAttribute('aria-label','再生');}
 
 /* ---------- ダイアログ ---------- */
 let mDone=null;
@@ -1334,6 +1342,7 @@ function help(){
   <li>グリッドの下には休符・記号（タイ・強弱・枠）・セクション名・コメントの行があります。コメントは小さな丸で表し、長さはありません。セクション名を置いた小節は、譜面では新しい段から始められます（プレビューの「セクションで段を区切る」）。</li>
   <li><b>歌詞</b>：メニューの「歌詞の行を追加」で、グリッドのいちばん下に歌詞の行が出ます（3行まで）。</li>
   <li><b>練習モード</b>：メニューの「練習モード」で、下にバーが出ます。速さ（50〜120%。音の高さは変わりません）、練習する範囲、くり返し、始まる前のカウント、メトロノームを選んで、再生ボタンで始めます。小節を選んで「練習」を押すと、そこだけを練習できます。</li>
+  <li><b>棹の動き</b>：メニューの「棹の動きを見る」で、下に三味線の棹が出ます。再生すると、編集中のパートを実際に弾くときの動き（押さえるツボ、鳴る糸、撥の向き、スリのすべり）を見せます。丸は白が後撥、赤が前撥、点線は次の音です。スクイは撥が下からすくい上げ、ハジキとウチは左手で鳴らすので撥は出ません。「消音」のパートも動きだけ見られます。止めているときに音符を押すと、その場所が出ます。</li>
   <li><b>移調</b>：メニューの「移調（キーを変える）」で、曲全体の高さを半音ずつ変えられます。糸とツボを選び直すか、本数だけを変えるか、調子も選び直すかを選べます。</li>
   <li><b>リンクで渡す</b>：メニューの「リンクで渡す」で、譜面の入ったリンクと QR コードを作れます。受け取った人が開くと、その人の曲の一覧に入ります。長い曲はファイルで渡します。</li>
   <li>選択中に、設定やボタン以外の場所を押すと選択が解除されます。</li>
@@ -1538,7 +1547,7 @@ document.addEventListener('pointerdown',e=>{if(!cm.hidden&&!cm.contains(e.target
 /* 選択中に、出ている選択肢（設定・範囲ボタン・メニュー）以外の場所を押したら選択を解除 */
 document.addEventListener('pointerdown',e=>{
   if(!(SEL.size||selBox)||!cm.hidden)return;
-  if(e.target.closest('#prac,#selbar,#sheet,#cm,#menu,#bMenu,#modal,#toast,#gIn,#strip,#pv,#sv,#bUndo,#bRedo'))return;
+  if(e.target.closest('#prac,#kv,#selbar,#sheet,#cm,#menu,#bMenu,#modal,#toast,#gIn,#strip,#pv,#sv,#bUndo,#bRedo'))return;
   clearSel();
 },true);
 
@@ -2792,7 +2801,7 @@ document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target))
 menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;menu.hidden=true;
   if(b.dataset.m.startsWith('x:')){openX(XS.find(x=>'x:'+x.dataset.id===b.dataset.m));return;}
   if(b.dataset.m==='osave'){saveOver();return;}if(b.dataset.m==='saveas'){saveAs();return;}if(b.dataset.m==='song'){songSettings();return;}
-  const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click(),arec:recDialog,manual:openManual,share:shareDialog,trans:transposeDialog,prac:()=>{const m=selMeas();if(m)clearSel();prOpen(m||undefined);},ayt:ytDialog,acomp:composeDialog,aiset:()=>aiSetup(false)}[b.dataset.m];if(fx){fx();return;}
+  const fx={mopen:()=>$('#midiIn').click(),msave:saveMidi,xopen:()=>$('#xmlIn').click(),xsave:saveXml,aopen:()=>$('#audIn').click(),arec:recDialog,manual:openManual,kv:()=>kvToggle(),share:shareDialog,trans:transposeDialog,prac:()=>{const m=selMeas();if(m)clearSel();prOpen(m||undefined);},ayt:ytDialog,acomp:composeDialog,aiset:()=>aiSetup(false)}[b.dataset.m];if(fx){fx();return;}
   ({new:()=>{saveNow();loadSong({v:3,title:'無題の曲',tun:{kind:'niage',base:4}});toast('新しい曲を作りました');},list:songList,sample:openSample,tk:tkList,open:openFile,pref:appSettings,copy:copyJSON,paste:pasteJSON,prev:openPreview,padd:addPart,pdel:delPart,pord:orderParts,pset:partSettings,score:openScore,lyra:addLyr,lyrd:delLyr,zi:()=>zoom(1.25),zo:()=>zoom(0.8),help})[b.dataset.m]();});
 $('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text(),f.name);};
 $('#bSave').onclick=saveOver;
@@ -3646,10 +3655,10 @@ function prRange(){if(!PR.r)return[0,Math.max(1,contentMeas())];const a=Math.min
 /* 鳴らしている途中で設定を変えたとき：今の小節の頭から鳴らし直す（カウントはしない） */
 function restartPlay(){if(pb)startPlay(measAt(playTick()).i,null,true);}
 function prText(){if(!PR.r)return'曲全体';const[a,b]=prRange();return b-a===1?`${a+1}小節目`:`${a+1}〜${b}小節`;}
-function renderPrac(){const el=$('#prac');document.body.classList.toggle('prac-on',PR.on);el.hidden=!PR.on;
+function renderPrac(){const el=$('#prac');el.hidden=!PR.on;
   if(PR.on){$('#prV').innerHTML=`<b>${PR.spd}%</b><small>♩=${Math.round(tempoAt(MS[prRange()[0]].t)*PR.spd/100)}</small>`;$('#prM').disabled=PR.spd<=50;$('#prP').disabled=PR.spd>=120;
     $('#prR').lastElementChild.textContent=prText();$('#prR').setAttribute('aria-label',`練習する範囲：${prText()}`);el.querySelectorAll('[data-pr]').forEach(b=>b.setAttribute('aria-pressed',String(!!PR[b.dataset.pr])));}
-  document.documentElement.style.setProperty('--prh',(PR.on?el.offsetHeight:0)+'px');prBand();}
+  dockH();prBand();}
 /* 練習する範囲を、グリッドと上の譜面に帯で見せる */
 function prBand(){for(const[id,box]of[['prG','#gIn'],['prS','#sIn']]){let d=$('#'+id);if(!d){d=document.createElement('div');d.id=id;d.className='prband';d.hidden=true;$(box).appendChild(d);}
   d.hidden=!(PR.on&&PR.r);if(d.hidden)continue;const[a,b]=prRange(),x=MS[a].t,y=MS[b-1].t+MS[b-1].len;d.style.left=x*px()+'px';d.style.width=(y-x)*px()+'px';}}
@@ -3671,7 +3680,7 @@ async function prRangeDialog(){
 $('#prac').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const sp=v=>{v=Math.min(120,Math.max(50,v));if(v===PR.spd)return;PR.spd=v;prSave();renderPrac();restartPlay();};
   if(b.id==='prM')sp(PR.spd-5);else if(b.id==='prP')sp(PR.spd+5);else if(b.id==='prV')sp(100);else if(b.id==='prX')prClose();else if(b.id==='prR')prRangeDialog();
   else if(b.dataset.pr){PR[b.dataset.pr]=!PR[b.dataset.pr];prSave();renderPrac();if(b.dataset.pr!=='count')restartPlay();}});
-if(window.ResizeObserver)new ResizeObserver(()=>{if(PR.on)document.documentElement.style.setProperty('--prh',$('#prac').offsetHeight+'px');}).observe($('#prac'));
+if(window.ResizeObserver)new ResizeObserver(()=>{if(PR.on)dockH();}).observe($('#prac'));
 
 /* ---------- 糸とツボの選び方（移調で使う） ----------
    fgGroups: パートの音を、同時に弾く音ごとにまとめる。タイの続きは頭の音にまとめる。u: {ns 音,t,e,s,f,m 高さ,tech} */
@@ -3760,7 +3769,7 @@ async function transposeDialog(){
   if(pb)restartPlay();toast((n?`曲全体を半音${nm(n).replace('る','ました')}`:'調子を変えました')+(plan.tn&&n?`（${tunText()}）`:plan.oct?`（${plan.oct}音は1オクターブずらしました）`:''));}
 
 /* ---------- リンクで渡す：譜面を縮めて URL の # の後ろに入れる（どこにも送らない。開いた人の端末で元に戻す） ---------- */
-const LKB='https://ssugiyama28meiji-web.github.io/shamisen/',LKH='#s=1',LKMAX=8000,QRMAX=1400;
+const LKB='https://ssugiyama28meiji-web.github.io/shamisen/',LKH='#s=2',LKH1='#s=1',LKMAX=8000,QRMAX=1400;
 const LK={k:['note','rest','mark','cmt','lyr'],m:['tie','cresc','dim','box','harm','sec','dyn'],t:['','haji','sukui','suri','uchi','koki','oshi'],tn:['hon','niage','sansage','ichisage','rokusage','custom'],tu:[0,3,5,6],v:['ppp','pp','p','mp','mf','f','ff','fff']};
 const lkTun=t=>[Math.max(0,LK.tn.indexOf(t.kind)),t.base,...(t.kind==='custom'?t.custom.slice(1):[])],lkTunR=a=>({kind:LK.tn[a[0]],base:a[1],custom:[0,a[2]||5,a[3]||12]});
 function linkPack(pis){
@@ -3790,10 +3799,68 @@ async function lkPipe(bytes,T,max){const rd=new Blob([bytes]).stream().pipeThrou
   const r=new Uint8Array(n);let o=0;for(const v of out){r.set(v,o);o+=v.length;}return r;}
 const b64u=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-const lkCan=()=>typeof CompressionStream==='function'&&typeof DecompressionStream==='function';
+const lkCan=()=>typeof DecompressionStream==='function'; /* 前の形（#s=1）のリンクを読むときだけ使う */
+/* 譜面専用の縮め方：次に来る値を、前の音・前のくり返し・小節の中の位置・前のパートの動きから予想し、当たるほど少ない文字で書く（算術符号）。
+   書く側と読む側で予想が1つでもずれると戻せないので、計算は端末によって変わらない整数だけで行う。ここを変えるときは #s=3 を足し、前の形も読めるように残す */
+const LZ=(()=>{
+  const T=[1,2,3,6,10,16,27,45,73,120,194,310,488,747,1101,1546,2047,2549,2994,3348,3607,3785,3901,3975,4024,4052,4070,4080,4088,4092,4093,4094,4095];
+  const sq=d=>{if(d>2047)return 4095;if(d<-2047)return 1;const w=d&127,i=(d>>7)+16;return(T[i]*(128-w)+T[i+1]*w+64)>>7;},ST=new Int16Array(4096);{let p=0;for(let x=-2047;x<=2047;x++){const v=sq(x);for(let i=p;i<=v;i++)ST[i]=x;p=Math.max(p,v+1);}for(let i=p;i<4096;i++)ST[i]=2047;}
+  const HB=18,HM=(1<<HB)-1,RT=Array.from({length:64},(_,n)=>Math.floor(65536/(n+1.4)));
+  return(src,cols)=>{ /* src: 読むときの元（Uint8Array）。null なら書く。cols: 列の数（混ぜ方を列ごとに覚える） */
+    const C=12,P=new Uint16Array(C<<HB).fill(32768),N=new Uint8Array(C<<HB),WT=new Int32Array(cols*256*C).fill(14000),out=[];let lo=0,hi=0xffffffff,x=0,ip=0;
+    const st=new Int32Array(C),ix=new Int32Array(C);if(src)for(let i=0;i<4;i++)x=(x<<8|(src[ip++]|0))>>>0;
+    let tr=false;const bit=(b,h,nc,col,tree)=>{const w0=(col*256+tree)*C;let dot=0;
+      for(let i=0;i<nc;i++){let k=Math.imul(h[i]+tree*0x9E3779B1|0,0x2545F491);k^=k>>>15;const j=ix[i]=(i<<HB)+(k&HM),n=N[j];let s=ST[P[j]>>4];if(!n)s=0;else if(n<3)s=s*3>>2;st[i]=s;dot+=Math.imul(s,WT[w0+i])>>8;}
+      const s=Math.max(-2047,Math.min(2047,dot>>8)),p=sq(s);
+      if(!tr){const r=(hi-lo)>>>0,mid=lo+Math.floor(r/4096)*p+Math.floor((r%4096)*p/4096);if(src)b=x<=mid?1:0;if(b)hi=mid;else lo=mid+1;
+      while(((lo^hi)&0xff000000)===0){if(!src)out.push(hi>>>24);lo=(lo<<8)>>>0;hi=(hi<<8|255)>>>0;if(src)x=(x<<8|(src[ip++]|0))>>>0;}}
+      const er=Math.imul((b<<12)-p,40);for(let i=0;i<nc;i++){WT[w0+i]+=(Math.imul(st[i],er)+32768)>>16;const j=ix[i],n=N[j];P[j]+=Math.trunc(((b?65535:0)-P[j])*RT[n]/65536);if(n<60)N[j]=n+1;}
+      return b;};
+    const sym=(v,h,nc,col)=>{let t=1;for(let i=7;i>=0;i--)t=t<<1|bit(v>>i&1,h,nc,col,t);return t&255;};
+    return{sym,set train(v){tr=v;},end(){if(!src){out.push(lo>>>24,lo>>>16&255,lo>>>8&255,lo&255);while(out.length&&!out[out.length-1])out.pop();}return new Uint8Array(out);}};};
+})();
+/* d は linkPack の形。src があれば読む */
+function linkZip(d,src,raw){const z=LZ(src,8);if(!raw){z.train=true;linkModel(z,PRE(),null);z.train=false;}d=linkModel(z,d,src);return src?d:z.end();}
+function linkModel(z,d,src){
+  const H=new Int32Array(12),mix=(a,b)=>{let h=Math.imul(a^(b+0x7F4A7C15|0),0x5BD1E995);return h^h>>>13;};
+  /* 文字（曲名・パート名・変化の一覧・記入した文字）をまとめて先に書く */
+  let tb=src?null:new TextEncoder().encode(JSON.stringify([...d.slice(0,9),d[9].map(p=>[p[0],p[1],p[2],p[4],p[3][0].length])])),n=tb?tb.length:0,c1=0,c2=0,c3=0,c4=0;
+  const num=v=>{let r=0;for(let i=2;i>=0;i--){H[0]=i;r=r<<8|z.sym(v>>i*8&255,H,1,7);}return r;};n=num(n);if(n>400000)throw new Error('big');if(src)tb=new Uint8Array(n);
+  for(let i=0;i<n;i++){H[0]=0;H[1]=mix(1,c1);H[2]=mix(mix(2,c1),c2);H[3]=mix(mix(mix(3,c1),c2),c3);H[4]=mix(mix(mix(mix(4,c1),c2),c3),c4);const v=tb[i]=z.sym(tb[i],H,5,6);c4=c3;c3=c2;c2=c1;c1=v;}
+  if(src){const h=JSON.parse(new TextDecoder().decode(tb));if(!Array.isArray(h)||!Array.isArray(h[9]))throw new Error('form');d=[...h.slice(0,9),h[9].slice(0,16).map(p=>[p[0],p[1],p[2],[p[4],[],[],[],[],[]],p[3]])];}
+  const bar=Math.max(120,Math.round(480*(+d[2]||4)/(+d[3]||4)))|0,LN=[0,30,60,120,240,480,90,180,360,720,40,80,160,20,10,15,45,420,450,390,150,300,210,270,330,840,960,1440,1920],D=[[],LN.slice(),Array.from({length:75},(_,i)=>i),LN.slice(),[0,35,1,2,3,4,5,6],[0,1]];let prv=new Map();
+  /* 大きい数は、列ごとに出てきた順の番号にして書く（初めての数だけ、そのまま書く） */
+  const val=(v,c,nc)=>{const L=D[c];let k=src?0:L.indexOf(v);if(!src&&k<0)k=255;k=z.sym(k,H,nc,c);if(k===255){const g=num(src?0:v);if(L.length<255)L.push(g);return g;}if(k>=L.length)throw new Error('form');return L[k];};
+  d[9].forEach((p,pi)=>{const c=p[3],M=src?c[0]|0:c[0].length,K=src?[]:c[0];if(M>40000)throw new Error('big');let t=0,tz=0,tg=0;const me=new Map(),R=[];const h=[0,0,0,0,0,0,0];
+    const seen=new Map();let mp=-1;
+    for(let j=0;j<M;j++){const r=[0,0,0,0,0,0];let q=0;const pr=R[j-1]||r,p2=R[j-2]||r,m=mp>=0&&R[mp]||null;
+      for(let c0=0;c0<6;c0++){const col=c0,ps=t%bar,up=me.get(t-bar),pv=prv.get(t);
+        const S=mix(col+1,q);
+        H[0]=S;H[1]=mix(mix(S,11),pr[col]);H[2]=mix(mix(S,12),h[1]);H[3]=mix(mix(S,13),h[2]);H[4]=mix(mix(S,14),h[3]);H[5]=mix(mix(S,15),h[5]);
+        H[6]=mix(mix(S,16),ps);H[7]=mix(mix(mix(col,17),m?m[col]+1:0),m&&m.ok===col?1:0);H[8]=mix(mix(mix(S,18),ps),up?up[col]+1:0);
+        H[9]=mix(mix(mix(S,19),pv?pv[col]+1:0),col?r[0]:pr[1]);H[10]=mix(mix(mix(col,20),pr[col]),p2[col]);H[11]=mix(mix(mix(S,21),ps),pr[2]);
+        let v=0;
+        if(!src){if(col===0)v=+K[j];else if(col===1)v=c[1][j];else if(col===2)v=c[3][j];else if(col===3)v=c[2][j];else if(col===4)v=c[4][j];
+          else{const g=c[5][j];if(!g)v=0;else if(r[0]<2){if(g>tg)v=1;else v=tg-g+2;}else v=1;}}
+        if(col===0)v=z.sym(v,H,12,0);else v=val(v,col,12);
+        if(col===1)t+=v;if(col===5&&v){if(r[0]<2){if(v===1)tg++;}else tz++;}
+        r[col]=v;q=mix(q,v);if(m&&m.ok===col)m.ok=m[col]===v?col+1:-1;
+        if(src){if(col===0)K.push(v);else if(col===1)c[1].push(v);else if(col===2)c[3].push(v);else if(col===3)c[2].push(v);else if(col===4)c[4].push(v);else c[5].push(!v?0:r[0]<2?(v===1?tg:tg-v+2):tz);}
+      }
+      R.push(r);me.set(t,r);for(let i=6;i>0;i--)h[i]=mix(h[i-1],q);h[0]=0;
+      /* 同じ並びが前にあれば、その続きを予想に使う */
+      if(mp>=0&&R[mp]&&R[mp].every((v,i)=>v===r[i]))mp++;else mp=-1;const key=h[4];if(mp<0&&seen.has(key))mp=seen.get(key)+1;seen.set(key,j);if(R[mp])R[mp].ok=0;if(mp>j)mp=-1;}
+    if(src)c[0]=K.join('');prv=me;});
+  return d;}
+/* 予想の下準備：見本「六段」の並びを先に覚えさせておく。この文字列を変えると、渡し済みの #s=2 のリンクが読めなくなるので変えない */
+const LKPRE='__9gXxl5pREyGmJRnU4V90q0ggK1u8xWohiKpeM5qKFV9n2qnTpOYviut3oV-li4M6sYW4wzh-g8kgpOzY5IRf_3pMsjtpwvVirHVUhezAciElXOiPRa_TG02PCRqL1BOUXLxT9IXO2seotdb7ob2oRA623cQsKOyVGbRUKYo2QKEquWljoT-nYPyLdtTmLKtz3AMUlZFfJpO_QM1qtjk3Xbz3n-XptOPGTDD22tHJ0uk5WX1ZUzFxEhXtJoJrP99sVKXGT29PayF0p9m_YI3qCrSxjbEKf_MMQhX2SpPTBcSQnkEbkMmVNF-GGJkYvuR2SAwrXiWVh_SJFBN-tUDTocjcm2aQSwR6plMzwPeQG8bZkzTHzoGl9ImE9Uu6IVF87RF0WzKkkjhVGrVSQEEMkzgW5SLIH1hzBmVDKmMBYwQ6C1-DgmmmO8Geo5i2nPeP4K7rNIlEg3wLQlzO2eTrD4t2Obt6xow1vPABFwdF5N_qlBdBYXUHCXrdn3h3Z4nATnPgr5m8tFYBimCv2Hc32jBAHy10smydSSNZGdqPCAY61WCLY_6jKXTXdYJCAldRPsJdpy25D1VfkHbKWIqz4vsubEMRUlW4pcmzwGy52Vne5viM5KCo7QkTPbN-5hUyQgfZ4YJIqpZw';let lkPre=null;
+function PRE(){if(!lkPre){lkPre={};lkPre=JSON.stringify(linkZip(null,unb64u(LKPRE),true));}return JSON.parse(lkPre);}
 /* ?openExternalBrowser=1 は、LINE の中の画面ではなく、ふだんのブラウザで開いてもらうための印（ほかでは何も起きない） */
-async function linkMake(pis){return LKB+'?openExternalBrowser=1'+LKH+b64u(await lkPipe(new TextEncoder().encode(JSON.stringify(linkPack(pis))),CompressionStream,4e6));}
-async function linkRead(h){return linkUnpack(JSON.parse(new TextDecoder().decode(await lkPipe(unb64u(h.slice(LKH.length)),DecompressionStream,4e6))));}
+/* 先頭の2バイトは確かめ用（途中で切れたリンクを、ちがう譜面として開かないため） */
+const lkSum=u=>{let h=0x811C9DC5;for(const b of u)h=Math.imul(h^b,0x01000193);return(h^h>>>16)&0xffff;};
+function linkMake(pis){const b=linkZip(linkPack(pis)),c=lkSum(b),u=new Uint8Array(b.length+2);u[0]=c>>8;u[1]=c&255;u.set(b,2);return LKB+'?openExternalBrowser=1'+LKH+b64u(u);}
+async function linkRead(h){if(h.startsWith(LKH1))return linkUnpack(JSON.parse(new TextDecoder().decode(await lkPipe(unb64u(h.slice(LKH1.length)),DecompressionStream,4e6))));
+  const u=unb64u(h.slice(LKH.length)),b=u.subarray(2);if(b.length<8||lkSum(b)!==(u[0]<<8|u[1]))throw new Error('sum');return linkUnpack(linkZip(null,b));}
 /* QR コード（バイト・誤り訂正 L）。文字列 → 白黒のます目 */
 function qrMake(txt){
   const E=[0,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],B=[0,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25];
@@ -3827,8 +3894,7 @@ async function shareDialog(){
     <div id="lkB"></div><p class="note">リンクの中に譜面が入っています。インターネットのどこにも預けません。受け取った人が開くと、その人の曲の一覧に入ります。あとで譜面を直しても、渡したリンクの中身は変わりません。</p>
     <button type="button" class="btn" id="lkF">ファイルで渡す（全パート）</button>`;
   const make=async()=>{const my=++seq,v=$('#lkP')?$('#lkP').value:'all',B=$('#lkB');url='';
-    if(!lkCan()){B.innerHTML='<p class="gkst warn">このブラウザではリンクを作れません。下の「ファイルで渡す」を使ってください。</p>';return;}
-    let u;try{u=await linkMake(v==='all'?S.parts.map((p,i)=>i):[+v]);}catch(e){if(my===seq)B.innerHTML='<p class="gkst ng">リンクを作れませんでした。下の「ファイルで渡す」を使ってください。</p>';return;}
+    let u;try{u=linkMake(v==='all'?S.parts.map((p,i)=>i):[+v]);}catch(e){if(my===seq)B.innerHTML='<p class="gkst ng">リンクを作れませんでした。下の「ファイルで渡す」を使ってください。</p>';return;}
     if(my!==seq||!$('#lkB'))return;const one=S.parts.length>1&&v==='all';
     if(u.length>LKMAX){B.innerHTML=`<p class="gkst warn">曲が長いので、リンクには入りきりません。${one?'「渡すパート」で1つ選ぶか、':''}下の「ファイルで渡す」を使ってください。</p>`;return;}
     url=u;const q=u.length<=QRMAX?qrMake(u):null;
@@ -3841,14 +3907,72 @@ async function shareDialog(){
   $('#mOk').classList.remove('pri');make();await p;$('#mOk').classList.add('pri');}
 /* リンクを開いたとき：中身を見せてから、曲の一覧に足す（今ある曲は変えない） */
 async function linkTake(){
-  const h=location.hash;if(!h.startsWith(LKH))return;try{history.replaceState(null,'',location.pathname);}catch(e){}
-  if(!lkCan()){await modal('譜面を開けません','<p class="note">このブラウザは古いため、リンクの譜面を開けません。ブラウザや端末を新しくするか、ファイルで送ってもらってください。</p>',{ok:'閉じる',noCancel:true});return;}
+  const h=location.hash;if(!h.startsWith(LKH)&&!h.startsWith(LKH1))return;try{history.replaceState(null,'',location.pathname);}catch(e){}
+  if(h.startsWith(LKH1)&&!lkCan()){await modal('譜面を開けません','<p class="note">このブラウザは古いため、リンクの譜面を開けません。ブラウザや端末を新しくするか、ファイルで送ってもらってください。</p>',{ok:'閉じる',noCancel:true});return;}
   let d;try{d=await linkRead(h);}catch(e){await modal('譜面を開けません','<p class="note">リンクが途中で切れているか、こわれています。送った人に、もう一度リンクをコピーして送ってもらってください。</p>',{ok:'閉じる',noCancel:true});return;}
   let x=2166136261;for(let i=0;i<h.length;i++)x=Math.imul(x^h.charCodeAt(i),16777619)>>>0;const id='lk'+x.toString(36),had=!!lib[id],nn=d.parts.reduce((a,p)=>a+p.items.filter(i=>i.k==='note').length,0);
   const ok=await modal('譜面を受け取りました',`<div class="lkc"><b>${esc(d.title)}</b>${d.author?`<small>${esc(d.author)}</small>`:''}<small>${d.parts.length}パート（${d.parts.map(p=>esc(p.name)).join('・')}）・音符${nn}個</small></div>
     ${had?'<div class="imode"><label><input type="radio" name="lkM" value="old" checked><span><b>前に受け取った譜面を開く</b><small>自分で直した所も残っています</small></span></label><label><input type="radio" name="lkM" value="new"><span><b>もう1つ新しく入れる</b><small>送られてきたままの譜面を、別の曲として足します</small></span></label></div>':'<p class="note">「開く」を押すと、曲の一覧に足して開きます。今までの曲はそのまま残ります。</p>'}`,{ok:'開く',noFocus:true});
   if(!ok)return;const old=had&&$('#mB').querySelector('[name=lkM]:checked').value==='old';if(TKE)await tkFinish(false);saveNow();if(old&&lib[id].data)loadSong(lib[id].data,id);else loadSong(d,had?uid():id);toast(`「${S.title}」を開きました`);}
 addEventListener('hashchange',linkTake);
+/* ---------- 棹の動き：再生に合わせて、今のパートを実際の三味線ならどう弾くか（押さえるツボ・鳴る糸・撥）を棹の絵で見せる ---------- */
+/* see: 再生で鳴らす（鳴らした）音 {w:始まり,e:終わり,x}。止まっているときは、選んでいる音を見せる */
+const KV={on:false,see:[],key:'',raf:0,G:null};
+const dockH=()=>{const h=(PR.on?$('#prac').offsetHeight:0)+(KV.on?$('#kv').offsetHeight:0);document.body.classList.toggle('prac-on',PR.on||KV.on);document.documentElement.style.setProperty('--prh',h+'px');};
+/* 棹の絵。ツボの位置は本物と同じ割合（1オクターブ＝糸の半分）。三の糸が上、一の糸が下（譜面と同じ向き） */
+function kvNeck(){
+  KV.w=$('#kvN').clientWidth+'x'+innerHeight;const box=$('#kvN'),W=Math.max(300,Math.round(box.clientWidth)),lowH=innerHeight<500,sm=W<700||lowH,hw=sm?44:Math.min(150,W*0.13),pad=sm?20:30,L=(W-hw-pad)/1.16,gap=lowH?16:sm?20:26,nh=gap*2+(lowH?14:sm?20:26),bh=sm?nh*1.4:Math.min(150,Math.max(nh*1.5,L*0.15)),top=Math.max(4,20-(bh-nh)/2),H=Math.round(bh+top+6),cy=top+bh/2;
+  const x0=hw,y=s=>cy+(1-s)*gap,fx=f=>x0+L*(1-2**(-f/12)),xk=x0+L,bx=x0+L*0.775,bw=W-pad-bx,nt=cy-nh/2,nb=cy+nh/2,R=Math.min(22,bw*0.16),e=sm?4:8;
+  KV.G={y,fx,xk,gap,bx,bw,r:lowH?8:sm?10:13,bs:lowH?0.7:sm?0.85:1.25};
+  const peg=(x,up)=>{const a=up?nt-2:nb+2,d=up?-1:1,l=sm?10:20,w=sm?3.5:6;return`<path d="M${x-w*0.6} ${a-d*8}L${x-w} ${a+d*l}Q${x} ${a+d*(l+5)} ${x+w} ${a+d*l}L${x+w*0.6} ${a-d*8}Z" fill="url(#kvPg)" stroke="#0006"/>`;};
+  let lab='',last=-99;FRET.forEach((n,f)=>{const x=fx(f);if(/[#♭]/.test(n))return;if(x-last>=(sm?13:20)){lab+=`<text x="${x}" y="${nt-7}">${n}</text>`;last=x;}});
+  const line=FRET.map((n,f)=>f?`<path d="M${fx(f)} ${nt+3}V${nb-3}"${/[#♭]/.test(n)?' opacity=".45"':''}/>`:'').join(''),h0=sm?3:8,hm=(nt+nb)/2,sw=[3.2,2.4,1.7];
+  box.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+<defs><linearGradient id="kvWd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a3b28"/><stop offset=".25" stop-color="#5c2619"/><stop offset=".8" stop-color="#43190f"/><stop offset="1" stop-color="#2c0f09"/></linearGradient>
+<linearGradient id="kvPg"><stop offset="0" stop-color="#2a2320"/><stop offset=".45" stop-color="#6b5d55"/><stop offset="1" stop-color="#1d1815"/></linearGradient>
+<radialGradient id="kvSk" cx=".45" cy=".4" r=".8"><stop offset="0" stop-color="#fbf6ea"/><stop offset="1" stop-color="#e2d6bd"/></radialGradient></defs>
+${peg(x0*0.34,true)}${peg(x0*0.56,false)}${peg(x0*0.78,true)}
+<path d="M${x0} ${nt+4}C${x0*0.7} ${nt+4} ${x0*0.45} ${nt+2} ${x0*0.22} ${nt-2}Q${h0} ${nt-6} ${h0} ${hm-6}Q${h0+2} ${hm+6} ${x0*0.16} ${hm+10}C${x0*0.4} ${nb-4} ${x0*0.7} ${nb-4} ${x0} ${nb-4}Z" fill="url(#kvWd)" stroke="#1d0a06"/>
+<rect x="${bx}" y="${cy-bh/2}" width="${bw}" height="${bh}" rx="${R}" fill="url(#kvWd)" stroke="#1d0a06"/><rect x="${bx+e}" y="${cy-bh/2+e}" width="${bw-e*2}" height="${bh-e*2}" rx="${R*0.7}" fill="url(#kvSk)"/>
+<rect x="${x0}" y="${nt}" width="${bx-x0+e}" height="${nh}" fill="url(#kvWd)" stroke="#1d0a06"/>
+<g stroke="#e9d9c0" stroke-opacity=".3">${line}</g><g class="kvlb" font-size="${sm?11:13}">${lab}</g>
+<rect x="${x0-4}" y="${nt}" width="5" height="${nh}" rx="1.5" fill="#d8b25a"/>
+<g stroke="#8b8069">${[0,1,2].map(s=>`<path d="M${bx+e+2} ${y(s)+2}H${xk}"/>`).join('')}</g>
+<g stroke="#f4ead2" stroke-linecap="round">${[0,1,2].map(s=>`<path d="M${x0*[0.56,0.78,0.34][s]} ${hm+(1-s)*7}L${x0} ${y(s)}" stroke-width="${sw[s]*0.8}" opacity=".8"/><path d="M${x0} ${y(s)}H${xk}" stroke-width="${sw[s]}"/><path d="M${xk} ${y(s)}L${W-pad-4} ${cy+(1-s)*6}" stroke-width="${sw[s]}" stroke="#a8986f"/>`).join('')}</g>
+<rect x="${xk-3}" y="${y(2)-7}" width="6" height="${gap*2+14}" rx="2" fill="#caa45a" stroke="#6b4d1c"/><rect x="${W-pad-7}" y="${cy-13}" width="9" height="26" rx="4" fill="#d9772e"/>
+<g class="kvlb" font-size="${sm?13:15}">${[0,1,2].map(s=>`<text x="${W-pad/2+3}" y="${y(s)+5}">${'一二三'[s]}</text>`).join('')}</g>
+<g id="kvVb" fill="#ffd166" fill-opacity=".75" stroke="#b07a10" stroke-opacity=".5" stroke-width=".5">${[0,1,2].map(()=>'<path/>').join('')}</g>
+<g id="kvBc" stroke="#3d2f1c" stroke-width="1" stroke-linejoin="round" opacity="0"><path d="M-9 13L9 13L5 24L5 48L-5 48L-5 24Z" fill="#fffaf0"/><path d="M-16 0L16 0L9 13L-9 13Z" fill="#b8651b"/></g>
+<g id="kvNx"></g><g id="kvDt"></g></svg>`;KV.key='';}
+/* 今の音と、次に弾く音（同時に弾く音はまとめて） */
+function kvNow(now){
+  if(!pb)return{A:selItems().filter(i=>i.k==='note').sort((a,b)=>a.t-b.t).filter((i,_,L)=>i.t===L[0].t).map(n=>({n,t:-9})),N:[]};
+  KV.see=KV.see.filter(x=>x.e>now-1);const mine=e=>e.x&&e.x.pi===S.pi,L=KV.see.filter(mine),F=[...L,...pb.q.slice(pb.qi,pb.qi+200).filter(mine)].filter(e=>e.w>now).sort((a,b)=>a.w-b.w);
+  return{A:L.filter(e=>e.w<=now&&e.e>now).map(e=>({n:e.x.n,t:e.w,e:e.e})),N:F.filter(e=>e.w-F[0].w<0.02).map(e=>e.x.n),L};}
+const kvName=n=>`${STR[n.s]} ${FRET[n.f]}`+(n.tech?' '+TECH.find(t=>t[0]===n.tech)[1].split('（')[0]:'')+(n.fin?` 指${FING[n.fin]}`:'');
+function kvFrame(){
+  if(!KV.on)return;const G=KV.G,now=ac?ac.currentTime:0,{A,N,L}=kvNow(now),mv=!matchMedia('(prefers-reduced-motion:reduce)').matches,r=G.r,nx=N.filter(n=>!A.some(a=>a.n.s===n.s&&a.n.f===n.f));
+  const key=JSON.stringify([A.map(a=>[a.n.id,a.t]),N.map(n=>n.id),!!pb,S.pi]);
+  if(key!==KV.key){KV.key=key;
+    $('#kvNx').innerHTML=nx.map(n=>`<circle cx="${G.fx(n.f)}" cy="${G.y(n.s)}" r="${r-3}" fill="#0005" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/>`).join('');
+    $('#kvDt').innerHTML=A.map(({n})=>`<g data-dot="${n.s}_${n.f}" transform="translate(${G.fx(n.f)} ${G.y(n.s)})"><circle r="${r}" fill="${n.red?'#c0392b':'#fff'}" stroke="${n.red?'#fff':'#1b1c20'}" stroke-width="1.5"/><text y="${r*0.36}" text-anchor="middle" font-size="${r+2}" font-weight="700" fill="${n.red?'#fff':'#1b1c20'}">${FRET[n.f]}</text></g>`).join('');
+    const tx=a=>a.slice().sort((a,b)=>a.s-b.s).map(kvName).join(' ＋ ');
+    $('#kvTx').textContent=A.length?tx(A.map(a=>a.n)):pb?'（休み）':'';$('#kvNt').textContent=N.length?'次：'+tx(N):'';$('#kvHint').hidden=!!pb||!!A.length;$('#kvNt').hidden=!pb&&!A.length;$('#kvPn').textContent=curPart().name;}
+  /* スリ・コキ：前に押さえていた所（同じ糸）から、目の所まですべらせる */
+  A.forEach((a,i)=>{const n=a.n;if(n.tech!=='suri'&&n.tech!=='koki'||!n.f||!L)return;const p=L.filter(e=>e.x.n.s===n.s&&e.w<a.t&&e.e>a.t-0.06).pop(),d=n.tech==='suri'?-2:2,f0=p&&p.x.n.f&&p.x.n.f!==n.f&&Math.sign(p.x.n.f-n.f)===Math.sign(d)?p.x.n.f:Math.max(0,n.f+d),k=mv?Math.min(1,(now-a.t)/Math.min(0.14,(a.e-a.t)*0.6)):1,el=$('#kvDt').children[i];
+    if(el)el.setAttribute('transform',`translate(${G.fx(f0)+(G.fx(n.f)-G.fx(f0))*k} ${G.y(n.s)})`);});
+  /* 鳴っている糸：押さえた所から駒までがふるえる */
+  const V=$('#kvVb').children;for(let s=0;s<3;s++){const a=A.find(x=>x.n.s===s),el=V[s];if(!a){if(el.hasAttribute('d'))el.removeAttribute('d');continue;}
+    const x=G.fx(a.n.f),y=G.y(s),h=mv&&pb?G.gap*0.32*Math.exp(-(now-a.t)/0.45)+1.6:2,m=(x+G.xk)/2;el.setAttribute('d',`M${x} ${y}Q${m} ${y-h*2} ${G.xk} ${y}Q${m} ${y+h*2} ${x} ${y}Z`);}
+  /* 撥：一の糸の側から三の糸の側へ打ち下ろす。スクイは逆向きにすくい上げる。ハジキ・ウチは左手の指で鳴らすので撥は出さない。前撥（赤）は棹に近い所を打つ */
+  {const B=$('#kvBc'),H=(L||[]).filter(e=>e.w<=now&&e.w>now-0.32&&!['haji','uchi'].includes(e.x.n.tech)),w=Math.max(...H.map(e=>e.w),0),g=H.filter(e=>w-e.w<0.02),lim=A.some(a=>a.t>w+0.02)?0.1:0.32;
+    if(!g.length)B.setAttribute('opacity',0);else{const ys=g.map(e=>G.y(e.x.n.s)),a=Math.max(...ys)+G.gap*0.55,b=Math.min(...ys)-G.gap*0.35,up=g[0].x.n.tech==='sukui',k=mv?Math.min(1,(now-w)/0.09):1,q=up?1-k:k;
+      B.setAttribute('transform',`translate(${G.bx+G.bw*(g[0].x.n.red?0.2:0.46)} ${a+(b-a)*q}) scale(${G.bs})`);B.setAttribute('opacity',Math.max(0,Math.min(1,(lim-(now-w))/0.14)).toFixed(2));}}
+  KV.raf=requestAnimationFrame(kvFrame);}
+function kvToggle(on=!KV.on){if(on===KV.on)return;KV.on=on;KV.see=[];$('#kv').hidden=!on;cancelAnimationFrame(KV.raf);if(on){kvNeck();kvFrame();}dockH();placeSelbar();placeSheet();if(pb)restartPlay();}
+$('#kvX').onclick=()=>kvToggle(false);
+if(window.ResizeObserver)new ResizeObserver(()=>{if(KV.on&&KV.w!==$('#kvN').clientWidth+'x'+innerHeight)kvNeck();}).observe($('#kvN'));
+if(window.ResizeObserver)new ResizeObserver(()=>{if(KV.on){dockH();placeSelbar();}}).observe($('#kv'));
 function start(d){
   LIB.load();clip=STOR.get('shamifu.clip');const c=STOR.get('shamifu.cur'),cwS=STOR.get('shamifu.cw');mpl=STOR.get('shamifu.mpl')||4;$('#pvM').value=mpl;
   if(innerWidth<600){rh=22;cw=18;}if(cwS)cw=cwS;let rhS=STOR.get('shamifu.rh');if(rhS&&!STOR.get('shamifu.rh3')){rhS=Math.max(18,Math.round(rhS*(STOR.get('shamifu.rh2')?0.81:0.7)));STOR.set('shamifu.rh',rhS);}if(rhS&&innerWidth>=600&&!STOR.get('shamifu.rh4')){rhS=Math.max(16,Math.round(rhS*0.81));STOR.set('shamifu.rh',rhS);}STOR.set('shamifu.rh2',1);STOR.set('shamifu.rh3',1);if(rhS&&innerWidth>=600&&!STOR.get('shamifu.rh5')){rhS=Math.round(rhS*19/17);STOR.set('shamifu.rh',rhS);}STOR.set('shamifu.rh4',1);STOR.set('shamifu.rh5',1);if(rhS)rh=rhS;
